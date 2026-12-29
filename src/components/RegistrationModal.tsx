@@ -23,6 +23,7 @@ import {
   GRADES_HOMMES,
   GRADES_FEMMES,
   LIGNEE_MANTINKPON_O,
+  TEMPLES_OFFICIELS,
 } from "@/lib/data";
 import { ThreeColasLogo } from "./ThreeColasLogo";
 import { VoiceGuideButton } from "./VoiceGuideButton";
@@ -59,16 +60,34 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   // Pour Hounvi (Membre de lignée)
   const [selectedCourant, setSelectedCourant] = useState(COURANTS_OFFICIELS[0].id);
   const [selectedLignee, setSelectedLignee] = useState(LIGNEE_MANTINKPON_O.nom);
-  const [selectedTete, setSelectedTete] = useState(LIGNEE_MANTINKPON_O.chefActuelNom);
+  const [selectedTete, setSelectedTete] = useState("Hounnongangan Atchèdédji");
+  const [selectedTempleId, setSelectedTempleId] = useState(TEMPLES_OFFICIELS[1].id);
   const [affiliation, setAffiliation] = useState<"Hounvi" | "Assi" | "Vidjidji">("Hounvi");
   const [selectedGrade, setSelectedGrade] = useState("Atinkindouvi");
   const [roleCommunaute, setRoleCommunaute] = useState("");
-  const [positionPersonnelle, setPositionPersonnelle] = useState("Membre régulier du temple Alafia");
+  const [positionPersonnelle, setPositionPersonnelle] = useState("Membre régulier du temple");
 
-  // Géolocalisation
-  const [geoConsent, setGeoConsent] = useState(true);
-  const [templeAddress, setTempleAddress] = useState("Temple Alafia, Cotonou / Calavi");
-  const [coords, setCoords] = useState("6.3703° N, 2.3912° E (Bénin)");
+  // Localisation structurée du temple (Chef de Lignée / Temple)
+  const [templePays, setTemplePays] = useState("Bénin");
+  const [templeDepartement, setTempleDepartement] = useState("Zou");
+  const [templeCommune, setTempleCommune] = useState("Abomey");
+  const [templeArrondissement, setTempleArrondissement] = useState("");
+  const [templeQuartier, setTempleQuartier] = useState("");
+  const [templeLienLocalisation, setTempleLienLocalisation] = useState("");
+
+  // Branches disponibles et temples dynamiques selon la branche choisie
+  const availableBranches = Array.from(new Set(TEMPLES_OFFICIELS.map((t) => t.responsableNom)));
+  const branchTemples = TEMPLES_OFFICIELS.filter((t) => t.responsableNom === selectedTete);
+  const activeTemple =
+    branchTemples.find((t) => t.id === selectedTempleId) || branchTemples[0] || TEMPLES_OFFICIELS[0];
+
+  const handleBranchChange = (branchName: string) => {
+    setSelectedTete(branchName);
+    const matching = TEMPLES_OFFICIELS.filter((t) => t.responsableNom === branchName);
+    if (matching[0]) {
+      setSelectedTempleId(matching[0].id);
+    }
+  };
 
   // Pour Chef de Lignée
   const [chefStatut, setChefStatut] = useState<"fondateur" | "heritier">("heritier");
@@ -155,6 +174,9 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       affiliation,
       lignee: selectedLignee,
       courant: COURANTS_OFFICIELS.find((c) => c.id === selectedCourant)?.nom || "Thron kpeto deka alafia",
+      templeId: activeTemple?.id,
+      templeNom: activeTemple?.nom,
+      brancheResponsable: selectedTete,
     });
     if (user) {
       setRegisteredUser(user);
@@ -174,6 +196,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       grade: "Togbegan daho",
       affiliation: "Tete",
       lignee: nomLigneeCreee || "Nouvelle Lignée",
+      templeNom: nomSiegeAncestral || nomTemplePrincipal || "Temple Principal",
+      templePays,
+      templeDepartement,
+      templeCommune,
+      templeArrondissement,
+      templeQuartier,
+      templeLienLocalisation,
     });
     if (user) {
       setRegisteredUser(user);
@@ -607,14 +636,36 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Lignée & Tête de branche (qui coiffe la tête)
+                    Branche / Responsable spirituel (Lignée {selectedLignee})
                   </label>
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                    <p className="text-xs font-bold text-thron-navy">{selectedLignee}</p>
-                    <p className="text-[11px] text-slate-500">
-                      Maître spirituel : <strong>{selectedTete}</strong>
-                    </p>
-                  </div>
+                  <select
+                    value={selectedTete}
+                    onChange={(e) => handleBranchChange(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-thron-navy"
+                  >
+                    {availableBranches.map((branch) => (
+                      <option key={branch} value={branch}>
+                        {branch}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Temple fréquenté ({branchTemples.length > 1 ? `${branchTemples.length} temples disponibles` : "Temple de la branche"})
+                  </label>
+                  <select
+                    value={activeTemple?.id || ""}
+                    onChange={(e) => setSelectedTempleId(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-thron-navy"
+                  >
+                    {branchTemples.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nom} — {t.commune} ({t.quartier})
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -671,14 +722,34 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   />
                 </div>
 
-                {/* Consentement géolocalisation */}
-                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <div className="text-[11px] text-slate-600">
-                    <p className="font-semibold">Géolocalisation du Hounto / Temple</p>
-                    <p className="text-slate-500">{coords} — {templeAddress}</p>
+                {/* Localisation structurée du Temple sélectionné */}
+                {activeTemple && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-thron-navy flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                        Localisation du Temple sélectionné
+                      </span>
+                      {activeTemple.lienLocalisation && (
+                        <a
+                          href={activeTemple.lienLocalisation}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] font-bold text-blue-600 hover:text-blue-800 underline"
+                        >
+                          Voir sur la carte
+                        </a>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                      <span><strong>Pays :</strong> {activeTemple.pays}</span>
+                      <span><strong>Département :</strong> {activeTemple.departement}</span>
+                      <span><strong>Commune :</strong> {activeTemple.commune}</span>
+                      <span><strong>Arrondissement :</strong> {activeTemple.arrondissement}</span>
+                      <span className="col-span-2"><strong>Quartier :</strong> {activeTemple.quartier}</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="flex gap-2 pt-2">
                   <button
@@ -789,20 +860,92 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   type="text"
                   value={nomLigneeCreee}
                   onChange={(e) => setNomLigneeCreee(e.target.value)}
-                  placeholder="Ex: Lignée Dako-Zoun"
+                  placeholder="Ex: Lignée Mantinkpon ò"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Siège ancestral</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Nom du Temple / Siège</label>
                 <input
                   type="text"
                   value={nomSiegeAncestral}
                   onChange={(e) => setNomSiegeAncestral(e.target.value)}
-                  placeholder="Ex: Hounto Daho d'Abomey"
+                  placeholder="Ex: Temple de Sèhoun"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
                   required
+                />
+              </div>
+            </div>
+
+            {/* Localisation structurée complète du Temple */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-thron-navy flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-blue-600" /> Localisation complète du Temple
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Pays</label>
+                  <input
+                    type="text"
+                    value={templePays}
+                    onChange={(e) => setTemplePays(e.target.value)}
+                    placeholder="Ex: Bénin"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Département</label>
+                  <input
+                    type="text"
+                    value={templeDepartement}
+                    onChange={(e) => setTempleDepartement(e.target.value)}
+                    placeholder="Ex: Zou"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Commune</label>
+                  <input
+                    type="text"
+                    value={templeCommune}
+                    onChange={(e) => setTempleCommune(e.target.value)}
+                    placeholder="Ex: Abomey"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Arrondissement</label>
+                  <input
+                    type="text"
+                    value={templeArrondissement}
+                    onChange={(e) => setTempleArrondissement(e.target.value)}
+                    placeholder="Ex: Djègbé"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Quartier</label>
+                  <input
+                    type="text"
+                    value={templeQuartier}
+                    onChange={(e) => setTempleQuartier(e.target.value)}
+                    placeholder="Ex: Tohizanli / Finangnon, Konkondji"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Lien de localisation (Google Maps)</label>
+                <input
+                  type="url"
+                  value={templeLienLocalisation}
+                  onChange={(e) => setTempleLienLocalisation(e.target.value)}
+                  placeholder="https://maps.google.com/?q=..."
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                 />
               </div>
             </div>

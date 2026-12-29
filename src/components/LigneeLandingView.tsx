@@ -160,6 +160,11 @@ export interface SubscribedLineage {
   formuleAbonnement: "Assiata" | "Togoundaho" | "Togounkpevi";
   ville: string;
   pays: string;
+  departement?: string;
+  commune?: string;
+  arrondissement?: string;
+  quartier?: string;
+  lienLocalisation?: string;
   localisation: string;
   nbFideles: number;
   activitesDescription: string;
@@ -225,6 +230,102 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     horaires: "Dimanches à 09h00",
     templesCount: 4,
     description: "Pôle traditionnel d'Allada perpétuant les rites de purification et la cohésion communautaire.",
+  },
+  {
+    id: "tmp-atchededji-sehoun",
+    nom: "Temple Hounnongangan Atchèdédji — Sèhoun",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnongangan Atchèdédji",
+    superieurTitre: "Hounnongangan • Branche sous Lignée Mantinkpon ò",
+    superieurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togoundaho",
+    ville: "Abomey",
+    pays: "Bénin",
+    departement: "Zou",
+    commune: "Abomey",
+    arrondissement: "Sèhoun",
+    quartier: "Sèhoun",
+    lienLocalisation: "https://maps.google.com/?q=Sehoun,Abomey,Benin",
+    localisation: "Sèhoun, Commune d'Abomey (Zou), Bénin",
+    nbFideles: 160,
+    activitesDescription: "Cérémonies d'initiation, consultations spirituelles, prières Alafia et accompagnement des adeptes de la branche Atchèdédji (Abomey).",
+    horaires: "Dimanches 09h30 & Jeudis 16h00",
+    templesCount: 1,
+    description: "Premier temple de la branche Hounnongangan Atchèdédji sous la Lignée Mantinkpon ò, situé à Sèhoun dans la commune d'Abomey.",
+  },
+  {
+    id: "tmp-atchededji-konkondji",
+    nom: "Temple Hounnongangan Atchèdédji — Finangnon (Konkondji)",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnongangan Atchèdédji",
+    superieurTitre: "Hounnongangan • Branche sous Lignée Mantinkpon ò",
+    superieurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togoundaho",
+    ville: "Savalou",
+    pays: "Bénin",
+    departement: "Collines",
+    commune: "Savalou",
+    arrondissement: "Savalou",
+    quartier: "Finangnon, Konkondji",
+    lienLocalisation: "https://maps.google.com/?q=Konkondji,Savalou,Benin",
+    localisation: "Finangnon, Konkondji, Commune de Savalou (Collines), Bénin",
+    nbFideles: 140,
+    activitesDescription: "Accueil des adeptes de Savalou et des Collines, rites d'initiation, purifications et chants sacrés Zindo.",
+    horaires: "Dimanches 09h30 & Vendredis 17h00",
+    templesCount: 1,
+    description: "Second temple de la branche Hounnongangan Atchèdédji sous la Lignée Mantinkpon ò, situé à Finangnon, Konkondji dans la commune de Savalou.",
+  },
+  {
+    id: "tmp-gbedossou-tohizanli",
+    nom: "Temple Hounnongan Gbédossou — Tohizanli",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnongan Gbédossou",
+    superieurTitre: "Hounnongan • Branche sous Hounnongangan Atchèdédji",
+    superieurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togoundaho",
+    ville: "Abomey",
+    pays: "Bénin",
+    departement: "Zou",
+    commune: "Abomey",
+    arrondissement: "Djègbé",
+    quartier: "Tohizanli",
+    lienLocalisation: "https://maps.google.com/?q=Tohizanli,Djegbe,Abomey,Benin",
+    localisation: "Quartier Tohizanli, Arr. Djègbé, Commune d'Abomey (Zou), Bénin",
+    nbFideles: 110,
+    activitesDescription: "Cultes hebdomadaires, consultations oraculaires, initiation des Hounvi et entraide communautaire.",
+    horaires: "Dimanches 10h00",
+    templesCount: 1,
+    description: "Temple de la branche Hounnongan Gbédossou (rattachée à Hounnongangan Atchèdédji, Lignée Mantinkpon ò), situé à Tohizanli, arrondissement de Djègbé, Abomey.",
+  },
+  {
+    id: "tmp-semevo-tohizanli",
+    nom: "Temple Hounnon Sèmèvo — Tohizanli",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnon Sèmèvo",
+    superieurTitre: "Hounnon • Branche sous Hounnongan Gbédossou",
+    superieurPhoto: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togounkpevi",
+    ville: "Abomey",
+    pays: "Bénin",
+    departement: "Zou",
+    commune: "Abomey",
+    arrondissement: "Djègbé",
+    quartier: "Tohizanli",
+    lienLocalisation: "https://maps.google.com/?q=Tohizanli,Abomey,Benin",
+    localisation: "Quartier Tohizanli, Commune d'Abomey (Zou), Bénin",
+    nbFideles: 65,
+    activitesDescription: "Prières d'Alafia, accompagnement des fidèles de Tohizanli, chants Zindo et cérémonies familiales.",
+    horaires: "Dimanches 10h00",
+    templesCount: 1,
+    description: "Temple de la branche Hounnon Sèmèvo (rattachée à Hounnongan Gbédossou, sous Hounnongangan Atchèdédji, Lignée Mantinkpon ò), situé à Tohizanli, Abomey.",
   },
   {
     id: "tmp-1",
@@ -419,7 +520,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
     if (filterCourant !== "tous" && item.courant !== filterCourant) return false;
     if (directorySearch.trim()) {
       const q = directorySearch.trim().toLowerCase();
-      const hay = `${item.nom} ${item.ligneeParente} ${item.courant} ${item.superieurNom} ${item.ville} ${item.pays} ${item.localisation} ${item.description}`.toLowerCase();
+      const hay = `${item.nom} ${item.ligneeParente} ${item.courant} ${item.superieurNom} ${item.ville} ${item.pays} ${item.departement || ""} ${item.commune || ""} ${item.arrondissement || ""} ${item.quartier || ""} ${item.localisation} ${item.description}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -946,14 +1047,41 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Localisation & Sièges</span>
-                    <strong className="text-[#0A1628]">{selectedLineageForDetail.localisation}</strong>
-                    <span className="text-[11px] text-slate-500 block mt-0.5">{selectedLineageForDetail.templesCount} temples rattachés</span>
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Localisation complète</span>
+                    <strong className="text-[#0A1628] block">{selectedLineageForDetail.localisation}</strong>
+                    <div className="text-[11px] text-slate-600 space-y-0.5 pt-1">
+                      <div><strong>Pays :</strong> {selectedLineageForDetail.pays}</div>
+                      {selectedLineageForDetail.departement && (
+                        <div><strong>Département :</strong> {selectedLineageForDetail.departement}</div>
+                      )}
+                      {selectedLineageForDetail.commune && (
+                        <div><strong>Commune :</strong> {selectedLineageForDetail.commune}</div>
+                      )}
+                      {selectedLineageForDetail.arrondissement && (
+                        <div><strong>Arrondissement :</strong> {selectedLineageForDetail.arrondissement}</div>
+                      )}
+                      {selectedLineageForDetail.quartier && (
+                        <div><strong>Quartier :</strong> {selectedLineageForDetail.quartier}</div>
+                      )}
+                    </div>
+                    {selectedLineageForDetail.lienLocalisation && (
+                      <a
+                        href={selectedLineageForDetail.lienLocalisation}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 underline pt-1"
+                      >
+                        <MapPin className="w-3.5 h-3.5" /> Ouvrir la localisation sur la carte
+                      </a>
+                    )}
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Horaires Cultuels</span>
                     <strong className="text-[#0A1628]">{selectedLineageForDetail.horaires}</strong>
+                    <span className="text-[11px] text-slate-500 block mt-2">
+                      {selectedLineageForDetail.templesCount} temple(s) rattaché(s)
+                    </span>
                   </div>
                 </div>
 

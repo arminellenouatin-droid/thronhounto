@@ -67,10 +67,16 @@ export async function POST(request: Request) {
     const normalizedPhone = rawIdentifier.replace(/\s+/g, "");
 
     const res = await queryNeon(
-      `SELECT id, nom, prenom, email, telephone, password_hash, role, type_compte,
-              affiliation, grade_id, lignee_id, wallet_solde_fcfa, photo_url, statut_validation
-       FROM utilisateurs
-       WHERE LOWER(email) = $1 OR REPLACE(telephone, ' ', '') = $2
+      `SELECT u.id, u.nom, u.prenom, u.email, u.telephone, u.password_hash, u.role, u.type_compte,
+              u.affiliation, u.grade_id, u.lignee_id, u.temple_id, u.wallet_solde_fcfa, u.photo_url, u.statut_validation,
+              g.nom AS grade_nom,
+              l.nom AS lignee_nom,
+              t.nom AS temple_nom
+       FROM utilisateurs u
+       LEFT JOIN grades g ON g.id = u.grade_id
+       LEFT JOIN lignees l ON l.id = u.lignee_id
+       LEFT JOIN temples t ON t.id = u.temple_id
+       WHERE LOWER(u.email) = $1 OR REPLACE(u.telephone, ' ', '') = $2
        LIMIT 1`,
       [normalizedEmail, normalizedPhone]
     );
@@ -93,6 +99,13 @@ export async function POST(request: Request) {
           ? "member"
           : "visitor";
 
+    const resolvedGrade =
+      dbUser.grade_nom || dbUser.grade_id || (resolvedRole === "visitor" ? "Agbilinon" : "Hounvi");
+    const resolvedLignee =
+      dbUser.lignee_nom || (resolvedRole === "visitor" ? "Aucune" : "Mantinkpon ò");
+    const resolvedTemple =
+      dbUser.temple_nom || (resolvedRole === "visitor" ? "Aucun" : "Temple Alafia");
+
     const sessionUser: SessionUser = {
       id: String(dbUser.id),
       role: resolvedRole,
@@ -102,17 +115,17 @@ export async function POST(request: Request) {
         resolvedRole === "master_admin"
           ? "Super-Admin Suprême"
           : resolvedRole === "lineage_admin"
-            ? "Chef de Lignée"
+            ? `${resolvedGrade} • Responsable de Branche`
             : resolvedRole === "seller"
               ? "Dignitaire Vendeur"
               : resolvedRole === "member"
                 ? "Fidèle Initié"
                 : "Visiteur / Curieux",
-      grade: dbUser.grade_id || (resolvedRole === "visitor" ? "Agbilinon" : "Hounvi"),
+      grade: resolvedGrade,
       affiliation: dbUser.affiliation || (resolvedRole === "visitor" ? "Non-affilié" : "Membre"),
-      lignee: dbUser.lignee_id || (resolvedRole === "visitor" ? "Aucune" : "Mantinkpon ò"),
+      lignee: resolvedLignee,
       courant: "Thron kpeto deka alafia",
-      temple: resolvedRole === "visitor" ? "Aucun" : "Temple Alafia",
+      temple: resolvedTemple,
       walletBalance: Number(dbUser.wallet_solde_fcfa) || 0,
       isMemberOfLignee: resolvedRole !== "visitor",
       photoUrl:

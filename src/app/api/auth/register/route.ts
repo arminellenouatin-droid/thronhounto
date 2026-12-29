@@ -89,6 +89,8 @@ export async function POST(request: Request) {
     const affiliationLabel = String(body.affiliation || (serverRole === "visitor" ? "Non-affilié" : "Hounvi")).slice(0, 50);
     const ligneeLabel = String(body.lignee || (serverRole === "visitor" ? "Aucune" : "Mantinkpon ò")).slice(0, 120);
     const courantLabel = String(body.courant || "Thron kpeto deka alafia").slice(0, 120);
+    const templeId = body.templeId ? String(body.templeId).trim().slice(0, 100) : null;
+    const templeNom = String(body.templeNom || (serverRole === "visitor" ? "Aucun" : "Temple Alafia")).slice(0, 200);
 
     let createdUserId = `usr-${Date.now()}`;
 
@@ -111,10 +113,12 @@ export async function POST(request: Request) {
         ? affiliationLabel
         : null;
 
+      const dbLigneeId = serverRole === "visitor" ? null : "mantinkpon-o";
+
       const inserted = await queryNeon(
         `INSERT INTO utilisateurs
-          (nom, prenom, telephone, email, password_hash, role, type_compte, affiliation, sexe, statut_validation, wallet_solde_fcfa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)
+          (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, sexe, statut_validation, wallet_solde_fcfa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0)
          RETURNING id`,
         [
           nom,
@@ -124,6 +128,8 @@ export async function POST(request: Request) {
           passwordHash,
           serverRole,
           dbTypeCompte,
+          dbLigneeId,
+          templeId,
           dbAffiliation,
           sexe,
           statutValidation,
@@ -150,7 +156,7 @@ export async function POST(request: Request) {
       affiliation: affiliationLabel,
       lignee: ligneeLabel,
       courant: courantLabel,
-      temple: serverRole === "visitor" ? "Aucun" : "Temple Alafia",
+      temple: templeNom,
       walletBalance: 0,
       isMemberOfLignee: serverRole !== "visitor",
       photoUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",

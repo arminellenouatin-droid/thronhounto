@@ -67,6 +67,26 @@ CREATE TABLE IF NOT EXISTS lignees (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 3b. Temples et localisations structurées
+CREATE TABLE IF NOT EXISTS temples (
+    id VARCHAR(100) PRIMARY KEY,
+    nom VARCHAR(200) NOT NULL,
+    lignee_id VARCHAR(100) REFERENCES lignees(id),
+    responsable_nom VARCHAR(200) NOT NULL,
+    grade_responsable VARCHAR(100),
+    branche_parente_nom VARCHAR(200),
+    pays VARCHAR(100) NOT NULL DEFAULT 'Bénin',
+    departement VARCHAR(100),
+    commune VARCHAR(100),
+    arrondissement VARCHAR(100),
+    quartier VARCHAR(150),
+    lien_localisation TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_temples_lignee ON temples(lignee_id);
+CREATE INDEX IF NOT EXISTS idx_temples_commune ON temples(commune);
+
 -- 4. Utilisateurs et Profils Spirituels
 CREATE TABLE IF NOT EXISTS utilisateurs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -78,6 +98,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     role VARCHAR(50) DEFAULT 'visitor' CHECK (role IN ('visitor', 'member', 'seller', 'lineage_admin', 'master_admin')),
     type_compte VARCHAR(50) CHECK (type_compte IN ('visiteur', 'membre_lignee', 'hounto')),
     lignee_id VARCHAR(100) REFERENCES lignees(id),
+    temple_id VARCHAR(100),
     affiliation VARCHAR(50) CHECK (affiliation IN ('Hounvi', 'Assi', 'Vidjidji', 'Fondateur', 'Tete')),
     grade_id VARCHAR(50) REFERENCES grades(id),
     sexe VARCHAR(10) CHECK (sexe IN ('homme', 'femme')),

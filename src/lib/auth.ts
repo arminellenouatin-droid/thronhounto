@@ -182,6 +182,24 @@ export async function ensureAuthColumns(): Promise<void> {
   try {
     await queryNeon("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS password_hash TEXT;");
     await queryNeon("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'visitor';");
+    await queryNeon("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS temple_id VARCHAR(100);");
+    await queryNeon(`
+      CREATE TABLE IF NOT EXISTS temples (
+        id VARCHAR(100) PRIMARY KEY,
+        nom VARCHAR(200) NOT NULL,
+        lignee_id VARCHAR(100),
+        responsable_nom VARCHAR(200) NOT NULL,
+        grade_responsable VARCHAR(100),
+        branche_parente_nom VARCHAR(200),
+        pays VARCHAR(100) NOT NULL DEFAULT 'Bénin',
+        departement VARCHAR(100),
+        commune VARCHAR(100),
+        arrondissement VARCHAR(100),
+        quartier VARCHAR(150),
+        lien_localisation TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
     schemaEnsured = true;
   } catch (err: any) {
     console.error("Notice ensureAuthColumns:", err?.message || err);

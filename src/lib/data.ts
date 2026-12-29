@@ -31,6 +31,24 @@ export interface Lignee {
   description: string;
 }
 
+export interface TempleInfo {
+  id: string;
+  nom: string;
+  ligneeId: string;
+  ligneeNom: string;
+  courantId: string;
+  courantNom: string;
+  responsableNom: string;
+  responsableGrade: string;
+  brancheParenteNom: string;
+  pays: string;
+  departement: string;
+  commune: string;
+  arrondissement: string;
+  quartier: string;
+  lienLocalisation: string;
+}
+
 export interface SpiritualNode {
   id: string;
   nom: string;
@@ -126,6 +144,95 @@ export const LIGNEE_MANTINKPON_O: Lignee = {
   description: 'Lignée de haut rang spirituel rattachée au courant Thron kpéto déka alafia. Fondée par le grand ancêtre feu Mantinkpon ò.',
 };
 
+// 3b. Temples Officiels & Branches rattachées à la Lignée Mantinkpon ò
+export const TEMPLES_OFFICIELS: TempleInfo[] = [
+  {
+    id: 'temple-mantinkpon-calavi',
+    nom: 'Siège Central Mantinkpon ò (Abomey-Calavi)',
+    ligneeId: 'mantinkpon-o',
+    ligneeNom: 'Mantinkpon ò',
+    courantId: 'alafia',
+    courantNom: 'Thron kpeto deka alafia',
+    responsableNom: 'Togbé Mintoniu bo tozé (Serge MONSIA)',
+    responsableGrade: 'Togbegan daho',
+    brancheParenteNom: 'Feu Mantinkpon ò Adjikanmahoutokounon MONSIA',
+    pays: 'Bénin',
+    departement: 'Atlantique',
+    commune: 'Abomey-Calavi',
+    arrondissement: 'Abomey-Calavi',
+    quartier: 'Siège Alafia',
+    lienLocalisation: 'https://maps.google.com/?q=Abomey-Calavi,Benin',
+  },
+  {
+    id: 'temple-atchededji-sehoun',
+    nom: 'Temple Hounnongangan Atchèdédji — Sèhoun',
+    ligneeId: 'mantinkpon-o',
+    ligneeNom: 'Mantinkpon ò',
+    courantId: 'alafia',
+    courantNom: 'Thron kpeto deka alafia',
+    responsableNom: 'Hounnongangan Atchèdédji',
+    responsableGrade: 'Hounnongangan',
+    brancheParenteNom: 'Lignée Mantinkpon ò',
+    pays: 'Bénin',
+    departement: 'Zou',
+    commune: 'Abomey',
+    arrondissement: 'Sèhoun',
+    quartier: 'Sèhoun',
+    lienLocalisation: 'https://maps.google.com/?q=Sehoun,Abomey,Benin',
+  },
+  {
+    id: 'temple-atchededji-konkondji',
+    nom: 'Temple Hounnongangan Atchèdédji — Finangnon (Konkondji)',
+    ligneeId: 'mantinkpon-o',
+    ligneeNom: 'Mantinkpon ò',
+    courantId: 'alafia',
+    courantNom: 'Thron kpeto deka alafia',
+    responsableNom: 'Hounnongangan Atchèdédji',
+    responsableGrade: 'Hounnongangan',
+    brancheParenteNom: 'Lignée Mantinkpon ò',
+    pays: 'Bénin',
+    departement: 'Collines',
+    commune: 'Savalou',
+    arrondissement: 'Savalou',
+    quartier: 'Finangnon, Konkondji',
+    lienLocalisation: 'https://maps.google.com/?q=Konkondji,Savalou,Benin',
+  },
+  {
+    id: 'temple-gbedossou-tohizanli',
+    nom: 'Temple Hounnongan Gbédossou — Tohizanli',
+    ligneeId: 'mantinkpon-o',
+    ligneeNom: 'Mantinkpon ò',
+    courantId: 'alafia',
+    courantNom: 'Thron kpeto deka alafia',
+    responsableNom: 'Hounnongan Gbédossou',
+    responsableGrade: 'Hounnongan',
+    brancheParenteNom: 'Hounnongangan Atchèdédji',
+    pays: 'Bénin',
+    departement: 'Zou',
+    commune: 'Abomey',
+    arrondissement: 'Djègbé',
+    quartier: 'Tohizanli',
+    lienLocalisation: 'https://maps.google.com/?q=Tohizanli,Djegbe,Abomey,Benin',
+  },
+  {
+    id: 'temple-semevo-tohizanli',
+    nom: 'Temple Hounnon Sèmèvo — Tohizanli',
+    ligneeId: 'mantinkpon-o',
+    ligneeNom: 'Mantinkpon ò',
+    courantId: 'alafia',
+    courantNom: 'Thron kpeto deka alafia',
+    responsableNom: 'Hounnon Sèmèvo',
+    responsableGrade: 'Hounnon',
+    brancheParenteNom: 'Hounnongan Gbédossou',
+    pays: 'Bénin',
+    departement: 'Zou',
+    commune: 'Abomey',
+    arrondissement: 'Djègbé',
+    quartier: 'Tohizanli',
+    lienLocalisation: 'https://maps.google.com/?q=Tohizanli,Abomey,Benin',
+  },
+];
+
 // 4. Arbre Généalogique de la Lignée Mantinkpon ò (Section 6.2)
 export const ARBRE_MANTINKPON: SpiritualNode = {
   id: 'node-current-user',
@@ -150,6 +257,64 @@ export const ARBRE_MANTINKPON: SpiritualNode = {
   hounviCount: 48,    // 48 enfants spirituels baptisés
   // Descendants / Enfants spirituels immédiats
   children: [
+    {
+      id: 'node-atchededji',
+      nom: 'ATCHÈDÉDJI',
+      prenom: 'Hounnongangan',
+      nomComplet: 'Hounnongangan Atchèdédji',
+      titreSpirituel: 'Branche Mantinkpon ò • Temples Sèhoun (Abomey) & Finangnon (Savalou)',
+      grade: 'Hounnongangan',
+      sexe: 'homme',
+      affiliation: 'Tete',
+      photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
+      temple: 'Temple de Sèhoun (Abomey) & Temple Finangnon, Konkondji (Savalou)',
+      localisation: 'Abomey (Zou) & Savalou (Collines), Bénin',
+      pereDirectNom: 'Togbé Mintoniu bo tozé (Serge MONSIA)',
+      grandPereNom: 'Feu Mantinkpon ò Adjikanmahoutokounon MONSIA',
+      assiCount: 2,
+      vidjidjiCount: 4,
+      hounviCount: 36,
+      children: [
+        {
+          id: 'node-gbedossou',
+          nom: 'GBÉDOSSOU',
+          prenom: 'Hounnongan',
+          nomComplet: 'Hounnongan Gbédossou',
+          titreSpirituel: 'Branche sous Hounnongangan Atchèdédji • Temple Tohizanli',
+          grade: 'Hounnongan',
+          sexe: 'homme',
+          affiliation: 'Tete',
+          photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+          temple: 'Temple Hounnongan Gbédossou — Tohizanli',
+          localisation: 'Tohizanli, Arr. Djègbé, Abomey (Zou), Bénin',
+          pereDirectNom: 'Hounnongangan Atchèdédji',
+          grandPereNom: 'Togbé Mintoniu bo tozé (Serge MONSIA)',
+          assiCount: 1,
+          vidjidjiCount: 3,
+          hounviCount: 18,
+          children: [
+            {
+              id: 'node-semevo',
+              nom: 'SÈMÈVO',
+              prenom: 'Hounnon',
+              nomComplet: 'Hounnon Sèmèvo',
+              titreSpirituel: 'Branche sous Hounnongan Gbédossou • Temple Tohizanli',
+              grade: 'Hounnon',
+              sexe: 'homme',
+              affiliation: 'Tete',
+              photoUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=400&auto=format&fit=crop&q=80',
+              temple: 'Temple Hounnon Sèmèvo — Tohizanli',
+              localisation: 'Tohizanli, Abomey (Zou), Bénin',
+              pereDirectNom: 'Hounnongan Gbédossou',
+              grandPereNom: 'Hounnongangan Atchèdédji',
+              assiCount: 1,
+              vidjidjiCount: 2,
+              hounviCount: 9,
+            },
+          ],
+        },
+      ],
+    },
     {
       id: 'node-h1',
       nom: 'DOSSOU',
