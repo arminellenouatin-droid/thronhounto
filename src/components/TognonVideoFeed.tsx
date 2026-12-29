@@ -29,6 +29,8 @@ import {
   BadgeCheck,
   Plus,
 } from "lucide-react";
+import { uploadFileToR2 } from "@/lib/uploadClient";
+import { resolveUserPhoto } from "@/lib/avatar";
 import { LivesAgora } from "./LivesAgora";
 
 export interface TognonItem {
@@ -108,11 +110,61 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   // Live Agora actif
   const [activeLiveAgora, setActiveLiveAgora] = useState<TognonItem | null>(null);
 
-  // Upload d'une nouvelle vidéo dans Tognon
+  // Upload d'une nouvelle vidéo dans Tognon (stockée directement sur Cloudflare R2)
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadCaption, setUploadCaption] = useState("");
   const [uploadSong, setUploadSong] = useState("Son original • THRON HOUNTO");
   const [uploadVideoUrl, setUploadVideoUrl] = useState("");
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+
+  // Chargement des vraies vidéos depuis Neon (/api/posts)
+  useEffect(() => {
+    let active = true;
+    fetch("/api/posts")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.posts)) return;
+        const videoPosts: TognonItem[] = data.posts
+          .filter((row: any) => Boolean(row.video_url))
+          .map((row: any) => ({
+            id: String(row.id),
+            isLive: false,
+            authorNom: row.author_nom || "Membre Thron",
+            authorHandle: `@${String(row.author_nom || "membre").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+            authorGrade: row.author_grade || "Membre",
+            authorPhoto: resolveUserPhoto(row.author_photo, "homme"),
+            lignee: row.lignee || "Communauté Thron",
+            caption: row.content || "",
+            songName: "Son original • THRON HOUNTO",
+            videoUrl: row.video_url,
+            posterUrl: row.image_url || "",
+            likes: 0,
+            bookmarksCount: 0,
+            commentsCount: 0,
+            sharesCount: 0,
+            viewsCount: 1,
+            comments: [],
+          }));
+
+        if (videoPosts.length > 0) {
+          setItems((prev) => {
+            const ordered = initialVideoId
+              ? [
+                  ...videoPosts.filter((v) => v.id === initialVideoId),
+                  ...videoPosts.filter((v) => v.id !== initialVideoId),
+                ]
+              : videoPosts;
+            const existingIds = new Set(prev.map((p) => p.id));
+            const fresh = ordered.filter((p) => !existingIds.has(p.id));
+            return [...fresh, ...prev];
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [initialVideoId]);
 
   // Toast & Micro-interactions TikTok (double-tap cœur, progression, indice de défilement)
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -187,18 +239,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     if (nextIdx !== activeIndex && nextIdx >= 0 && nextIdx < filteredItems.length) {
       setActiveIndex(nextIdx);
     }
-    // Chargement infini progressif quand on approche de la fin
-    if (nextIdx >= filteredItems.length - 1 && items.length < 24 && navTab === "pour_toi") {
-      const cloneBase = INITIAL_TOGNON_ITEMS[items.length % INITIAL_TOGNON_ITEMS.length];
-      setItems((prev) => [
-        ...prev,
-        {
-          ...cloneBase,
-          id: `${cloneBase.id}-loop-${prev.length}`,
-        },
-      ]);
-    }
-  }, [activeIndex, filteredItems.length, items.length, navTab]);
+  }, [activeIndex, filteredItems.length]);
 
   const scrollToIndex = (targetIdx: number) => {
     const el = containerRef.current;
@@ -323,36 +364,65 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     setCommentText("");
   };
 
-  const handleVideoFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVideoFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    setUploadVideoUrl(url);
+    setIsUploadingVideo(true);
+    try {
+      showToast("Envoi de la vidéo vers Cloudflare R2...");
+      const { fileUrl } = await uploadFileToR2(file, "medias");
+      setUploadVideoUrl(fileUrl);
+      showToast("Vidéo stockée sur Cloudflare R2 !");
+    } catch (err: any) {
+      setUploadVideoUrl("");
+      showToast(err?.message || "Erreur lors de l'envoi de la vidéo vers R2.");
+    } finally {
+      setIsUploadingVideo(false);
+    }
   };
 
-  const handlePublishTognonVideo = (e: React.FormEvent) => {
+  const handlePublishTognonVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onOpenLogin?.();
       return;
     }
+    if (!uploadVideoUrl) {
+      showToast("Veuillez d'abord charger une vidéo (stockée dans R2).");
+      return;
+    }
+
+    let persistedId = `tognon-usr-${Date.now()}`;
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: uploadCaption.trim() || "Vidéo publiée sur Tognon",
+          audience: "public",
+          videoUrl: uploadVideoUrl,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.id) {
+        persistedId = String(data.id);
+      }
+    } catch {
+      // Conservation locale immédiate
+    }
+
     const newVid: TognonItem = {
-      id: `tognon-usr-${Date.now()}`,
+      id: persistedId,
       isLive: false,
       authorNom: `${currentUser.prenom} ${currentUser.nom}`,
       authorHandle: `@${currentUser.prenom.toLowerCase().replace(/\s+/g, "")}`,
       authorGrade: currentUser.grade || "Membre",
-      authorPhoto:
-        currentUser.photoUrl ||
-        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      authorPhoto: resolveUserPhoto(currentUser.photoUrl, "homme"),
       lignee: currentUser.lignee || "Communauté Thron",
       caption: uploadCaption.trim(),
       songName: uploadSong.trim() || "Son original • THRON HOUNTO",
-      videoUrl:
-        uploadVideoUrl ||
-        "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
-      posterUrl:
-        "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80",
+      videoUrl: uploadVideoUrl,
+      posterUrl: "",
       likes: 0,
       bookmarksCount: 0,
       commentsCount: 0,
@@ -366,7 +436,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     setShowUploadModal(false);
     setUploadCaption("");
     setUploadVideoUrl("");
-    showToast("Votre vidéo a été publiée sur Tognon.");
+    showToast("Votre vidéo R2 a été publiée sur Tognon !");
   };
 
   const activeCommentsItem = items.find((i) => i.id === commentsItemId) || null;
@@ -958,8 +1028,18 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Fichier vidéo (MP4 / WebM)</label>
-                <input type="file" accept="video/*" onChange={handleVideoFileSelect} className="w-full text-xs" />
+                <label className="block font-semibold text-slate-700 mb-1">Fichier vidéo (MP4 / WebM / MOV — max 100 Mo)</label>
+                <input type="file" accept="video/*" onChange={handleVideoFileSelect} className="w-full text-xs" required />
+                {isUploadingVideo && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-blue-600">
+                    Téléversement de la vidéo vers Cloudflare R2 en cours...
+                  </p>
+                )}
+                {uploadVideoUrl && !isUploadingVideo && (
+                  <p className="mt-1.5 text-[11px] font-bold text-blue-700">
+                    ✓ Vidéo prête et stockée sur Cloudflare R2
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Description &amp; #hashtags</label>
@@ -982,8 +1062,12 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 />
               </div>
             </div>
-            <button type="submit" className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
-              Publier sur Tognon
+            <button
+              type="submit"
+              disabled={isUploadingVideo || !uploadVideoUrl}
+              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            >
+              {isUploadingVideo ? "Téléversement vers R2..." : "Publier sur Tognon"}
             </button>
           </form>
         </div>

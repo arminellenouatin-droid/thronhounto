@@ -24,9 +24,13 @@ const MIME_SIZE_LIMITS: Record<string, number> = {
   "video/mp4": 100 * 1024 * 1024,
   "video/webm": 100 * 1024 * 1024,
   "video/quicktime": 100 * 1024 * 1024,
+  "video/x-m4v": 100 * 1024 * 1024,
+  "video/3gpp": 100 * 1024 * 1024,
   // Audios (max 25 Mo)
   "audio/mpeg": 25 * 1024 * 1024,
   "audio/mp3": 25 * 1024 * 1024,
+  "audio/mp4": 25 * 1024 * 1024,
+  "audio/aac": 25 * 1024 * 1024,
   "audio/wav": 25 * 1024 * 1024,
   "audio/ogg": 25 * 1024 * 1024,
   "audio/m4a": 25 * 1024 * 1024,

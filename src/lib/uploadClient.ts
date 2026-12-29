@@ -7,88 +7,76 @@ export type R2Folder =
   | "documents";
 
 /**
- * Compresse une image en JPEG base64 (max 1200px) en secours si R2 est temporairement indisponible.
- * Permet d'afficher et persister la VRAIE image de l'utilisateur sans jamais utiliser d'image de test.
- */
-async function compressImageToDataUrl(file: File, maxDim = 1200, quality = 0.82): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Impossible de lire le fichier image."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => {
-        if (typeof reader.result === "string") resolve(reader.result);
-        else reject(new Error("Format image illisible."));
-      };
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width >= height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-/**
- * Téléverse un fichier (image, vidéo, audio, PDF) vers Cloudflare R2 via /api/upload.
- * Si R2 renvoie une erreur (ex: clé API R2 à renouveler), bascule proprement pour les images
- * vers une version compressée de la VRAIE image de l'utilisateur (jamais d'image factice).
+ * Téléverse 100 % des fichiers (images, vidéos jusqu'à 100 Mo, audios, PDF)
+ * directement vers Cloudflare R2 :
+ * 1) Demande une URL présignée PUT à /api/upload (requête JSON < 1 Ko -> jamais bloquée par la limite 4.5 Mo de Vercel)
+ * 2) Envoie le fichier directement du navigateur vers le bucket Cloudflare R2 via PUT
+ * 3) En secours pour les petits fichiers (<= 4 Mo), passe par /api/upload multipart côté serveur -> R2.
+ * Aucun fichier n'est stocké en base64 dans Neon : Neon ne garde que l'URL R2.
  */
 export async function uploadFileToR2(
   file: File,
   folder: R2Folder = "uploads"
-): Promise<{ fileUrl: string; key: string; storage: "r2" | "inline_fallback" }> {
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("folder", folder);
+): Promise<{ fileUrl: string; key: string; storage: "r2" }> {
+  const contentType = file.type || "application/octet-stream";
 
+  // Étape 1 : Obtenir une URL présignée PUT Cloudflare R2
+  const presignRes = await fetch("/api/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: file.name,
+      contentType,
+      folder,
+      fileSize: file.size,
+    }),
+  });
+
+  const presignData = await presignRes.json().catch(() => ({}));
+  if (!presignRes.ok || !presignData?.success || !presignData?.uploadUrl || !presignData?.fileUrl) {
+    throw new Error(presignData?.error || "Impossible de préparer le téléversement vers Cloudflare R2.");
+  }
+
+  // Étape 2 : Envoi direct PUT vers Cloudflare R2 (gère les vidéos jusqu'à 100 Mo)
   try {
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      body: formData,
+    const putRes = await fetch(presignData.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: file,
     });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data?.success && data?.fileUrl) {
+    if (putRes.ok) {
       return {
-        fileUrl: String(data.fileUrl),
-        key: String(data.key || ""),
+        fileUrl: String(presignData.fileUrl),
+        key: String(presignData.key || ""),
         storage: "r2",
       };
     }
   } catch {
-    // fallback géré ci-dessous
+    // Si PUT direct échoue sur un petit fichier (<= 4 Mo), tenter le relais serveur -> R2
   }
 
-  // Secours propre pour les images : conserver la VRAIE image compressée de l'utilisateur
-  if (file.type.startsWith("image/")) {
-    const dataUrl = await compressImageToDataUrl(file);
-    return {
-      fileUrl: dataUrl,
-      key: `${folder}/local_${Date.now()}_${file.name}`,
-      storage: "inline_fallback",
-    };
+  // Étape 3 : Relais serveur -> R2 uniquement pour les fichiers <= 4 Mo (limite body Vercel)
+  if (file.size <= 4 * 1024 * 1024) {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("folder", folder);
+
+    const serverRes = await fetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
+    const serverData = await serverRes.json().catch(() => ({}));
+    if (serverRes.ok && serverData?.success && serverData?.fileUrl) {
+      return {
+        fileUrl: String(serverData.fileUrl),
+        key: String(serverData.key || ""),
+        storage: "r2",
+      };
+    }
+    throw new Error(serverData?.error || "Échec du téléversement vers Cloudflare R2.");
   }
 
   throw new Error(
-    "Le stockage Cloudflare R2 a refusé l'envoi (renouvelez le jeton API R2 avec permission Object Read & Write)."
+    "L'envoi direct de ce fichier volumineux vers Cloudflare R2 a échoué. Vérifiez votre connexion et réessayez."
   );
 }

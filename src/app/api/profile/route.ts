@@ -42,11 +42,9 @@ export async function PATCH(request: Request) {
     const titreSpirituel = String(body.titreSpirituel ?? session.titreSpirituel).trim().slice(0, 120);
     const rawPhoto = typeof body.photoUrl === "string" ? body.photoUrl.trim() : session.photoUrl;
 
-    // Autoriser uniquement les URL https:// ou data:image/ raisonnables
+    // Neon ne stocke que les URLs Cloudflare R2 (https://) ou avatars statiques (/images/avatars/)
     const safePhoto =
-      rawPhoto.startsWith("https://") ||
-      rawPhoto.startsWith("/images/") ||
-      (rawPhoto.startsWith("data:image/") && rawPhoto.length < 1_500_000)
+      rawPhoto.startsWith("https://") || rawPhoto.startsWith("/images/avatars/")
         ? rawPhoto
         : session.photoUrl;
 

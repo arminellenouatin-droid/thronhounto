@@ -85,9 +85,9 @@ export async function POST(request: Request) {
       : "public";
     const location = body.location ? String(body.location).trim().slice(0, 120) : null;
     const bgGradient = body.bgGradient ? String(body.bgGradient).trim().slice(0, 120) : null;
+    // Neon ne stocke que les URLs distantes (Cloudflare R2), jamais de blobs base64
     const imageUrl =
-      typeof body.imageUrl === "string" &&
-      (body.imageUrl.startsWith("https://") || (body.imageUrl.startsWith("data:image/") && body.imageUrl.length < 1_500_000))
+      typeof body.imageUrl === "string" && body.imageUrl.startsWith("https://")
         ? body.imageUrl
         : null;
     const videoUrl =

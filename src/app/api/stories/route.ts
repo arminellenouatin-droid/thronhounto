@@ -77,10 +77,8 @@ export async function POST(request: Request) {
     const mediaType = body.mediaType === "video" ? "video" : "image";
     const rawMediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl.trim() : "";
 
-    const isValidUrl =
-      rawMediaUrl.startsWith("https://") ||
-      rawMediaUrl.startsWith("/") ||
-      (rawMediaUrl.startsWith("data:image/") && rawMediaUrl.length < 1_800_000);
+    // Neon ne stocke que les URLs Cloudflare R2 (https://...), jamais de blobs base64
+    const isValidUrl = rawMediaUrl.startsWith("https://");
 
     if (!isValidUrl) {
       return NextResponse.json(
