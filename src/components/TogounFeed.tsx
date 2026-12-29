@@ -511,11 +511,6 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     };
   }, [currentUser?.id]);
 
-  // Pages de temple gérées par l'utilisateur connecté (pour publier en tant que Page ou Compte)
-  const myManagedTemplePages = rawSuggestedTemples.filter((t) =>
-    isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)
-  );
-
   // Helper pour ne JAMAIS suggérer à l'utilisateur son propre compte ou son propre temple
   const isCurrentUserMatch = (candidateName?: string, candidateUserId?: string, candidateTempleName?: string) => {
     if (!currentUser) return false;
@@ -535,6 +530,11 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     }
     return false;
   };
+
+  // Pages de temple gérées par l'utilisateur connecté (pour publier en tant que Page ou Compte)
+  const myManagedTemplePages = rawSuggestedTemples.filter((t) =>
+    isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)
+  );
 
   const suggestedTemples = rawSuggestedTemples.filter(
     (t) => !isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)
