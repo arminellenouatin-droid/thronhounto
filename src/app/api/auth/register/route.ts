@@ -9,6 +9,7 @@ import {
   UserRole,
   verifySameOrigin,
 } from "@/lib/auth";
+import { resolveUserPhoto } from "@/lib/avatar";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -115,10 +116,24 @@ export async function POST(request: Request) {
 
       const dbLigneeId = serverRole === "visitor" ? null : "mantinkpon-o";
 
+      // Résoudre le maitre_id (tête de branche) du temple sélectionné pour le flux de validation
+      let resolvedMaitreId: string | null = null;
+      if (templeId && serverRole !== "visitor") {
+        const masterRes = await queryNeon(
+          `SELECT id FROM utilisateurs
+           WHERE temple_id = $1 AND role IN ('lineage_admin', 'master_admin')
+           LIMIT 1`,
+          [templeId]
+        );
+        if (masterRes.rows[0]?.id) {
+          resolvedMaitreId = masterRes.rows[0].id;
+        }
+      }
+
       const inserted = await queryNeon(
         `INSERT INTO utilisateurs
-          (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, sexe, statut_validation, wallet_solde_fcfa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0)
+          (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, sexe, maitre_id, pere_direct_id, statut_validation, wallet_solde_fcfa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13, 0)
          RETURNING id`,
         [
           nom,
@@ -132,6 +147,7 @@ export async function POST(request: Request) {
           templeId,
           dbAffiliation,
           sexe,
+          resolvedMaitreId,
           statutValidation,
         ]
       );
@@ -159,7 +175,7 @@ export async function POST(request: Request) {
       temple: templeNom,
       walletBalance: 0,
       isMemberOfLignee: serverRole !== "visitor",
-      photoUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      photoUrl: resolveUserPhoto(null, sexe),
       email,
       telephone,
     };

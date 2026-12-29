@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#0A1628"/>
+  <circle cx="100" cy="100" r="92" fill="#112240" stroke="#2563EB" stroke-width="4"/>
+  <!-- Silhouette Femme sobre avec foulard traditionnel stylisé -->
+  <path d="M62 84 C60 44, 140 44, 138 84 C132 58, 68 58, 62 84 Z" fill="#1E40AF"/>
+  <circle cx="100" cy="78" r="28" fill="#E2E8F0"/>
+  <path d="M48 172 C54 134, 74 116, 100 116 C126 116, 146 134, 152 172 Z" fill="#2563EB"/>
+  <circle cx="100" cy="128" r="7" fill="#FFFFFF"/>
+</svg>

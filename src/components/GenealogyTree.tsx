@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronUp,
   ChevronDown,
@@ -10,20 +10,42 @@ import {
   Crown,
   RotateCcw,
   Sparkles,
+  UserPlus,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  X,
 } from "lucide-react";
 import {
   SpiritualNode,
   ARBRE_MANTINKPON,
   NOEUD_FONDATEUR,
+  GRADES_HOMMES,
+  GRADES_FEMMES,
 } from "@/lib/data";
+import { resolveUserPhoto } from "@/lib/avatar";
 
 interface GenealogyUserContext {
+  id?: string;
+  role?: string;
   nom: string;
   prenom: string;
   grade?: string;
   lignee?: string;
   temple?: string;
   photoUrl?: string;
+}
+
+interface PendingRequestItem {
+  id: string;
+  nom: string;
+  prenom: string;
+  sexe: "homme" | "femme";
+  grade: string;
+  affiliation: string;
+  temple: string;
+  photoUrl: string;
+  createdAt?: string;
 }
 
 interface GenealogyTreeProps {
@@ -40,10 +62,55 @@ interface NodeLocation {
   path: SpiritualNode[];
 }
 
-function buildFullRootTree(): SpiritualNode {
+function buildFallbackRootTree(): SpiritualNode {
   return {
     ...NOEUD_FONDATEUR,
+    photoUrl: resolveUserPhoto(NOEUD_FONDATEUR.photoUrl, "homme"),
     children: [ARBRE_MANTINKPON],
+  };
+}
+
+function buildTreeFromDbRows(rows: any[]): SpiritualNode {
+  if (!rows || rows.length === 0) return buildFallbackRootTree();
+
+  const nodeMap = new Map<string, SpiritualNode>();
+  for (const r of rows) {
+    nodeMap.set(r.id, {
+      id: r.id,
+      nom: r.nom || "",
+      prenom: r.prenom || "",
+      nomComplet: r.nomComplet || `${r.prenom || ""} ${r.nom || ""}`.trim(),
+      titreSpirituel: `${r.grade || "Membre"} • ${r.temple || "Lignée Mantinkpon ò"}`,
+      grade: r.grade || "Membre",
+      sexe: r.sexe === "femme" ? "femme" : "homme",
+      affiliation: (r.affiliation as SpiritualNode["affiliation"]) || "Hounvi",
+      photoUrl: resolveUserPhoto(r.photoUrl, r.sexe),
+      temple: r.temple || undefined,
+      localisation: r.localisation || "Bénin",
+      assiCount: 0,
+      vidjidjiCount: 0,
+      hounviCount: 0,
+      children: [],
+    });
+  }
+
+  const topLevelNodes: SpiritualNode[] = [];
+  for (const r of rows) {
+    const node = nodeMap.get(r.id)!;
+    const parentId = r.maitreId || r.pereDirectId;
+    if (parentId && parentId !== r.id && nodeMap.has(parentId)) {
+      const parent = nodeMap.get(parentId)!;
+      parent.children = parent.children || [];
+      parent.children.push(node);
+    } else {
+      topLevelNodes.push(node);
+    }
+  }
+
+  return {
+    ...NOEUD_FONDATEUR,
+    photoUrl: resolveUserPhoto(null, "homme"),
+    children: topLevelNodes.length > 0 ? topLevelNodes : [ARBRE_MANTINKPON],
   };
 }
 
@@ -70,18 +137,17 @@ function findNodeForUser(
   user: GenealogyUserContext | null | undefined
 ): SpiritualNode | null {
   if (!user) return null;
+  const targetId = user.id ? String(user.id) : "";
   const targetNom = (user.nom || "").trim().toLowerCase();
   const targetPrenom = (user.prenom || "").trim().toLowerCase();
 
   const walk = (node: SpiritualNode): SpiritualNode | null => {
+    if (targetId && node.id === targetId) return node;
     const nNom = node.nom.toLowerCase();
-    const nPrenom = node.prenom.toLowerCase();
     const nFull = node.nomComplet.toLowerCase();
-
     if (
-      (targetNom && nNom.includes(targetNom)) ||
-      (targetNom && nFull.includes(targetNom)) ||
-      (targetPrenom && targetNom && nFull.includes(`${targetPrenom} ${targetNom}`))
+      (targetNom && nNom === targetNom && (!targetPrenom || nFull.includes(targetPrenom))) ||
+      (targetNom && targetPrenom && nFull.includes(targetNom) && nFull.includes(targetPrenom))
     ) {
       return node;
     }
@@ -100,12 +166,58 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
   currentUser,
   currentUserPhoto,
 }) => {
-  const rootTree = useMemo(() => buildFullRootTree(), []);
+  const [rootTree, setRootTree] = useState<SpiritualNode>(() => buildFallbackRootTree());
+  const [pendingRequests, setPendingRequests] = useState<PendingRequestItem[]>([]);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Déterminer le nœud de départ : le responsable du compte connecté (ou Mantinkpon ò par défaut)
+  // Modale création d'une sous-branche par la tête connectée
+  const [createBranchOpen, setCreateBranchOpen] = useState(false);
+  const [bNom, setBNom] = useState("");
+  const [bPrenom, setBPrenom] = useState("");
+  const [bSexe, setBSexe] = useState<"homme" | "femme">("homme");
+  const [bGradeId, setBGradeId] = useState("h_hounnon");
+  const [bEmail, setBEmail] = useState("");
+  const [bPhone, setBPhone] = useState("+229 ");
+  const [bPassword, setBPassword] = useState("");
+  const [bTempleNom, setBTempleNom] = useState("");
+  const [bPays, setBPays] = useState("Bénin");
+  const [bDepartement, setBDepartement] = useState("Zou");
+  const [bCommune, setBCommune] = useState("Abomey");
+  const [bArrondissement, setBArrondissement] = useState("");
+  const [bQuartier, setBQuartier] = useState("");
+  const [bLienLocalisation, setBLienLocalisation] = useState("");
+  const [isSubmittingBranch, setIsSubmittingBranch] = useState(false);
+  const [branchError, setBranchError] = useState("");
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
+  const loadLiveGenealogy = useCallback(async () => {
+    try {
+      const res = await fetch("/api/genealogy");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.nodes) && data.nodes.length > 0) {
+        setRootTree(buildTreeFromDbRows(data.nodes));
+      }
+      if (data?.success && Array.isArray(data.pendingRequests)) {
+        setPendingRequests(data.pendingRequests);
+      }
+    } catch {
+      // Conserve l'arbre de secours si hors-ligne
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLiveGenealogy();
+  }, [loadLiveGenealogy, currentUser?.id, currentUserPhoto]);
+
   const initialUserNodeId = useMemo(() => {
     const matched = findNodeForUser(rootTree, currentUser);
-    return matched ? matched.id : ARBRE_MANTINKPON.id;
+    if (matched) return matched.id;
+    return rootTree.children?.[0]?.id || rootTree.id;
   }, [rootTree, currentUser]);
 
   const [activeNodeId, setActiveNodeId] = useState<string>(initialUserNodeId);
@@ -117,19 +229,22 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
   const location = useMemo(() => {
     return (
       findNodeById(rootTree, activeNodeId) ||
-      findNodeById(rootTree, ARBRE_MANTINKPON.id) || {
-        node: ARBRE_MANTINKPON,
-        parent: NOEUD_FONDATEUR,
+      findNodeById(rootTree, initialUserNodeId) || {
+        node: rootTree,
+        parent: null,
         grandParent: null,
-        path: [NOEUD_FONDATEUR, ARBRE_MANTINKPON],
+        path: [rootTree],
       }
     );
-  }, [rootTree, activeNodeId]);
+  }, [rootTree, activeNodeId, initialUserNodeId]);
 
   const activeNode = location.node;
   const parrainDirect = location.parent;
   const arriereParrain = location.grandParent;
   const subBranches = activeNode.children || [];
+
+  const isHeadOfBranch =
+    currentUser?.role === "lineage_admin" || currentUser?.role === "master_admin";
 
   const handleActivateNode = (target: SpiritualNode) => {
     setActiveNodeId(target.id);
@@ -138,12 +253,145 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
 
   const resolvedActivePhoto =
     activeNode.id === initialUserNodeId && currentUserPhoto
-      ? currentUserPhoto
-      : activeNode.photoUrl;
+      ? resolveUserPhoto(currentUserPhoto, activeNode.sexe)
+      : resolveUserPhoto(activeNode.photoUrl, activeNode.sexe);
+
+  const handleCreateSubBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBranchError("");
+    setIsSubmittingBranch(true);
+    try {
+      const res = await fetch("/api/genealogy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nom: bNom,
+          prenom: bPrenom,
+          sexe: bSexe,
+          gradeId: bGradeId,
+          email: bEmail,
+          telephone: bPhone,
+          password: bPassword,
+          templeNom: bTempleNom,
+          pays: bPays,
+          departement: bDepartement,
+          commune: bCommune,
+          arrondissement: bArrondissement,
+          quartier: bQuartier,
+          lienLocalisation: bLienLocalisation,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setBranchError(data.error || "Impossible de créer la sous-branche.");
+        return;
+      }
+      setCreateBranchOpen(false);
+      setBNom("");
+      setBPrenom("");
+      setBEmail("");
+      setBPhone("+229 ");
+      setBPassword("");
+      setBTempleNom("");
+      setBArrondissement("");
+      setBQuartier("");
+      setBLienLocalisation("");
+      showToast(data.message || "Sous-branche créée avec succès !");
+      await loadLiveGenealogy();
+    } catch {
+      setBranchError("Erreur réseau lors de la création.");
+    } finally {
+      setIsSubmittingBranch(false);
+    }
+  };
+
+  const handleValidateRequest = async (userId: string, action: "approve" | "reject") => {
+    try {
+      const res = await fetch("/api/genealogy", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, action }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Action impossible.");
+        return;
+      }
+      showToast(data.message || "Statut mis à jour.");
+      await loadLiveGenealogy();
+    } catch {
+      showToast("Erreur réseau lors de la validation.");
+    }
+  };
+
+  const gradesForSexe = bSexe === "femme" ? GRADES_FEMMES : GRADES_HOMMES;
 
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-6">
-      {/* FIL D'ARIANE HIÉRARCHIQUE TACTILE */}
+      {toastMsg && (
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#0A1628] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl border border-blue-500/40 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
+      {/* DEMANDES D'INSCRIPTION EN ATTENTE DE VALIDATION PAR LA TÊTE */}
+      {isHeadOfBranch && pendingRequests.length > 0 && (
+        <section className="bg-blue-50 border border-blue-200 rounded-3xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-2">
+              <Clock className="w-4 h-4 text-blue-600" />
+              Demandes d&apos;affiliation en attente de votre validation ({pendingRequests.length})
+            </h3>
+            <span className="text-[11px] font-semibold text-blue-700">
+              Validation requise par la tête
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="bg-white rounded-2xl p-3.5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={req.photoUrl}
+                    alt={`${req.prenom} ${req.nom}`}
+                    className="w-11 h-11 rounded-full object-cover border border-blue-500 flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0A1628] truncate">
+                      {req.prenom} {req.nom}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {req.grade} ({req.affiliation}) • {req.temple}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleValidateRequest(req.id, "approve")}
+                    className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Valider
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleValidateRequest(req.id, "reject")}
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <XCircle className="w-3.5 h-3.5" /> Refuser
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* FIL D'ARIANE HIÉRARCHIQUE TACTILE + BOUTON CRÉER UNE SOUS-BRANCHE */}
       <div className="bg-white rounded-2xl px-4 py-3 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <Crown className="w-4 h-4 text-blue-600 flex-shrink-0" />
@@ -168,15 +416,26 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
           })}
         </div>
 
-        {activeNode.id !== initialUserNodeId && (
-          <button
-            type="button"
-            onClick={() => setActiveNodeId(initialUserNodeId)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Revenir sur ma fiche
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {activeNode.id !== initialUserNodeId && (
+            <button
+              type="button"
+              onClick={() => setActiveNodeId(initialUserNodeId)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Ma fiche
+            </button>
+          )}
+          {isHeadOfBranch && (
+            <button
+              type="button"
+              onClick={() => setCreateBranchOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" /> Créer une sous-branche
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ZONE SUPÉRIEURE TACTILE : ARRIÈRE-PARRAIN (GAUCHE) & PARRAIN DIRECT (DROITE) */}
@@ -195,9 +454,9 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
                 title={`Cliquer pour centrer sur ${arriereParrain.nomComplet}`}
               >
                 <div className="relative">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors bg-[#0A1628]">
                     <img
-                      src={arriereParrain.photoUrl}
+                      src={resolveUserPhoto(arriereParrain.photoUrl, arriereParrain.sexe)}
                       alt={arriereParrain.nomComplet}
                       className="w-full h-full object-cover rounded-full"
                     />
@@ -249,9 +508,9 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
                 title={`Cliquer pour centrer sur ${parrainDirect.nomComplet}`}
               >
                 <div className="relative">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors bg-[#0A1628]">
                     <img
-                      src={parrainDirect.photoUrl}
+                      src={resolveUserPhoto(parrainDirect.photoUrl, parrainDirect.sexe)}
                       alt={parrainDirect.nomComplet}
                       className="w-full h-full object-cover rounded-full"
                     />
@@ -343,7 +602,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
 
       {/* SOUS-BRANCHES DIRECTES EN DESSOUS (PHOTOS TACTILES POUR DESCENDRE) */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
               Descendance Spirituelle Directe
@@ -356,13 +615,15 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
         </div>
 
         {subBranches.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1.5">
+          <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2">
             <Sparkles className="w-6 h-6 text-slate-400 mx-auto" />
             <p className="text-sm font-bold text-[#0A1628]">
-              Aucune sous-branche enregistrée en dessous pour le moment
+              Aucune sous-branche validée en dessous pour le moment
             </p>
             <p className="text-xs text-slate-500">
-              Les nouveaux Hounnon et adeptes inscrits sous ce temple apparaîtront ici automatiquement.
+              {isHeadOfBranch
+                ? "Créez une nouvelle branche directement avec le bouton « Créer une sous-branche » ou validez une demande d'affiliation."
+                : "Les nouveaux membres validés sous cette tête apparaîtront ici automatiquement."}
             </p>
           </div>
         ) : (
@@ -375,9 +636,9 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
                 className="text-left p-4 rounded-2xl border border-slate-200 hover:border-blue-600 bg-slate-50 hover:bg-blue-50/40 transition-all group flex items-center gap-3.5 cursor-pointer shadow-sm hover:shadow-md active:scale-[0.98]"
               >
                 <div className="relative flex-shrink-0">
-                  <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-blue-500 shadow">
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-blue-500 shadow bg-[#0A1628]">
                     <img
-                      src={child.photoUrl}
+                      src={resolveUserPhoto(child.photoUrl, child.sexe)}
                       alt={child.nomComplet}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
@@ -406,6 +667,195 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
           </div>
         )}
       </div>
+
+      {/* MODALE CRÉATION D'UNE SOUS-BRANCHE SOUS LA TÊTE CONNECTÉE */}
+      {createBranchOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleCreateSubBranch}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 border border-slate-200 shadow-2xl space-y-4 my-8"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+                  Nouvelle Sous-Branche
+                </span>
+                <h3 className="font-bold text-base text-[#0A1628]">
+                  Créer une branche sous votre autorité
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateBranchOpen(false)}
+                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {branchError && (
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
+                {branchError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Nom</label>
+                <input
+                  type="text"
+                  value={bNom}
+                  onChange={(e) => setBNom(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Prénom</label>
+                <input
+                  type="text"
+                  value={bPrenom}
+                  onChange={(e) => setBPrenom(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Sexe</label>
+                <select
+                  value={bSexe}
+                  onChange={(e) => {
+                    const nextSexe = e.target.value === "femme" ? "femme" : "homme";
+                    setBSexe(nextSexe);
+                    setBGradeId(nextSexe === "femme" ? "f_hounonsi" : "h_hounnon");
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                >
+                  <option value="homme">Homme</option>
+                  <option value="femme">Femme</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Grade</label>
+                <select
+                  value={bGradeId}
+                  onChange={(e) => setBGradeId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                >
+                  {gradesForSexe.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.nom}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Email de connexion</label>
+                <input
+                  type="email"
+                  value={bEmail}
+                  onChange={(e) => setBEmail(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Téléphone</label>
+                <input
+                  type="tel"
+                  value={bPhone}
+                  onChange={(e) => setBPhone(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="block font-semibold text-slate-700 mb-1">
+                Mot de passe initial (min. 8 caractères)
+              </label>
+              <input
+                type="password"
+                value={bPassword}
+                onChange={(e) => setBPassword(e.target.value)}
+                minLength={8}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+            </div>
+
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+              <p className="font-bold text-[#0A1628]">Temple associé (optionnel)</p>
+              <input
+                type="text"
+                value={bTempleNom}
+                onChange={(e) => setBTempleNom(e.target.value)}
+                placeholder="Nom du temple (ex: Temple de ...)"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+              />
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={bPays}
+                  onChange={(e) => setBPays(e.target.value)}
+                  placeholder="Pays"
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                />
+                <input
+                  type="text"
+                  value={bDepartement}
+                  onChange={(e) => setBDepartement(e.target.value)}
+                  placeholder="Département"
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                />
+                <input
+                  type="text"
+                  value={bCommune}
+                  onChange={(e) => setBCommune(e.target.value)}
+                  placeholder="Commune"
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                />
+                <input
+                  type="text"
+                  value={bArrondissement}
+                  onChange={(e) => setBArrondissement(e.target.value)}
+                  placeholder="Arrondissement"
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                />
+                <input
+                  type="text"
+                  value={bQuartier}
+                  onChange={(e) => setBQuartier(e.target.value)}
+                  placeholder="Quartier"
+                  className="col-span-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                />
+              </div>
+              <input
+                type="url"
+                value={bLienLocalisation}
+                onChange={(e) => setBLienLocalisation(e.target.value)}
+                placeholder="Lien de localisation Google Maps"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmittingBranch}
+              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            >
+              {isSubmittingBranch ? "Création en cours..." : "Créer et valider la sous-branche"}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

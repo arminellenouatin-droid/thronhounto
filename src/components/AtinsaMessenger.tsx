@@ -49,7 +49,7 @@ export const AtinsaMessenger: React.FC<{ isMemberOfLignee?: boolean }> = ({
     {
       id: "c-1",
       name: "Togbé Mintoniu bo tozé (Serge MONSIA)",
-      avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+      avatar: "/images/avatars/avatar-homme.svg",
       grade: "Togbegan daho",
       isOnline: true,
       lastMessage: "Démarrer une discussion",
@@ -59,7 +59,7 @@ export const AtinsaMessenger: React.FC<{ isMemberOfLignee?: boolean }> = ({
     {
       id: "c-2",
       name: "Hounnongangan Atchèdédji",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+      avatar: "/images/avatars/avatar-homme.svg",
       grade: "Hounnongangan",
       isOnline: true,
       lastMessage: "Démarrer une discussion",
@@ -69,7 +69,7 @@ export const AtinsaMessenger: React.FC<{ isMemberOfLignee?: boolean }> = ({
     {
       id: "c-3",
       name: "Hounnongan Gbédossou",
-      avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+      avatar: "/images/avatars/avatar-homme.svg",
       grade: "Hounnongan",
       isOnline: true,
       lastMessage: "Démarrer une discussion",

@@ -44,7 +44,9 @@ export async function PATCH(request: Request) {
 
     // Autoriser uniquement les URL https:// ou data:image/ raisonnables
     const safePhoto =
-      rawPhoto.startsWith("https://") || (rawPhoto.startsWith("data:image/") && rawPhoto.length < 1_500_000)
+      rawPhoto.startsWith("https://") ||
+      rawPhoto.startsWith("/images/") ||
+      (rawPhoto.startsWith("data:image/") && rawPhoto.length < 1_500_000)
         ? rawPhoto
         : session.photoUrl;
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { ensureAuthColumns } from "@/lib/auth";
+import { resolveUserPhoto } from "@/lib/avatar";
 
 export async function GET(request: Request) {
   try {
@@ -26,7 +27,8 @@ export async function GET(request: Request) {
               t.arrondissement, t.quartier, t.lien_localisation,
               l.nom AS lignee_nom,
               c.nom AS courant_nom,
-              u.photo_url AS responsable_photo
+              u.photo_url AS responsable_photo,
+              u.sexe AS responsable_sexe
        FROM temples t
        LEFT JOIN lignees l ON l.id = t.lignee_id
        LEFT JOIN courants c ON c.id = l.courant_id
@@ -34,9 +36,14 @@ export async function GET(request: Request) {
        ORDER BY t.created_at ASC`
     );
 
+    const temples = (res.rows || []).map((row: any) => ({
+      ...row,
+      responsable_photo: resolveUserPhoto(row.responsable_photo, row.responsable_sexe),
+    }));
+
     return NextResponse.json({
       success: true,
-      temples: res.rows || [],
+      temples,
     });
   } catch (error: any) {
     console.error("Erreur /api/temples:", error?.message || error);

@@ -288,8 +288,9 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
             responsable: t.responsable_nom || "Responsable",
             ville: [t.commune, t.pays].filter(Boolean).join(", "),
             photo:
-              t.responsable_photo ||
-              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+              t.responsable_photo && !String(t.responsable_photo).includes("unsplash.com")
+                ? t.responsable_photo
+                : "/images/avatars/avatar-homme.svg",
           }))
         );
       })
@@ -304,19 +305,19 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       id: "ppl-1",
       nom: "Togbé Mintoniu bo tozé (Serge MONSIA)",
       grade: "Togbegan daho • Lignée Mantinkpon ò",
-      photo: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+      photo: "/images/avatars/avatar-homme.svg",
     },
     {
       id: "ppl-2",
       nom: "Hounnongangan Atchèdédji",
       grade: "Hounnongangan • Abomey & Savalou",
-      photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+      photo: "/images/avatars/avatar-homme.svg",
     },
     {
       id: "ppl-3",
       nom: "Hounnongan Gbédossou",
       grade: "Hounnongan • Djègbé, Abomey",
-      photo: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+      photo: "/images/avatars/avatar-homme.svg",
     },
     {
       id: "ppl-4",

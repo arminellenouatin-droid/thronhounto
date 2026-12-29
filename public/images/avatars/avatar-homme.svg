@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#0A1628"/>
+  <circle cx="100" cy="100" r="92" fill="#112240" stroke="#2563EB" stroke-width="4"/>
+  <!-- Silhouette Homme sobre -->
+  <circle cx="100" cy="74" r="30" fill="#E2E8F0"/>
+  <path d="M72 64 C74 44, 126 44, 128 64 C122 54, 78 54, 72 64 Z" fill="#1E40AF"/>
+  <path d="M46 172 C50 132, 72 114, 100 114 C128 114, 150 132, 154 172 Z" fill="#2563EB"/>
+  <path d="M84 115 L100 136 L116 115" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

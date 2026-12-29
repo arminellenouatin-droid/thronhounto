@@ -9,6 +9,7 @@ import {
   verifyPassword,
   verifySameOrigin,
 } from "@/lib/auth";
+import { resolveUserPhoto } from "@/lib/avatar";
 
 const ALLOWED_ROLES: Set<string> = new Set([
   "master_admin",
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     const normalizedPhone = rawIdentifier.replace(/\s+/g, "");
 
     const res = await queryNeon(
-      `SELECT u.id, u.nom, u.prenom, u.email, u.telephone, u.password_hash, u.role, u.type_compte,
+      `SELECT u.id, u.nom, u.prenom, u.sexe, u.email, u.telephone, u.password_hash, u.role, u.type_compte,
               u.affiliation, u.grade_id, u.lignee_id, u.temple_id, u.wallet_solde_fcfa, u.photo_url, u.statut_validation,
               g.nom AS grade_nom,
               l.nom AS lignee_nom,
@@ -130,9 +131,7 @@ export async function POST(request: Request) {
       temple: resolvedTemple,
       walletBalance: Number(dbUser.wallet_solde_fcfa) || 0,
       isMemberOfLignee: resolvedRole !== "visitor",
-      photoUrl:
-        dbUser.photo_url ||
-        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      photoUrl: resolveUserPhoto(dbUser.photo_url, dbUser.sexe),
       email: dbUser.email || "",
       telephone: dbUser.telephone || "",
     };
