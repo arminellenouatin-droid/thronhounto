@@ -232,8 +232,32 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   const [uploadSong, setUploadSong] = useState("Son original • THRON HOUNTO");
   const [uploadVideoUrl, setUploadVideoUrl] = useState("");
 
-  // Toast
+  // Toast & Micro-interactions TikTok (double-tap cœur, progression, indice de défilement)
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
+  const [progressMap, setProgressMap] = useState<Record<string, number>>({});
+  const [showSwipeHint, setShowSwipeHint] = useState(true);
+  const lastTapRef = useRef<number>(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShowSwipeHint(false), 2800);
+    return () => clearTimeout(t);
+  }, []);
+
+  const handleStageTap = (id: string) => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 280) {
+      // Double-tap / double-clic : J'aime instantané + cœur bleu animé
+      if (!likedIds.has(id)) {
+        toggleLike(id);
+      }
+      setHeartBurstId(id);
+      setTimeout(() => setHeartBurstId(null), 650);
+    } else {
+      togglePlayPause(id);
+    }
+    lastTapRef.current = now;
+  };
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 2500);
@@ -687,7 +711,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 >
                   {/* LECTEUR VIDÉO 9:16 */}
                   <div
-                    onClick={() => togglePlayPause(item.id)}
+                    onClick={() => handleStageTap(item.id)}
                     className="relative w-full h-full lg:w-[410px] lg:h-[calc(100vh-32px)] lg:rounded-2xl overflow-hidden bg-[#090A0F] lg:border lg:border-slate-800 cursor-pointer flex items-center justify-center"
                   >
                     <video
@@ -699,8 +723,50 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       loop
                       playsInline
                       muted={isMuted}
+                      onTimeUpdate={(e) => {
+                        const v = e.currentTarget;
+                        if (v.duration > 0) {
+                          setProgressMap((prev) => ({
+                            ...prev,
+                            [item.id]: (v.currentTime / v.duration) * 100,
+                          }));
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
+
+                    {/* ANIMATION CŒUR BLEU AU DOUBLE-TAP */}
+                    {heartBurstId === item.id && (
+                      <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
+                        <Heart className="w-24 h-24 text-blue-500 fill-blue-500 drop-shadow-2xl animate-ping" />
+                      </div>
+                    )}
+
+                    {/* INDICE DE DÉFILEMENT PREMIÈRE VISITE */}
+                    {showSwipeHint && activeIndex === 0 && (
+                      <div className="absolute top-28 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/75 border border-white/15 text-[11px] font-semibold text-white pointer-events-none">
+                        Glissez vers le haut pour la vidéo suivante ↑
+                      </div>
+                    )}
+
+                    {/* BARRE DE PROGRESSION INTERACTIVE EN BAS DU LECTEUR */}
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                        const v = videoRefs.current[item.id];
+                        if (v && v.duration > 0) {
+                          v.currentTime = pct * v.duration;
+                        }
+                      }}
+                      className="absolute bottom-0 inset-x-0 z-30 h-1.5 bg-white/20 hover:h-2.5 transition-all cursor-pointer"
+                    >
+                      <div
+                        className="h-full bg-blue-500 transition-all duration-150"
+                        style={{ width: `${progressMap[item.id] || 0}%` }}
+                      />
+                    </div>
 
                     {/* OVERLAY PLAY SI EN PAUSE */}
                     {isPaused && (

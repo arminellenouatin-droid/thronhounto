@@ -21,6 +21,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { SUBSCRIPTION_PLANS, SubscriptionPlan } from "@/lib/data";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 interface Transaction {
   id: string;
@@ -293,59 +294,59 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
         </div>
       )}
 
-      {/* ============================================================== */}
-      {/* 1. CARTE MAJESTUEUSE DU WALLET & SOLDE FCFA                    */}
-      {/* ============================================================== */}
-      <div className="bg-gradient-to-r from-thron-navy via-thron-blue to-thron-navy rounded-3xl p-6 sm:p-8 text-white shadow-sacred border border-blue-500/25 relative overflow-hidden">
-        {/* Lueur sacrée en arrière-plan */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/15 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      {/* 1. CARTE DU PORTEFEUILLE STYLE WAVE / MOMO (CLARTÉ UNIVERSELLE) */}
+      <div className="bg-[#0A1628] rounded-3xl p-6 sm:p-8 text-white border border-slate-800 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-400 animate-pulse"></span>
-              <span className="text-[11px] font-bold text-blue-500 uppercase tracking-widest">
-                Portefeuille Électronique Sacré • Section 8.9
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-blue-300 uppercase tracking-wider">
+                Mon Portefeuille
               </span>
+              <VoiceGuideButton
+                variant="dark"
+                text="Voici votre portefeuille. Votre solde s'affiche en grand en Francs CFA. Appuyez sur le bouton bleu Recharger pour ajouter de l'argent via MTN, Moov ou Celtiis, ou sur Retirer pour transférer vers votre téléphone."
+              />
             </div>
-            <div className="font-serif text-3xl sm:text-5xl font-black text-white tracking-tight">
-              {balance.toLocaleString("fr-FR")} <span className="text-xl sm:text-2xl text-blue-500">F CFA</span>
+            <div className="font-serif text-4xl sm:text-5xl font-black text-white tracking-tight">
+              {balance.toLocaleString("fr-FR")} <span className="text-xl sm:text-2xl text-blue-400">F CFA</span>
             </div>
-            <p className="text-xs text-blue-200">
-              Devise officielle : <strong>Franc CFA (XOF)</strong> • Titulaire : <strong>{ligneeName}</strong>
+            <p className="text-xs text-slate-300">
+              Titulaire : <strong className="text-white">{ligneeName}</strong>
             </p>
           </div>
 
-          {/* Boutons d'action du Wallet */}
-          <div className="flex flex-wrap items-center gap-3">
+          {/* 2 gros boutons tactiles >= 48px style Wave / MoMo */}
+          <div className="grid grid-cols-2 sm:flex items-center gap-3">
             <button
+              type="button"
               onClick={() => setRechargeModalOpen(true)}
-              className="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.97] text-white font-bold text-xs shadow-md shadow-blue-900/30 transition-all flex items-center gap-2"
+              className="min-h-[52px] px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ArrowDownLeft className="w-4 h-4" /> Recharger via Kkiapay
+              <ArrowDownLeft className="w-5 h-5" /> Recharger
             </button>
             <button
+              type="button"
               onClick={() => setWithdrawModalOpen(true)}
-              className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition-all flex items-center gap-2"
+              className="min-h-[52px] px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ArrowUpRight className="w-4 h-4" /> Demander un Retrait
+              <ArrowUpRight className="w-5 h-5" /> Retirer
             </button>
           </div>
         </div>
 
-        {/* Bilan Rapide des Garanties Financières */}
-        <div className="mt-8 pt-4 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-blue-200">
+        {/* Garanties en français simple */}
+        <div className="pt-4 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-300">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-blue-400" />
-            <span>Grand livre à double entrée (Idempotent)</span>
+            <ShieldCheck className="w-4 h-4 text-blue-400 flex-shrink-0" />
+            <span>Historique protégé de tous vos paiements</span>
           </div>
           <div className="flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-blue-200" />
-            <span>Paiements Kkiapay (MTN, Moov, Celtiis)</span>
+            <CreditCard className="w-4 h-4 text-blue-400 flex-shrink-0" />
+            <span>Compatible MTN, Moov et Celtiis</span>
           </div>
           <div className="flex items-center gap-2">
-            <RefreshCw className="w-4 h-4 text-sky-400" />
-            <span>Prélèvements automatiques à échéance</span>
+            <RefreshCw className="w-4 h-4 text-blue-400 flex-shrink-0" />
+            <span>Reçu instantané après chaque opération</span>
           </div>
         </div>
       </div>

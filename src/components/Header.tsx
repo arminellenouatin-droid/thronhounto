@@ -213,8 +213,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* LIGNE DES 6 ICÔNES OFFICIELLES (DESIGN HARMONISÉ SANS OR) */}
-        <div className="mt-2 pt-2 border-t border-slate-800 flex items-center justify-around sm:justify-end sm:gap-5">
+        {/* LIGNE DES 6 ICÔNES OFFICIELLES — AFFICHÉE SUR DESKTOP/TABLETTE (sm+) POUR ALLÉGER LE MOBILE */}
+        <div className="hidden sm:flex mt-2 pt-2 border-t border-slate-800 items-center justify-end gap-5">
           {/* 1. Message Atinsa */}
           <button
             onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}

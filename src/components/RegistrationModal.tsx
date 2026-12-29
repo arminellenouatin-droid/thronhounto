@@ -25,6 +25,7 @@ import {
   LIGNEE_MANTINKPON_O,
 } from "@/lib/data";
 import { ThreeColasLogo } from "./ThreeColasLogo";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 interface RegistrationModalProps {
   isOpen: boolean;
@@ -213,9 +214,15 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
           <h3 className="font-serif text-xl sm:text-2xl font-black text-thron-navy">
             Inscription à THRON HOUNTO
           </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Rejoignez la communauté mondiale sacrée des Courants, Lignées & Temples
+          <p className="text-sm text-slate-600 mt-1">
+            Choisissez votre profil en un geste pour créer votre compte
           </p>
+          <div className="mt-2.5 flex justify-center">
+            <VoiceGuideButton
+              label="Écouter l'aide"
+              text="Bienvenue sur THRON HOUNTO. Choisissez votre situation : le premier bouton si vous êtes visiteur non initié, le deuxième si vous êtes membre initié Hounvi, ou le troisième si vous êtes Chef de lignée."
+            />
+          </div>
         </div>
 
         {errorMsg && (

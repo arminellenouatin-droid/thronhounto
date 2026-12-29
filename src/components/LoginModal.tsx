@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { ThreeColasLogo } from "./ThreeColasLogo";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -109,11 +110,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <h3 className="font-serif text-xl sm:text-2xl font-bold text-thron-navy">
             {forgotPasswordStep ? "Récupération de compte" : "Connexion à THRON HOUNTO"}
           </h3>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-sm text-slate-600 mt-1">
             {forgotPasswordStep
               ? "Recevez un code de réinitialisation sécurisé"
-              : "Accédez à votre espace spirituel et vos privilèges"}
+              : "Entrez votre téléphone ou email et votre mot de passe"}
           </p>
+          <div className="mt-3 flex justify-center">
+            <VoiceGuideButton
+              label="Écouter l'aide"
+              text="Pour vous connecter à THRON HOUNTO, choisissez Téléphone ou Email, tapez votre identifiant, puis votre mot de passe, et appuyez sur le bouton bleu Se connecter."
+            />
+          </div>
         </div>
 
         {/* MESSAGE D'ERREUR */}
@@ -167,7 +174,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+229 97 00 00 00"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-thron-blue/30 focus:border-thron-blue"
+                    className="w-full min-h-[48px] pl-10 pr-3 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-thron-blue/30 focus:border-thron-blue"
                     required
                   />
                 </div>
@@ -184,7 +191,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="exemple@thronhounto.org"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-thron-blue/30 focus:border-thron-blue"
+                    className="w-full min-h-[48px] pl-10 pr-3 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-thron-blue/30 focus:border-thron-blue"
                     required
                   />
                 </div>
@@ -212,7 +219,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-thron-blue/30 focus:border-thron-blue"
+                  className="w-full min-h-[48px] pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-thron-blue/30 focus:border-thron-blue"
                   required
                 />
                 <button
@@ -234,7 +241,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-thron-blue to-thron-navy hover:from-thron-navy hover:to-thron-dark text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 mt-2"
+              className="w-full min-h-[48px] py-3.5 px-4 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition-colors flex items-center justify-center gap-2 mt-2 cursor-pointer"
             >
               {isLoading ? (
                 <span>Connexion en cours...</span>

@@ -434,6 +434,7 @@ export default function Home() {
                 onLaunchLive={() => setLiveAgoraOpen(true)}
                 currentUser={currentUser}
                 onOpenLogin={() => setLoginOpen(true)}
+                onOpenRegister={() => setRegisterOpen(true)}
                 externalSearch={globalSearch}
                 openFavoritesSignal={openFavoritesSignal}
               />

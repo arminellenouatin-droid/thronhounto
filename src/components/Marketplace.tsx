@@ -22,6 +22,7 @@ import {
   Receipt,
   TrendingUp,
 } from "lucide-react";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 export type ProductType =
   | "physique"
@@ -426,11 +427,14 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             </div>
             <div>
               <h1 className="font-serif font-bold text-xl sm:text-2xl text-[#0A1628]">Thronhi</h1>
-              <p className="text-xs text-slate-500">Marketplace communautaire avec paiement sécurisé en séquestre</p>
+              <p className="text-xs text-slate-600">Boutique communautaire — votre argent est protégé jusqu&apos;à la livraison</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <VoiceGuideButton
+              text="Bienvenue sur la boutique Thronhi. Touchez un article pour voir ses détails, ou appuyez sur le bouton bleu Panier pour commander. Votre argent reste protégé jusqu'à ce que vous receviez votre commande."
+            />
             {[
               { id: "catalogue" as const, label: "Catalogue" },
               { id: "vendeur" as const, label: "Vendre" },
@@ -756,21 +760,36 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                 </p>
               )}
             </div>
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+            <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-xs text-[#0A1628] leading-relaxed">
+              <strong>Paiement protégé :</strong> le vendeur n&apos;est payé qu&apos;après confirmation que vous avez bien reçu votre commande.
+            </div>
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <span className="text-lg font-extrabold text-[#0A1628]">
                 {selectedProduct.prixFCFA.toLocaleString("fr-FR")} FCFA
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  addToCart(selectedProduct);
-                  setSelectedProduct(null);
-                  setCartOpen(true);
-                }}
-                className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
-              >
-                Ajouter au panier
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart(selectedProduct);
+                    setSelectedProduct(null);
+                  }}
+                  className="min-h-[44px] px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold cursor-pointer"
+                >
+                  + Panier
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart(selectedProduct);
+                    setSelectedProduct(null);
+                    setCartOpen(true);
+                  }}
+                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Acheter maintenant
+                </button>
+              </div>
             </div>
           </div>
         </div>

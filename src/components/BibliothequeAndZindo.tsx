@@ -21,8 +21,11 @@ import {
   Share2,
   Send,
   Search,
+  SkipBack,
+  SkipForward,
 } from "lucide-react";
 import { SocialShareModal } from "./SocialShareModal";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 export type NouyinMediaType = "audio" | "video";
 
@@ -372,8 +375,16 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     })
     .sort((a, b) => b.nbEcoutesVues + b.nbTelechargements * 2 - (a.nbEcoutesVues + a.nbTelechargements * 2));
 
+  const handleSkipTrack = (direction: -1 | 1) => {
+    if (!activeItem || filteredMedias.length === 0) return;
+    const idx = filteredMedias.findIndex((m) => m.id === activeItem.id);
+    if (idx === -1) return;
+    const nextIdx = (idx + direction + filteredMedias.length) % filteredMedias.length;
+    handlePlayMedia(filteredMedias[nextIdx]);
+  };
+
   return (
-    <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 py-3 space-y-4 font-sans pb-24">
+    <div className={`w-full max-w-5xl mx-auto px-3 sm:px-4 py-3 space-y-4 font-sans ${activeItem ? "pb-52" : "pb-24"}`}>
       {toastMsg && (
         <div className="fixed bottom-24 md:bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#0A1628] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-blue-500/40 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-blue-400" />
@@ -391,7 +402,12 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
             <h1 className="font-serif font-bold text-xl sm:text-2xl text-white">Nouyin thronton</h1>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-full text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <VoiceGuideButton
+              variant="dark"
+              text="Vous êtes dans la médiathèque Nouyin thronton. Appuyez sur le gros bouton bleu Lecture sur n'importe quel chant audio ou vidéo pour l'écouter immédiatement."
+            />
+            <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-full text-xs">
             {[
               { id: "mediatheque" as const, label: "Médiathèque" },
               { id: "editeur" as const, label: "Espace Éditeur" },
@@ -408,6 +424,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                 {t.label}
               </button>
             ))}
+          </div>
           </div>
         </div>
       </div>
@@ -486,7 +503,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                     <button
                       type="button"
                       onClick={() => (isCurrent ? setIsPlaying((p) => !p) : handlePlayMedia(item))}
-                      className="absolute inset-0 m-auto w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
+                      className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-lg ring-4 ring-white/25 cursor-pointer"
                       aria-label={isCurrent && isPlaying ? "Mettre en pause" : "Lire"}
                     >
                       {isCurrent && isPlaying ? (
@@ -663,20 +680,38 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex items-center gap-1.5 flex-shrink-0">
               <button
                 type="button"
-                onClick={() => setIsMuted((m) => !m)}
+                onClick={() => handleSkipTrack(-1)}
                 className="p-2 rounded-full bg-white/10 hover:bg-white/20 cursor-pointer"
+                aria-label="Média précédent"
               >
-                {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                <SkipBack className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 flex items-center justify-center cursor-pointer"
+                aria-label={isPlaying ? "Pause" : "Lecture"}
               >
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSkipTrack(1)}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 cursor-pointer"
+                aria-label="Média suivant"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMuted((m) => !m)}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 cursor-pointer"
+                aria-label={isMuted ? "Activer le son" : "Couper le son"}
+              >
+                {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
               <button
                 type="button"
@@ -685,6 +720,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                   setActiveItem(null);
                 }}
                 className="p-1.5 text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Fermer le lecteur"
               >
                 <X className="w-4 h-4" />
               </button>

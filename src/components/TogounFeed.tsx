@@ -38,6 +38,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { SocialShareModal } from "./SocialShareModal";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 export type TogounAudience = "public" | "abonnes" | "lignee" | "grade_hounnon" | "moi";
 export type ReactionType = "like" | "love" | "solidarity" | "wow";
@@ -154,6 +155,7 @@ interface TogounFeedProps {
     photoUrl?: string;
   } | null;
   onOpenLogin?: () => void;
+  onOpenRegister?: () => void;
   externalSearch?: string;
   openFavoritesSignal?: number;
 }
@@ -163,6 +165,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   onLaunchLive,
   currentUser,
   onOpenLogin,
+  onOpenRegister,
   externalSearch = "",
   openFavoritesSignal = 0,
 }) => {
@@ -913,10 +916,13 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                <VoiceGuideButton
+                  text="Vous êtes sur Togoun thronton, le réseau social de la communauté. Glissez vers le bas pour lire les publications, appuyez sur Direct pour regarder une cérémonie en direct, ou connectez-vous pour publier."
+                />
                 <button
                   type="button"
                   onClick={() => (onLaunchLive ? onLaunchLive() : onOpenVideoImmersion?.("post-live-now"))}
-                  className="px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer min-h-[38px]"
                 >
                   <Radio className="w-3.5 h-3.5" />
                   <span>Direct</span>
@@ -1200,24 +1206,33 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                       </div>
                     </form>
                   ) : (
-                    /* CARTE VISITEUR LECTURE SEULE INSPIRÉE DE YALOLA */
+                    /* CARTE VISITEUR CONVERTISSANTE INSPIRÉE DE YALOLA */
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                      <div className="space-y-1.5">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
                           <Globe className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Mode visiteur — connectez-vous pour publier et interagir</span>
+                          <span>Accès libre — Rejoignez la communauté</span>
                         </div>
-                        <p className="text-sm text-slate-600">
-                          Rejoignez Togoun thronton pour publier, créer une page, lancer un direct ou participer aux activités.
+                        <p className="text-sm text-slate-700 leading-relaxed">
+                          Créez votre compte gratuit en 1 minute pour publier, commenter, participer aux cérémonies et suivre votre lignée.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={onOpenLogin}
-                        className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
-                      >
-                        Se connecter →
-                      </button>
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={onOpenRegister || onOpenLogin}
+                          className="min-h-[44px] px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          Créer un compte gratuit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onOpenLogin}
+                          className="min-h-[44px] px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          Connexion
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
