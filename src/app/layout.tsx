@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -16,38 +17,88 @@ const lora = Lora({
   display: "swap",
 });
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://thronhounto.bj";
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://thron.site").replace(/\/$/, "");
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
+  applicationName: "THRON HOUNTO",
   title: {
     default: "THRON HOUNTO — Communauté Mondiale des Lignées et Temples Thron",
     template: "%s | THRON HOUNTO",
   },
   description:
-    "Plateforme communautaire des trois courants Thron (Alafia, Gokawodja, Vé) : arbres généalogiques spirituels, réseau Togoun thronton, vidéos Tognon, médiathèque Nouyin thronton, tontines et marketplace Thronhi.",
-  manifest: "/manifest.json",
+    "Plateforme officielle des 3 courants Thron (Thron Kpéto Déka Alafia, Thron kpétové, Thron gokaodja kpéto déka) : annuaire des lignées et temples, généalogie spirituelle, réseau Togoun thronton, vidéos Tognon, médiathèque Nouyin thronton et marketplace Thronhi.",
+  keywords: [
+    "THRON HOUNTO",
+    "thron.site",
+    "Thron Kpéto Déka Alafia",
+    "Thron kpétové",
+    "Thron gokaodja kpéto déka",
+    "Lignée Mantinkpon ò",
+    "Temples Thron Bénin",
+    "Abomey",
+    "Savalou",
+    "Togoun thronton",
+    "Tognon",
+    "Nouyin thronton",
+    "Thronhi",
+  ],
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "THRON HOUNTO",
+  },
   alternates: {
-    canonical: "/",
+    canonical: APP_URL,
+    languages: {
+      "fr-BJ": APP_URL,
+      fr: APP_URL,
+      "x-default": APP_URL,
+    },
   },
   robots: {
     index: process.env.VERCEL_ENV !== "preview",
     follow: process.env.VERCEL_ENV !== "preview",
+    googleBot: {
+      index: process.env.VERCEL_ENV !== "preview",
+      follow: process.env.VERCEL_ENV !== "preview",
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
   openGraph: {
     title: "THRON HOUNTO — Communauté Mondiale des Lignées et Temples Thron",
     description:
-      "Espace communautaire dédié aux courants Thron : généalogie des lignées, publications Togoun thronton, directs cérémoniels, médiathèque Nouyin thronton et tontines.",
+      "Annuaire officiel des lignées et temples Thron, généalogie spirituelle, réseau social Togoun thronton, vidéos Tognon, médiathèque Nouyin thronton et marketplace Thronhi.",
     url: APP_URL,
     siteName: "THRON HOUNTO",
     locale: "fr_FR",
     type: "website",
+    images: [
+      {
+        url: `${APP_URL}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: "THRON HOUNTO — Communauté Mondiale des Lignées et Temples Thron",
+        type: "image/png",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "THRON HOUNTO — Communauté Mondiale des Lignées et Temples Thron",
     description:
-      "Réseau Togoun thronton, vidéos Tognon, médiathèque Nouyin thronton, marketplace Thronhi et gestion des lignées Thron.",
+      "Plateforme officielle de la communauté Thron (Thron Kpéto Déka Alafia, Thron kpétové, Thron gokaodja kpéto déka) : lignées, temples, Togoun thronton, Tognon et Nouyin thronton.",
+    images: [`${APP_URL}/opengraph-image`],
   },
 };
 
@@ -57,7 +108,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const JSON_LD_ORG = {
+const JSON_LD_GRAPH = {
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -65,9 +116,10 @@ const JSON_LD_ORG = {
       "@id": `${APP_URL}/#organization`,
       name: "THRON HOUNTO",
       url: APP_URL,
+      logo: `${APP_URL}/icons/icon-512x512.png`,
       description:
-        "Plateforme communautaire des Courants, Lignées et Temples Thron (Alafia, Gokawodja, Vé).",
-      areaServed: ["BJ", "TG", "FR"],
+        "Plateforme communautaire officielle des trois courants Thron (Thron Kpéto Déka Alafia, Thron kpétové, Thron gokaodja kpéto déka), de leurs lignées et de leurs temples.",
+      areaServed: ["BJ", "TG", "FR", "CI", "US"],
     },
     {
       "@type": "WebSite",
@@ -76,6 +128,54 @@ const JSON_LD_ORG = {
       name: "THRON HOUNTO",
       inLanguage: "fr",
       publisher: { "@id": `${APP_URL}/#organization` },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${APP_URL}/?tab=lignee&q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "WebApplication",
+      "@id": `${APP_URL}/#webapp`,
+      name: "THRON HOUNTO",
+      url: APP_URL,
+      applicationCategory: "SocialNetworkingApplication",
+      operatingSystem: "Android, iOS, Windows, macOS",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "XOF",
+      },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${APP_URL}/#faq`,
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "Quels sont les trois courants officiels présents sur THRON HOUNTO ?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "THRON HOUNTO réunit les trois courants spirituels officiels : Thron Kpéto Déka Alafia (Courant 1), Thron kpétové (Courant 2) et Thron gokaodja kpéto déka (Courant 3).",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Comment trouver un temple ou une lignée Thron sur thron.site ?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "L'annuaire accessible sur https://thron.site/?tab=lignee permet de rechercher un temple, une lignée ou une communauté par nom, lignée, ville, commune, pays ou courant spirituel.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Peut-on installer THRON HOUNTO comme application sur téléphone ?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Oui, THRON HOUNTO est une application Web progressive (PWA) installable directement sur Android, iPhone, iPad et ordinateur depuis https://thron.site.",
+          },
+        },
+      ],
     },
   ],
 };
@@ -92,9 +192,10 @@ export default function RootLayout({
           type="application/ld+json"
           suppressHydrationWarning
         >
-          {JSON.stringify(JSON_LD_ORG)}
+          {JSON.stringify(JSON_LD_GRAPH)}
         </script>
         {children}
+        <PwaInstallPrompt />
       </body>
     </html>
   );

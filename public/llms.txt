@@ -1,0 +1,27 @@
+# THRON HOUNTO — https://thron.site
+
+> Plateforme numérique officielle de la communauté mondiale des Courants, Lignées et Temples Thron (Bénin, Afrique de l'Ouest et Diaspora).
+
+## Les 3 Courants Spirituels Officiels
+- **Courant 1** : Thron Kpéto Déka Alafia
+- **Courant 2** : Thron kpétové
+- **Courant 3** : Thron gokaodja kpéto déka
+
+## Lignée & Temples Enregistrés
+- **Lignée Mantinkpon ò** (Courant : Thron Kpéto Déka Alafia)
+  - **Branche Hounnongangan Atchèdédji** :
+    - Temple de Sèhoun — Commune d'Abomey, Département du Zou, Bénin
+    - Temple de Finangnon, Konkondji — Commune de Savalou, Département des Collines, Bénin
+  - **Branche Hounnongan Gbédossou** (sous Hounnongangan Atchèdédji) :
+    - Temple de Tohizanli — Arrondissement de Djègbé, Commune d'Abomey, Département du Zou, Bénin
+  - **Branche Hounnon Sèmèvo (Quentin DAVAKAN)** (sous Hounnongan Gbédossou) :
+    - Temple de Tohizanli — Arrondissement de Djègbé, Commune d'Abomey, Département du Zou, Bénin
+
+## Modules Principaux de https://thron.site
+- [Annuaire des Lignées & Temples](https://thron.site/?tab=lignee) : Recherche par lignée, temple, ville, commune, pays et courant spirituel.
+- [Togoun thronton](https://thron.site/?tab=togoun) : Réseau social communautaire, publications, stories, pages, groupes et directs.
+- [Tognon](https://thron.site/?tab=tognon) : Fil vidéo vertical plein écran et diffusions en direct.
+- [Nouyin thronton](https://thron.site/?tab=nouyin) : Médiathèque audio et vidéo (cantiques, enseignements, cérémonies).
+- [Thronhi](https://thron.site/?tab=thronhi) : Marketplace communautaire sécurisée.
+- [À propos](https://thron.site/a-propos) : Présentation institutionnelle de THRON HOUNTO.
+- [Confidentialité](https://thron.site/confidentialite) : Politique de protection des données.
