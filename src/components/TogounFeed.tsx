@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { TEMPLES_OFFICIELS } from "@/lib/data";
+import { UploadProgressBar } from "./UploadProgressBar";
 import { SocialShareModal } from "./SocialShareModal";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 
@@ -357,6 +358,8 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   const [storyMediaUrl, setStoryMediaUrl] = useState("");
   const [storyMediaType, setStoryMediaType] = useState<"image" | "video">("image");
   const [isUploadingStory, setIsUploadingStory] = useState(false);
+  const [storyUploadProgress, setStoryUploadProgress] = useState<number | null>(null);
+  const [postUploadProgress, setPostUploadProgress] = useState<number | null>(null);
 
   useEffect(() => {
     if (activeStoryIndex === null) return;
@@ -389,17 +392,17 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     const isVid = file.type.startsWith("video/");
     setStoryMediaType(isVid ? "video" : "image");
     setIsUploadingStory(true);
+    setStoryUploadProgress(1);
     try {
-      showToast("Préparation et envoi de votre média...");
-      const result = await uploadFileToR2(file, "stories");
+      const result = await uploadFileToR2(file, "stories", (pct) => {
+        setStoryUploadProgress(pct);
+      });
       setStoryMediaUrl(result.fileUrl);
-      showToast(
-        result.storage === "r2"
-          ? "Votre média est stocké sur Cloudflare R2."
-          : "Votre image est prête à être publiée."
-      );
+      setStoryUploadProgress(100);
+      showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
       setStoryMediaUrl("");
+      setStoryUploadProgress(null);
       showToast(err?.message || "Erreur lors du téléversement du média.");
     } finally {
       setIsUploadingStory(false);
@@ -452,6 +455,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     setShowCreateStoryModal(false);
     setStoryCaption("");
     setStoryMediaUrl("");
+    setStoryUploadProgress(null);
     showToast("Votre Story a été publiée et enregistrée !");
   };
 
@@ -529,12 +533,16 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     const isVid = file.type.startsWith("video/");
     setPostMediaType(isVid ? "video" : "image");
     setPostBg(null);
+    setPostUploadProgress(1);
     try {
-      showToast("Téléversement vers Cloudflare R2...");
-      const { fileUrl } = await uploadFileToR2(file, "medias");
+      const { fileUrl } = await uploadFileToR2(file, "medias", (pct) => {
+        setPostUploadProgress(pct);
+      });
       setPostMediaUrl(fileUrl);
-      showToast("Média prêt (stocké sur Cloudflare R2).");
+      setPostUploadProgress(100);
+      showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
+      setPostUploadProgress(null);
       showToast(err?.message || "Erreur lors du téléversement vers R2.");
     }
   };
@@ -603,6 +611,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     setPostBg(null);
     setPostMediaUrl("");
     setPostMediaType(null);
+    setPostUploadProgress(null);
     setPostLocation("");
     setShowLocationInput(false);
     setShowPollCreator(false);
@@ -1094,6 +1103,13 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                             />
                           </div>
 
+                          {/* Barre de progression réelle du téléversement (0% → 100%) */}
+                          <UploadProgressBar
+                            progress={postUploadProgress}
+                            label={postMediaType === "video" ? "Téléversement de la vidéo" : "Téléversement du média"}
+                            className="mt-1"
+                          />
+
                           {/* Aperçu média attaché */}
                           {postMediaUrl && (
                             <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
@@ -1107,6 +1123,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                                 onClick={() => {
                                   setPostMediaUrl("");
                                   setPostMediaType(null);
+                                  setPostUploadProgress(null);
                                 }}
                                 className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
                               >
@@ -1640,9 +1657,20 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                           </div>
                         )}
 
-                        {/* MÉDIA VIDÉO / DIRECT LIVE */}
+                        {/* MÉDIA VIDÉO / DIRECT LIVE — Cliquer ouvre directement sur Tognon (?tab=tognon) */}
                         {post.videoUrl && (
-                          <div className="relative rounded-2xl overflow-hidden bg-black border border-slate-200">
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => onOpenVideoImmersion?.(post.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                onOpenVideoImmersion?.(post.id);
+                              }
+                            }}
+                            className="group relative rounded-2xl overflow-hidden bg-black border border-slate-200 cursor-pointer"
+                          >
                             {post.isLive && (
                               <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
                                 <span className="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center gap-1.5">
@@ -1653,25 +1681,29 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                                 </span>
                               </div>
                             )}
-                            <video
-                              src={post.videoUrl}
-                              poster={post.videoPoster}
-                              controls
-                              playsInline
-                              className="w-full max-h-[540px] bg-black"
-                            />
+                            <div className="relative">
+                              <video
+                                src={post.videoUrl}
+                                poster={post.videoPoster}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="w-full max-h-[540px] bg-black object-contain pointer-events-none"
+                              />
+                              <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors flex items-center justify-center">
+                                <div className="w-16 h-16 rounded-full bg-blue-600/95 group-hover:scale-110 transition-transform text-white flex items-center justify-center shadow-2xl border-2 border-white/80">
+                                  <Play className="w-7 h-7 fill-current ml-0.5" />
+                                </div>
+                              </div>
+                            </div>
                             <div className="p-2.5 bg-[#090A0F] flex items-center justify-between text-xs text-white">
                               <span className="text-slate-300 truncate">
-                                {post.isLive ? "Direct cérémoniel en cours" : "Vidéo communautaire"}
+                                {post.isLive ? "Direct cérémoniel en cours" : "Cliquez pour regarder sur Tognon"}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => onOpenVideoImmersion?.(post.id)}
-                                className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                              >
+                              <span className="px-3 py-1 rounded-full bg-blue-600 group-hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1">
                                 <Play className="w-3 h-3 fill-current" />
                                 <span>Ouvrir sur Tognon</span>
-                              </button>
+                              </span>
                             </div>
                           </div>
                         )}
@@ -2487,11 +2519,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 className="w-full text-xs text-slate-600"
                 required
               />
-              {isUploadingStory && (
-                <div className="p-2.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold">
-                  Chargement de votre média en cours...
-                </div>
-              )}
+              <UploadProgressBar progress={storyUploadProgress} label="Téléversement de la Story" />
               {storyMediaUrl && !isUploadingStory && (
                 <div className="rounded-xl overflow-hidden border border-slate-200 bg-black max-h-48 flex items-center justify-center">
                   {storyMediaType === "video" ? (

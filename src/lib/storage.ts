@@ -13,10 +13,15 @@ export const isR2Configured = Boolean(
 );
 
 // Initialisation du client S3 compatible Cloudflare R2 (path-style obligatoire pour R2)
+// requestChecksumCalculation / responseChecksumValidation = "WHEN_REQUIRED" indispensable
+// pour éviter que AWS SDK v3.729+ n'injecte x-amz-checksum-crc32 dans les URLs présignées
+// navigateur (rejeté par Cloudflare R2 lors des PUT directs).
 export const r2Client = new S3Client({
   region: "auto",
   endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
   forcePathStyle: true,
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  responseChecksumValidation: "WHEN_REQUIRED",
   credentials: {
     accessKeyId,
     secretAccessKey,
@@ -72,11 +77,12 @@ export async function getPresignedUploadUrl(
     );
   }
 
+  // Ne pas signer ContentLength dans l'URL présignée navigateur (validé en amont par /api/upload)
+  void contentLength;
   const command = new PutObjectCommand({
     Bucket: bucketName,
     Key: key,
     ContentType: contentType,
-    ...(contentLength && contentLength > 0 ? { ContentLength: contentLength } : {}),
   });
 
   const uploadUrl = await getSignedUrl(r2Client, command, { expiresIn });

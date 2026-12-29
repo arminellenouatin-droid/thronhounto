@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { UploadProgressBar } from "./UploadProgressBar";
 import { LivesAgora } from "./LivesAgora";
 
 export interface TognonItem {
@@ -116,6 +117,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   const [uploadSong, setUploadSong] = useState("Son original • THRON HOUNTO");
   const [uploadVideoUrl, setUploadVideoUrl] = useState("");
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [uploadVideoProgress, setUploadVideoProgress] = useState<number | null>(null);
 
   // Chargement des vraies vidéos depuis Neon (/api/posts)
   useEffect(() => {
@@ -148,16 +150,22 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
 
         if (videoPosts.length > 0) {
           setItems((prev) => {
-            const ordered = initialVideoId
-              ? [
-                  ...videoPosts.filter((v) => v.id === initialVideoId),
-                  ...videoPosts.filter((v) => v.id !== initialVideoId),
-                ]
-              : videoPosts;
             const existingIds = new Set(prev.map((p) => p.id));
-            const fresh = ordered.filter((p) => !existingIds.has(p.id));
-            return [...fresh, ...prev];
+            const merged = [...prev, ...videoPosts.filter((p) => !existingIds.has(p.id))];
+            if (initialVideoId) {
+              return [
+                ...merged.filter((v) => v.id === initialVideoId),
+                ...merged.filter((v) => v.id !== initialVideoId),
+              ];
+            }
+            return merged;
           });
+          if (initialVideoId) {
+            setActiveIndex(0);
+            if (containerRef.current) {
+              containerRef.current.scrollTo({ top: 0, behavior: "auto" });
+            }
+          }
         }
       })
       .catch(() => {});
@@ -368,13 +376,17 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploadingVideo(true);
+    setUploadVideoProgress(1);
     try {
-      showToast("Envoi de la vidéo vers Cloudflare R2...");
-      const { fileUrl } = await uploadFileToR2(file, "medias");
+      const { fileUrl } = await uploadFileToR2(file, "medias", (pct) => {
+        setUploadVideoProgress(pct);
+      });
       setUploadVideoUrl(fileUrl);
-      showToast("Vidéo stockée sur Cloudflare R2 !");
+      setUploadVideoProgress(100);
+      showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
       setUploadVideoUrl("");
+      setUploadVideoProgress(null);
       showToast(err?.message || "Erreur lors de l'envoi de la vidéo vers R2.");
     } finally {
       setIsUploadingVideo(false);
@@ -436,6 +448,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     setShowUploadModal(false);
     setUploadCaption("");
     setUploadVideoUrl("");
+    setUploadVideoProgress(null);
     showToast("Votre vidéo R2 a été publiée sur Tognon !");
   };
 
@@ -1030,16 +1043,9 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Fichier vidéo (MP4 / WebM / MOV — max 100 Mo)</label>
                 <input type="file" accept="video/*" onChange={handleVideoFileSelect} className="w-full text-xs" required />
-                {isUploadingVideo && (
-                  <p className="mt-1.5 text-[11px] font-semibold text-blue-600">
-                    Téléversement de la vidéo vers Cloudflare R2 en cours...
-                  </p>
-                )}
-                {uploadVideoUrl && !isUploadingVideo && (
-                  <p className="mt-1.5 text-[11px] font-bold text-blue-700">
-                    ✓ Vidéo prête et stockée sur Cloudflare R2
-                  </p>
-                )}
+                <div className="mt-2">
+                  <UploadProgressBar progress={uploadVideoProgress} label="Téléversement de la vidéo" />
+                </div>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Description &amp; #hashtags</label>

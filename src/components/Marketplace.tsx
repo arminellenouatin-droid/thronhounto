@@ -24,6 +24,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { VoiceGuideButton } from "./VoiceGuideButton";
+import { UploadProgressBar } from "./UploadProgressBar";
 
 export type ProductType =
   | "physique"
@@ -118,6 +119,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   const [newPrice, setNewPrice] = useState(15000);
   const [newDesc, setNewDesc] = useState("");
   const [newImageUrl, setNewImageUrl] = useState("");
+  const [imageUploadProgress, setImageUploadProgress] = useState<number | null>(null);
 
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -224,12 +226,16 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   const handleProductImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImageUploadProgress(1);
     try {
-      showToast("Envoi de l'image produit vers Cloudflare R2...");
-      const { fileUrl } = await uploadFileToR2(file, "uploads");
+      const { fileUrl } = await uploadFileToR2(file, "uploads", (pct) => {
+        setImageUploadProgress(pct);
+      });
       setNewImageUrl(fileUrl);
-      showToast("Image produit stockée sur Cloudflare R2.");
+      setImageUploadProgress(100);
+      showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
+      setImageUploadProgress(null);
       showToast(err?.message || "Erreur lors du téléversement vers R2.");
     }
   };
@@ -268,6 +274,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     setNewTitle("");
     setNewDesc("");
     setNewImageUrl("");
+    setImageUploadProgress(null);
     setActiveTab("catalogue");
     showToast(`« ${created.titre} » est maintenant en vente sur Thronhi.`);
   };
@@ -813,6 +820,11 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Photo (facultatif)</label>
               <input type="file" accept="image/*" onChange={handleProductImagePick} className="w-full text-xs" />
+              <UploadProgressBar
+                progress={imageUploadProgress}
+                label="Téléversement de la photo"
+                className="mt-2"
+              />
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Description</label>

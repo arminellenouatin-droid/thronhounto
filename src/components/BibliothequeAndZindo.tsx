@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { SocialShareModal } from "./SocialShareModal";
 import { VoiceGuideButton } from "./VoiceGuideButton";
+import { UploadProgressBar } from "./UploadProgressBar";
 
 export type NouyinMediaType = "audio" | "video";
 
@@ -99,6 +100,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
   const [newDuree, setNewDuree] = useState(15);
   const [newIntervenant, setNewIntervenant] = useState("");
   const [newFileUrl, setNewFileUrl] = useState("");
+  const [mediaUploadProgress, setMediaUploadProgress] = useState<number | null>(null);
 
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -214,12 +216,16 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setNewType(file.type.startsWith("video/") ? "video" : "audio");
+    setMediaUploadProgress(1);
     try {
-      showToast("Téléversement du média vers Cloudflare R2...");
-      const { fileUrl } = await uploadFileToR2(file, "medias");
+      const { fileUrl } = await uploadFileToR2(file, "medias", (pct) => {
+        setMediaUploadProgress(pct);
+      });
       setNewFileUrl(fileUrl);
-      showToast("Média stocké sur Cloudflare R2.");
+      setMediaUploadProgress(100);
+      showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
+      setMediaUploadProgress(null);
       showToast(err?.message || "Erreur lors du téléversement vers R2.");
     }
   };
@@ -263,6 +269,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     setShowUploadModal(false);
     setNewTitre("");
     setNewFileUrl("");
+    setMediaUploadProgress(null);
     setActiveTab("mediatheque");
     showToast(`« ${created.titre} » est disponible sur Nouyin thronton.`);
   };
@@ -781,6 +788,11 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Fichier Audio / Vidéo (facultatif)</label>
               <input type="file" accept="audio/*,video/*" onChange={handleMediaFilePick} className="w-full text-xs" />
+              <UploadProgressBar
+                progress={mediaUploadProgress}
+                label="Téléversement du fichier"
+                className="mt-2"
+              />
             </div>
             <button type="submit" className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">
               Mettre en ligne dans Nouyin

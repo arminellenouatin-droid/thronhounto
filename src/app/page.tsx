@@ -196,9 +196,11 @@ export default function Home() {
         const tabParam = params.get("tab") as NavTab;
         const viewParam = params.get("view");
         const toolParam = params.get("tool");
+        const videoParam = params.get("video");
         const validTabs: NavTab[] = ["togoun", "tognon", "thronhi", "nouyin", "lignee", "outils"];
         const targetTab = tabParam && validTabs.includes(tabParam) ? tabParam : "togoun";
         setActiveTab(targetTab);
+        setTognonInitialVideoId(targetTab === "tognon" && videoParam ? videoParam : null);
 
         if (targetTab === "lignee" && (viewParam === "tree" || viewParam === "dashboard" || viewParam === "landing")) {
           setLineageViewMode(viewParam);
@@ -221,22 +223,23 @@ export default function Home() {
     }
   }, []);
 
-  const updatePermalink = (tab: NavTab, extra?: { view?: string; tool?: string }) => {
+  const updatePermalink = (tab: NavTab, extra?: { view?: string; tool?: string; video?: string }) => {
     if (typeof window === "undefined") return;
     const qs = new URLSearchParams();
     qs.set("tab", tab);
     if (extra?.view && extra.view !== "landing") qs.set("view", extra.view);
     if (extra?.tool) qs.set("tool", extra.tool);
+    if (extra?.video) qs.set("video", extra.video);
     window.history.pushState({ tab, ...extra }, "", `/?${qs.toString()}`);
   };
 
-  const handleTabChange = (tab: NavTab) => {
+  const handleTabChange = (tab: NavTab, initialVideoId?: string | null) => {
     if (tab === "tognon") {
-      setTognonInitialVideoId(null);
+      setTognonInitialVideoId(initialVideoId ?? null);
     }
     setActiveTab(tab);
     if (tab !== "outils") setWalletViewOpen(false);
-    updatePermalink(tab);
+    updatePermalink(tab, initialVideoId ? { video: initialVideoId } : undefined);
   };
 
   const handleLineageModeChange = (mode: "landing" | "tree" | "dashboard") => {
@@ -444,8 +447,7 @@ export default function Home() {
             {activeTab === "togoun" && (
               <TogounFeed
                 onOpenVideoImmersion={(videoId) => {
-                  setTognonInitialVideoId(videoId || null);
-                  handleTabChange("tognon");
+                  handleTabChange("tognon", videoId || null);
                 }}
                 onLaunchLive={() => setLiveAgoraOpen(true)}
                 currentUser={currentUser}

@@ -26,18 +26,51 @@ const MIME_SIZE_LIMITS: Record<string, number> = {
   "video/quicktime": 100 * 1024 * 1024,
   "video/x-m4v": 100 * 1024 * 1024,
   "video/3gpp": 100 * 1024 * 1024,
+  "video/x-matroska": 100 * 1024 * 1024,
+  "video/ogg": 100 * 1024 * 1024,
   // Audios (max 25 Mo)
   "audio/mpeg": 25 * 1024 * 1024,
   "audio/mp3": 25 * 1024 * 1024,
   "audio/mp4": 25 * 1024 * 1024,
+  "audio/x-m4a": 25 * 1024 * 1024,
   "audio/aac": 25 * 1024 * 1024,
   "audio/wav": 25 * 1024 * 1024,
+  "audio/x-wav": 25 * 1024 * 1024,
   "audio/ogg": 25 * 1024 * 1024,
   "audio/m4a": 25 * 1024 * 1024,
   "audio/webm": 25 * 1024 * 1024,
   // Documents (max 15 Mo)
   "application/pdf": 15 * 1024 * 1024,
 };
+
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  "3gp": "video/3gpp",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  pdf: "application/pdf",
+};
+
+function resolveAllowedMime(rawMime: string | undefined, filename: string): string {
+  const clean = String(rawMime || "").toLowerCase().split(";")[0].trim();
+  if (clean === "image/jpg") return "image/jpeg";
+  if (MIME_SIZE_LIMITS[clean]) return clean;
+  const ext = String(filename || "").split(".").pop()?.toLowerCase() || "";
+  if (ext && EXT_TO_MIME[ext]) return EXT_TO_MIME[ext];
+  return clean || "application/octet-stream";
+}
 
 export async function POST(request: Request) {
   try {
@@ -107,7 +140,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const mime = file.type || "application/octet-stream";
+      const mime = resolveAllowedMime(file.type, file.name);
       const maxBytes = MIME_SIZE_LIMITS[mime];
       if (!maxBytes) {
         return NextResponse.json(
@@ -159,7 +192,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const maxBytes = MIME_SIZE_LIMITS[String(contentType)];
+    const resolvedMime = resolveAllowedMime(String(contentType), String(filename));
+    const maxBytes = MIME_SIZE_LIMITS[resolvedMime];
     if (!maxBytes) {
       return NextResponse.json(
         { success: false, error: "Type de fichier non autorisé." },
@@ -190,7 +224,7 @@ export async function POST(request: Request) {
 
     const { uploadUrl, fileUrl } = await getPresignedUploadUrl(
       uniqueKey,
-      String(contentType),
+      resolvedMime,
       900,
       validatedSize
     );
@@ -199,6 +233,7 @@ export async function POST(request: Request) {
       success: true,
       storage: "r2",
       key: uniqueKey,
+      contentType: resolvedMime,
       uploadUrl,
       fileUrl,
     });

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
+import { UploadProgressBar } from "./UploadProgressBar";
 import {
   User,
   X,
@@ -85,16 +86,23 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
   const [editPhotoUrl, setEditPhotoUrl] = useState(currentUser.photoUrl);
   const [editBio, setEditBio] = useState("Gardien des traditions Alafia, dévoué au rayonnement du Trône et à la concorde de la Lignée.");
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [photoUploadProgress, setPhotoUploadProgress] = useState<number | null>(null);
 
-  // Upload photo fichier vers Cloudflare R2
+  // Upload photo fichier vers Cloudflare R2 avec progression 0-100%
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPhotoUploadProgress(1);
     try {
-      const { fileUrl } = await uploadFileToR2(file, "avatars");
+      const { fileUrl } = await uploadFileToR2(file, "avatars", (pct) => {
+        setPhotoUploadProgress(pct);
+      });
       setEditPhotoUrl(fileUrl);
       onUpdateProfile({ photoUrl: fileUrl });
+      setPhotoUploadProgress(100);
+      setTimeout(() => setPhotoUploadProgress(null), 2500);
     } catch (err: any) {
+      setPhotoUploadProgress(null);
       alert(err?.message || "Erreur lors du téléversement de la photo vers Cloudflare R2.");
     }
   };
@@ -701,6 +709,11 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
                           Coller une URL
                         </button>
                       </div>
+                      <UploadProgressBar
+                        progress={photoUploadProgress}
+                        label="Téléversement de la photo"
+                        className="mt-2"
+                      />
                     </div>
                   </div>
 
