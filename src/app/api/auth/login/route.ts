@@ -113,7 +113,9 @@ export async function POST(request: Request) {
       prenom: dbUser.prenom || "",
       titreSpirituel:
         resolvedRole === "master_admin"
-          ? "Super-Admin Suprême"
+          ? dbUser.temple_id
+            ? `${resolvedGrade} • Super-Admin SaaS & Responsable de Temple`
+            : "Super-Admin Suprême"
           : resolvedRole === "lineage_admin"
             ? `${resolvedGrade} • Responsable de Branche`
             : resolvedRole === "seller"
@@ -124,7 +126,7 @@ export async function POST(request: Request) {
       grade: resolvedGrade,
       affiliation: dbUser.affiliation || (resolvedRole === "visitor" ? "Non-affilié" : "Membre"),
       lignee: resolvedLignee,
-      courant: "Thron kpeto deka alafia",
+      courant: "Thron Kpéto Déka Alafia",
       temple: resolvedTemple,
       walletBalance: Number(dbUser.wallet_solde_fcfa) || 0,
       isMemberOfLignee: resolvedRole !== "visitor",

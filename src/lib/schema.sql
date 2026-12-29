@@ -16,9 +16,9 @@ CREATE TABLE IF NOT EXISTS courants (
 
 -- Insertion des 3 courants confirmés
 INSERT INTO courants (id, nom, description) VALUES
-    ('alafia', 'Thron kpeto deka alafia', 'Premier courant de pensée au sein de la communauté Thron'),
-    ('gokawodja', 'Thron kpeto deka gokawodja', 'Deuxième courant traditionnel majeur de la communauté Thron'),
-    ('ve', 'Thron kpeto vé', 'Troisième courant spirituel de la communauté Thron')
+    ('alafia', 'Thron Kpéto Déka Alafia', 'Premier courant de pensée au sein de la communauté Thron'),
+    ('ve', 'Thron kpétové', 'Deuxième courant spirituel de la communauté Thron'),
+    ('gokawodja', 'Thron gokaodja kpéto déka', 'Troisième courant traditionnel majeur de la communauté Thron')
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. Grades (Hommes et Femmes - données configurables en base)

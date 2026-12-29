@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     const gradeLabel = String(body.grade || (serverRole === "visitor" ? "Agbilinon" : "Atinkindouvi")).slice(0, 80);
     const affiliationLabel = String(body.affiliation || (serverRole === "visitor" ? "Non-affilié" : "Hounvi")).slice(0, 50);
     const ligneeLabel = String(body.lignee || (serverRole === "visitor" ? "Aucune" : "Mantinkpon ò")).slice(0, 120);
-    const courantLabel = String(body.courant || "Thron kpeto deka alafia").slice(0, 120);
+    const courantLabel = String(body.courant || "Thron Kpéto Déka Alafia").slice(0, 120);
     const templeId = body.templeId ? String(body.templeId).trim().slice(0, 100) : null;
     const templeNom = String(body.templeNom || (serverRole === "visitor" ? "Aucun" : "Temple Alafia")).slice(0, 200);
 

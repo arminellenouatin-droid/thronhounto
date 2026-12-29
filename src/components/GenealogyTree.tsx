@@ -89,7 +89,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
             <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
               1. Courant Spirituel
             </span>
-            <p className="font-bold text-[#0A1628]">Thron kpeto deka alafia</p>
+            <p className="font-bold text-[#0A1628]">Thron Kpéto Déka Alafia</p>
             <span className="text-[10px] text-slate-500">Paix, élévation et droiture</span>
           </div>
 
@@ -184,7 +184,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
           {/* CENTRE : NOM DE LA LIGNÉE ET NOMBRE TOTAL DE FIDÈLES */}
           <div className="flex-1 text-center px-1 sm:px-4">
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-300 border border-blue-400/30 text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1">
-              Thron kpeto deka alafia
+              Thron Kpéto Déka Alafia
             </span>
             <h3 className="text-base sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-100 to-blue-400">
               Lignée Mantinkpon ò

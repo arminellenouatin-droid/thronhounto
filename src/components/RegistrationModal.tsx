@@ -173,7 +173,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       grade: affiliation === "Hounvi" ? selectedGrade : affiliation,
       affiliation,
       lignee: selectedLignee,
-      courant: COURANTS_OFFICIELS.find((c) => c.id === selectedCourant)?.nom || "Thron kpeto deka alafia",
+      courant: COURANTS_OFFICIELS.find((c) => c.id === selectedCourant)?.nom || "Thron Kpéto Déka Alafia",
       templeId: activeTemple?.id,
       templeNom: activeTemple?.nom,
       brancheResponsable: selectedTete,

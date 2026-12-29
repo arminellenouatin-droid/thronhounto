@@ -179,7 +179,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Lignée Mantinkpon ò",
     entityType: "lignee",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Togbé Mintoniu bo tozé (Serge MONSIA)",
     superieurTitre: "Togbegan daho • Maître Suprême Coiffant le Trône",
     superieurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
@@ -198,7 +198,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Lignée Kpodékon Daho",
     entityType: "lignee",
     ligneeParente: "Lignée Kpodékon Daho",
-    courant: "Thron kpeto deka gokawodja",
+    courant: "Thron gokaodja kpéto déka",
     superieurNom: "Togbé Kpodékon Mawulé",
     superieurTitre: "Togbegan • Gardien des Enseignements",
     superieurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
@@ -217,7 +217,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Lignée Gbémin Alafia",
     entityType: "lignee",
     ligneeParente: "Lignée Gbémin Alafia",
-    courant: "Thron kpeto vé",
+    courant: "Thron kpétové",
     superieurNom: "Dah Hounnon Gbèto",
     superieurTitre: "Hounnongan daho • Patriarche",
     superieurPhoto: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=800&auto=format&fit=crop&q=80",
@@ -236,7 +236,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Hounnongangan Atchèdédji — Sèhoun",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Hounnongangan Atchèdédji",
     superieurTitre: "Hounnongangan • Branche sous Lignée Mantinkpon ò",
     superieurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
@@ -260,7 +260,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Hounnongangan Atchèdédji — Finangnon (Konkondji)",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Hounnongangan Atchèdédji",
     superieurTitre: "Hounnongangan • Branche sous Lignée Mantinkpon ò",
     superieurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
@@ -284,7 +284,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Hounnongan Gbédossou — Tohizanli",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Hounnongan Gbédossou",
     superieurTitre: "Hounnongan • Branche sous Hounnongangan Atchèdédji",
     superieurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
@@ -308,10 +308,10 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Hounnon Sèmèvo — Tohizanli",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
-    superieurNom: "Hounnon Sèmèvo",
-    superieurTitre: "Hounnon • Branche sous Hounnongan Gbédossou",
-    superieurPhoto: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=800&auto=format&fit=crop&q=80",
+    courant: "Thron Kpéto Déka Alafia",
+    superieurNom: "Hounnon Sèmèvo (Quentin DAVAKAN)",
+    superieurTitre: "Hounnon • Super-Admin SaaS & Responsable du Temple",
+    superieurPhoto: "/images/profiles/hounnon-semevo.jpg",
     formuleAbonnement: "Togounkpevi",
     ville: "Abomey",
     pays: "Bénin",
@@ -332,7 +332,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Alafia Abomey-Calavi",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Hounnon Mahugnon DOSSOU",
     superieurTitre: "Hounnon • Responsable des Rituels",
     superieurPhoto: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=800&auto=format&fit=crop&q=80",
@@ -351,7 +351,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Historique de Ouidah",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Dah MONSIA Gbèdan",
     superieurTitre: "Hounnongan daho • Patriarche",
     superieurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
@@ -370,7 +370,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Paix & Lumière Porto-Novo",
     entityType: "temple",
     ligneeParente: "Lignée Kpodékon Daho",
-    courant: "Thron kpeto deka gokawodja",
+    courant: "Thron gokaodja kpéto déka",
     superieurNom: "Hounnongan Marcel HOUNKPÉ",
     superieurTitre: "Hounnongan • Superviseur",
     superieurPhoto: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=800&auto=format&fit=crop&q=80",
@@ -389,7 +389,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple de Cotonou-Est",
     entityType: "temple",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Tassinon Pélagie TOSSOU",
     superieurTitre: "Hounonsi • Guide des Femmes Dignitaires",
     superieurPhoto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80",
@@ -408,7 +408,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Temple Thron Lokossa",
     entityType: "temple",
     ligneeParente: "Lignée Gbémin Alafia",
-    courant: "Thron kpeto vé",
+    courant: "Thron kpétové",
     superieurNom: "Hounnon Barnabé AVOCÈ",
     superieurTitre: "Hounnon • Délégué Régional",
     superieurPhoto: "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=800&auto=format&fit=crop&q=80",
@@ -427,7 +427,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Communauté Thron Lomé",
     entityType: "communaute",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Hounnon Kodjo AMOUZOU",
     superieurTitre: "Hounnon • Responsable Communautaire",
     superieurPhoto: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=800&auto=format&fit=crop&q=80",
@@ -446,7 +446,7 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
     nom: "Communauté Diaspora Thron France",
     entityType: "communaute",
     ligneeParente: "Lignée Mantinkpon ò",
-    courant: "Thron kpeto deka alafia",
+    courant: "Thron Kpéto Déka Alafia",
     superieurNom: "Hounnon Félicien ZANNOU",
     superieurTitre: "Hounnon • Coordinateur Diaspora",
     superieurPhoto: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&auto=format&fit=crop&q=80",
@@ -499,6 +499,64 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
   // Modal détaillée d'une lignée pour visiteur
   const [selectedLineageForDetail, setSelectedLineageForDetail] = useState<SubscribedLineage | null>(null);
 
+  // Annuaire dynamique (lignées + temples réels chargés depuis Neon /api/temples)
+  const [directoryItems, setDirectoryItems] = useState<SubscribedLineage[]>(LIGNEES_ABONNEES);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/temples")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.success || !Array.isArray(data.temples)) return;
+        const dbTemples: SubscribedLineage[] = data.temples.map((t: any) => ({
+          id: `db-${t.id}`,
+          nom: t.nom,
+          entityType: "temple",
+          ligneeParente: t.lignee_nom || "Lignée Mantinkpon ò",
+          courant: t.courant_nom || "Thron Kpéto Déka Alafia",
+          superieurNom: t.responsable_nom || "Responsable de Temple",
+          superieurTitre: `${t.grade_responsable || "Hounnon"} • Branche sous ${t.branche_parente_nom || "Lignée Mantinkpon ò"}`,
+          superieurPhoto:
+            t.responsable_photo ||
+            "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
+          formuleAbonnement: "Togoundaho",
+          ville: t.commune || "Abomey",
+          pays: t.pays || "Bénin",
+          departement: t.departement || undefined,
+          commune: t.commune || undefined,
+          arrondissement: t.arrondissement || undefined,
+          quartier: t.quartier || undefined,
+          lienLocalisation: t.lien_localisation || undefined,
+          localisation: [t.quartier, t.arrondissement, t.commune, t.departement, t.pays]
+            .filter(Boolean)
+            .join(", "),
+          nbFideles: 100,
+          activitesDescription:
+            "Cérémonies rituelles, initiations, consultations spirituelles et prières communautaires.",
+          horaires: "Dimanches 09h30",
+          templesCount: 1,
+          description: `Temple officiel enregistré sous ${t.branche_parente_nom || "Lignée Mantinkpon ò"}, dirigé par ${t.responsable_nom}.`,
+        }));
+
+        // Fusionner sans doublons (priorité aux données live de Neon)
+        const existingNames = new Set(dbTemples.map((item) => item.nom.toLowerCase()));
+        const merged = [
+          ...LIGNEES_ABONNEES.filter((item) => item.entityType === "lignee"),
+          ...dbTemples,
+          ...LIGNEES_ABONNEES.filter(
+            (item) => item.entityType !== "lignee" && !existingNames.has(item.nom.toLowerCase())
+          ),
+        ];
+        setDirectoryItems(merged);
+      })
+      .catch(() => {
+        // Fallback silencieux sur LIGNEES_ABONNEES
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Filtres annuaire pour visiteur non connecté ou sans communauté
   const [directorySearch, setDirectorySearch] = useState("");
   const [filterEntityType, setFilterEntityType] = useState<"tous" | "lignee" | "temple" | "communaute">("tous");
@@ -507,12 +565,16 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
   const [filterPays, setFilterPays] = useState<string>("tous");
   const [filterCourant, setFilterCourant] = useState<string>("tous");
 
-  const uniqueLigneess = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.ligneeParente)));
-  const uniqueVilles = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.ville)));
-  const uniquePays = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.pays)));
-  const uniqueCourants = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.courant)));
+  const uniqueLigneess = Array.from(new Set(directoryItems.map((i) => i.ligneeParente)));
+  const uniqueVilles = Array.from(new Set(directoryItems.map((i) => i.ville)));
+  const uniquePays = Array.from(new Set(directoryItems.map((i) => i.pays)));
+  const uniqueCourants = [
+    "Thron Kpéto Déka Alafia",
+    "Thron kpétové",
+    "Thron gokaodja kpéto déka",
+  ];
 
-  const filteredDirectory = LIGNEES_ABONNEES.filter((item) => {
+  const filteredDirectory = directoryItems.filter((item) => {
     if (filterEntityType !== "tous" && item.entityType !== filterEntityType) return false;
     if (filterLignee !== "toutes" && item.ligneeParente !== filterLignee) return false;
     if (filterVille !== "toutes" && item.ville !== filterVille) return false;
@@ -623,9 +685,9 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
       filterPays !== "tous" ||
       filterCourant !== "tous";
 
-    const totalLignees = LIGNEES_ABONNEES.filter((i) => i.entityType === "lignee").length;
-    const totalTemples = LIGNEES_ABONNEES.filter((i) => i.entityType === "temple").length;
-    const totalCommunautes = LIGNEES_ABONNEES.filter((i) => i.entityType === "communaute").length;
+    const totalLignees = directoryItems.filter((i) => i.entityType === "lignee").length;
+    const totalTemples = directoryItems.filter((i) => i.entityType === "temple").length;
+    const totalCommunautes = directoryItems.filter((i) => i.entityType === "communaute").length;
 
     const entityBadgeLabel = (type: SubscribedLineage["entityType"]) =>
       type === "lignee" ? "Lignée" : type === "temple" ? "Temple" : "Communauté";
@@ -686,7 +748,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { id: "tous", label: `Tout (${LIGNEES_ABONNEES.length})` },
+                { id: "tous", label: `Tout (${directoryItems.length})` },
                 { id: "lignee", label: `Lignées (${totalLignees})` },
                 { id: "temple", label: `Temples (${totalTemples})` },
                 { id: "communaute", label: `Communautés (${totalCommunautes})` },
@@ -793,7 +855,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <p className="text-xs font-semibold text-slate-600">
               <span className="font-black text-[#0A1628]">{filteredDirectory.length}</span>{" "}
-              {filteredDirectory.length > 1 ? "résultats trouvés" : "résultat trouvé"} sur {LIGNEES_ABONNEES.length} inscrits
+              {filteredDirectory.length > 1 ? "résultats trouvés" : "résultat trouvé"} sur {directoryItems.length} inscrits
             </p>
             {hasActiveFilters && (
               <button
@@ -823,19 +885,19 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 text-left">
               {[
                 {
-                  index: "Courant I",
-                  nom: "Thron kpeto deka alafia",
+                  index: "Courant 1",
+                  nom: "Thron Kpéto Déka Alafia",
                   desc: "Le courant originel de la paix suprême (Alafia), de la justice oraculaire et de la concorde fraternelle.",
                 },
                 {
-                  index: "Courant II",
-                  nom: "Thron kpeto deka gokawodja",
-                  desc: "Branche de la pureté rituelle et de l'enseignement des cantiques sacrés Zindo.",
+                  index: "Courant 2",
+                  nom: "Thron kpétové",
+                  desc: "Courant des traditions ancestrales, de la protection des familles et de l'enracinement sacré.",
                 },
                 {
-                  index: "Courant III",
-                  nom: "Thron kpeto vé",
-                  desc: "Courant des traditions ancestrales, de la protection des familles et de l'enracinement.",
+                  index: "Courant 3",
+                  nom: "Thron gokaodja kpéto déka",
+                  desc: "Branche de la pureté rituelle, de la fraternité et de l'enseignement des cantiques sacrés Zindo.",
                 },
               ].map((courantCard) => {
                 const isSelected = filterCourant === courantCard.nom;
