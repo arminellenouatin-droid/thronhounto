@@ -25,4 +25,14 @@
 9. **Rien de destructif** (migration prod, suppression, rotation de clés) sans l'accord explicite de l'utilisateur.
 10. **Preuve** : tout correctif critique a un test (concurrence, accès croisé, double envoi) ou une commande de vérification, et une phrase d'explication simple en français.
 
+---
+
+# Règles permanentes issues de l'audit de sécurité (Novembre 2026)
+
+- **R-SEC-01 (Session & Identité Serveur)** : Toute action sensible, accès aux données personnelles et financières doit dériver l'identité de l'utilisateur depuis une session validée côté serveur (cookie sécurisé `HttpOnly` ou JWT vérifié). Aucun rôle, solde ou droit ne doit être accepté du corps ou des paramètres de requête client.
+- **R-SEC-02 (Atomicité & Grand Livre)** : Tout mouvement financier (recharge, retrait, cotisation, commission) doit être exécuté dans une transaction PostgreSQL atomique (`BEGIN ... COMMIT`) avec insertion obligatoire dans `wallet_transactions` et contrainte d'idempotence sur la référence unique.
+- **R-SEC-03 (Protection des Points d'Entrée & Uploads)** : Chaque route API exposée (`/api/*`) doit intégrer un rate limiting et, pour les téléversements R2, valider le type MIME via la liste blanche stricte, la taille maximale et l'assainissement de clé.
+- **R-SEC-04 (Durcissement des En-têtes HTTP)** : Tout déploiement doit inclure les en-têtes HTTP de sécurité standards (`HSTS`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) configurés dans `next.config.mjs`.
+- **R-SEC-05 (Masquage des Erreurs et Données Sensibles)** : Les erreurs et exceptions internes du serveur ou de la base de données ne doivent jamais être retournées brutes dans les réponses API. Consignation dans les logs serveur et code générique pour le client.
+
 En cas de conflit avec une autre règle du projet, appliquer la plus stricte.

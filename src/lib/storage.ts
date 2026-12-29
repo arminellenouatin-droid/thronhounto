@@ -31,7 +31,8 @@ export const r2Client = new S3Client({
 export async function getPresignedUploadUrl(
   key: string,
   contentType: string,
-  expiresIn: number = 3600
+  expiresIn: number = 900,
+  contentLength?: number
 ): Promise<{ uploadUrl: string; fileUrl: string }> {
   if (!isR2Configured) {
     throw new Error(
@@ -43,6 +44,7 @@ export async function getPresignedUploadUrl(
     Bucket: bucketName,
     Key: key,
     ContentType: contentType,
+    ...(contentLength && contentLength > 0 ? { ContentLength: contentLength } : {}),
   });
 
   const uploadUrl = await getSignedUrl(r2Client, command, { expiresIn });

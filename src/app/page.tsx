@@ -240,6 +240,24 @@ export default function Home() {
   // État utilisateur connecté : null au chargement (mode visiteur par défaut sans utilisateur pré-connecté)
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
+  // Restauration sécurisée d'une session serveur existante (cookie HttpOnly)
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.authenticated && data.user) {
+          setCurrentUser(data.user);
+        }
+      })
+      .catch(() => {
+        // Reste en mode visiteur si aucune session valide
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Vue sous-espace selon le rôle (ex: Boutique vendeur vs Marketplace générale, Dashboard Lignée vs Arbre)
   const [sellerViewMode, setSellerViewMode] = useState<"catalog" | "dashboard">("catalog");
   const [lineageViewMode, setLineageViewMode] = useState<"tree" | "dashboard" | "landing">("landing");
@@ -298,23 +316,23 @@ export default function Home() {
   };
 
   const handleRegistrationSuccess = (data: any) => {
-    const isVisiteur = data.accountType === "visiteur";
+    const isVisiteur = data.role === "visitor" || data.accountType === "visiteur";
     setCurrentUser({
-      id: "usr-" + Date.now(),
+      id: data.id || "usr-" + Date.now(),
       nom: data.nom || "Initié",
       prenom: data.prenom || "",
-      titreSpirituel: isVisiteur ? "Visiteur / Curieux" : "Fidèle Initié",
+      titreSpirituel: data.titreSpirituel || (isVisiteur ? "Visiteur / Curieux" : "Fidèle Initié"),
       grade: data.grade || (isVisiteur ? "Agbilinon" : "Hounvi"),
       affiliation: data.affiliation || (isVisiteur ? "Visiteur Non-affilié" : "Communauté"),
       lignee: data.lignee || (isVisiteur ? "Aucune" : "Mantinkpon ò"),
       courant: data.courant || "Thron kpeto deka alafia",
       temple: data.temple || "Temple Alafia",
-      walletBalance: 0,
-      isMemberOfLignee: !isVisiteur,
-      role: isVisiteur ? "visitor" : "member",
-      photoUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      walletBalance: data.walletBalance !== undefined ? data.walletBalance : 0,
+      isMemberOfLignee: data.isMemberOfLignee !== undefined ? data.isMemberOfLignee : !isVisiteur,
+      role: data.role || (isVisiteur ? "visitor" : "member"),
+      photoUrl: data.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
       email: data.email || "",
-      telephone: data.phone || "",
+      telephone: data.telephone || data.phone || "",
     });
     setViewMode("app");
     setActiveTab(isVisiteur ? "togoun" : "lignee");
@@ -749,7 +767,12 @@ export default function Home() {
           onSwitchRole={(newRole) => {
             handleSwitchRole(newRole);
           }}
-          onLogout={() => {
+          onLogout={async () => {
+            try {
+              await fetch("/api/auth/logout", { method: "POST" });
+            } catch {
+              // ignore network error on logout
+            }
             setProfileOpen(false);
             setCurrentUser(null);
           }}

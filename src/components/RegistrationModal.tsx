@@ -76,8 +76,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [nomSiegeAncestral, setNomSiegeAncestral] = useState("");
   const [nomTemplePrincipal, setNomTemplePrincipal] = useState("");
 
-  // Écran de fin
+  // Écran de fin & état réseau
   const [isCompleted, setIsCompleted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [registeredUser, setRegisteredUser] = useState<any>(null);
 
   if (!isOpen) return null;
 
@@ -85,50 +88,102 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     setProfileType(null);
     setStep(1);
     setIsCompleted(false);
+    setErrorMsg("");
+    setRegisteredUser(null);
+    setPassword("");
   };
 
-  const handleFinishAgbilinon = (e: React.FormEvent) => {
+  const submitRegistrationToServer = async (payload: Record<string, any>) => {
+    setErrorMsg("");
+    if (!password || password.length < 8) {
+      setErrorMsg("Le mot de passe doit contenir au moins 8 caractères.");
+      return null;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.user) {
+        setErrorMsg(data.error || "Impossible de créer le compte.");
+        return null;
+      }
+      return data.user;
+    } catch {
+      setErrorMsg("Erreur de connexion au serveur d'inscription.");
+      return null;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleFinishAgbilinon = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSuccess({
+    const user = await submitRegistrationToServer({
       nom,
       prenom,
       sexe,
       email,
       phone,
       accountType: "visiteur",
-      titre: "Agbilinon",
-      grade: "Non Initié",
-      affiliation: "Agbilinon",
-      lignee: null,
-      status: "actif",
+      grade: "Agbilinon",
+      affiliation: "Non-affilié",
+      lignee: "Aucune",
     });
-    onClose();
+    if (user) {
+      onSuccess(user);
+      onClose();
+      resetAll();
+    }
   };
 
-  const handleFinishHounvi = (e: React.FormEvent) => {
+  const handleFinishHounvi = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsCompleted(true);
-  };
-
-  const handleFinishChef = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsCompleted(true);
-  };
-
-  const finalizeRegistration = () => {
-    onSuccess({
+    const user = await submitRegistrationToServer({
       nom,
       prenom,
       sexe,
       email,
       phone,
-      accountType: profileType === "chef_lignee" ? "chef_lignee" : "membre_lignee",
-      titre: profileType === "chef_lignee" ? "Chef de Lignée" : affiliation,
-      grade: profileType === "chef_lignee" ? "Togbegan daho" : (affiliation === "Hounvi" ? selectedGrade : affiliation),
-      affiliation: profileType === "chef_lignee" ? "Tete" : affiliation,
-      lignee: profileType === "chef_lignee" ? nomLigneeCreee || "Nouvelle Lignée" : selectedLignee,
-      status: profileType === "chef_lignee" ? "actif" : "en_attente_maitre",
+      accountType: "membre_lignee",
+      grade: affiliation === "Hounvi" ? selectedGrade : affiliation,
+      affiliation,
+      lignee: selectedLignee,
+      courant: COURANTS_OFFICIELS.find((c) => c.id === selectedCourant)?.nom || "Thron kpeto deka alafia",
     });
+    if (user) {
+      setRegisteredUser(user);
+      setIsCompleted(true);
+    }
+  };
+
+  const handleFinishChef = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const user = await submitRegistrationToServer({
+      nom,
+      prenom,
+      sexe,
+      email,
+      phone,
+      accountType: "chef_lignee",
+      grade: "Togbegan daho",
+      affiliation: "Tete",
+      lignee: nomLigneeCreee || "Nouvelle Lignée",
+    });
+    if (user) {
+      setRegisteredUser(user);
+      setIsCompleted(true);
+    }
+  };
+
+  const finalizeRegistration = () => {
+    if (registeredUser) {
+      onSuccess(registeredUser);
+    }
     onClose();
     resetAll();
   };
@@ -162,6 +217,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             Rejoignez la communauté mondiale sacrée des Courants, Lignées & Temples
           </p>
         </div>
+
+        {errorMsg && (
+          <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 flex-shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
         {/* ============================================================== */}
         {/* ÉCRAN 0 : SÉLECTION DES 3 POSSIBILITÉS D'INSCRIPTION            */}
@@ -490,9 +552,24 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Mot de passe (min. 8 caractères)
+                  </label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Au moins 8 caractères"
+                    minLength={8}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                    required
+                  />
+                </div>
+
                 <button
                   type="button"
-                  disabled={!nom || !prenom}
+                  disabled={!nom || !prenom || password.length < 8}
                   onClick={() => setStep(2)}
                   className="w-full py-2.5 bg-thron-navy text-white rounded-xl text-xs font-bold hover:bg-thron-blue transition-colors flex items-center justify-center gap-1"
                 >
@@ -746,8 +823,24 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
               </div>
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Mot de passe sécurisé (min. 8 caractères)
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Au moins 8 caractères"
+                minLength={8}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                required
+              />
+            </div>
+
             <button
               type="submit"
+              disabled={isSubmitting}
               className="w-full py-3 px-4 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-2"
             >
               <span>Enregistrer et créer la Lignée</span>

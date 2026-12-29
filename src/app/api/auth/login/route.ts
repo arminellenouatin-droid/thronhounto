@@ -1,0 +1,131 @@
+import { NextResponse } from "next/server";
+import { isDatabaseConfigured, queryNeon } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import {
+  ensureAuthColumns,
+  setSessionCookie,
+  SessionUser,
+  UserRole,
+  verifyPassword,
+} from "@/lib/auth";
+
+const ALLOWED_ROLES: Set<string> = new Set([
+  "master_admin",
+  "lineage_admin",
+  "seller",
+  "visitor",
+  "member",
+]);
+
+export async function POST(request: Request) {
+  try {
+    // 1. Protection anti force-brute (10 tentatives / 15 min par IP)
+    const clientIp = getClientIp(request);
+    const rate = checkRateLimit(clientIp, "auth_login", 10, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Trop de tentatives de connexion. Patientez ${rate.retryAfterSeconds} seconde(s).`,
+        },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await request.json();
+    const rawIdentifier = String(body.identifier || body.email || body.phone || "").trim();
+    const password = String(body.password || "");
+
+    if (!rawIdentifier || !password) {
+      return NextResponse.json(
+        { success: false, error: "Identifiant et mot de passe requis." },
+        { status: 400 }
+      );
+    }
+
+    if (!isDatabaseConfigured) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Le service d'authentification base de données n'est pas configuré.",
+        },
+        { status: 503 }
+      );
+    }
+
+    await ensureAuthColumns();
+
+    const normalizedEmail = rawIdentifier.toLowerCase();
+    const normalizedPhone = rawIdentifier.replace(/\s+/g, "");
+
+    const res = await queryNeon(
+      `SELECT id, nom, prenom, email, telephone, password_hash, role, type_compte,
+              affiliation, grade_id, lignee_id, wallet_solde_fcfa, photo_url, statut_validation
+       FROM utilisateurs
+       WHERE LOWER(email) = $1 OR REPLACE(telephone, ' ', '') = $2
+       LIMIT 1`,
+      [normalizedEmail, normalizedPhone]
+    );
+
+    const dbUser = res.rows[0];
+
+    // Message générique unique pour empêcher l'énumération de comptes
+    if (!dbUser || !dbUser.password_hash || !verifyPassword(password, dbUser.password_hash)) {
+      return NextResponse.json(
+        { success: false, error: "Identifiants invalides." },
+        { status: 401 }
+      );
+    }
+
+    const resolvedRole: UserRole = ALLOWED_ROLES.has(dbUser.role)
+      ? (dbUser.role as UserRole)
+      : dbUser.type_compte === "hounto"
+        ? "lineage_admin"
+        : dbUser.type_compte === "membre_lignee"
+          ? "member"
+          : "visitor";
+
+    const sessionUser: SessionUser = {
+      id: String(dbUser.id),
+      role: resolvedRole,
+      nom: dbUser.nom || "Utilisateur",
+      prenom: dbUser.prenom || "",
+      titreSpirituel:
+        resolvedRole === "master_admin"
+          ? "Super-Admin Suprême"
+          : resolvedRole === "lineage_admin"
+            ? "Chef de Lignée"
+            : resolvedRole === "seller"
+              ? "Dignitaire Vendeur"
+              : resolvedRole === "member"
+                ? "Fidèle Initié"
+                : "Visiteur / Curieux",
+      grade: dbUser.grade_id || (resolvedRole === "visitor" ? "Agbilinon" : "Hounvi"),
+      affiliation: dbUser.affiliation || (resolvedRole === "visitor" ? "Non-affilié" : "Membre"),
+      lignee: dbUser.lignee_id || (resolvedRole === "visitor" ? "Aucune" : "Mantinkpon ò"),
+      courant: "Thron kpeto deka alafia",
+      temple: resolvedRole === "visitor" ? "Aucun" : "Temple Alafia",
+      walletBalance: Number(dbUser.wallet_solde_fcfa) || 0,
+      isMemberOfLignee: resolvedRole !== "visitor",
+      photoUrl:
+        dbUser.photo_url ||
+        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      email: dbUser.email || "",
+      telephone: dbUser.telephone || "",
+    };
+
+    const response = NextResponse.json({
+      success: true,
+      user: sessionUser,
+    });
+
+    setSessionCookie(response, sessionUser);
+    return response;
+  } catch (error: any) {
+    console.error("Erreur /api/auth/login:", error?.message || error);
+    return NextResponse.json(
+      { success: false, error: "Erreur lors de la connexion." },
+      { status: 500 }
+    );
+  }
+}

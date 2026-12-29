@@ -12,7 +12,8 @@ export async function GET() {
       dbStatus = "connected";
       dbTime = res.rows[0]?.now;
     } catch (e: any) {
-      dbStatus = `error: ${e.message}`;
+      console.error("Health check DB connection error:", e?.message || e);
+      dbStatus = "error";
     }
   }
 

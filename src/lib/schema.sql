@@ -74,6 +74,8 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     prenom VARCHAR(100) NOT NULL,
     telephone VARCHAR(50) UNIQUE,
     email VARCHAR(150) UNIQUE,
+    password_hash TEXT,
+    role VARCHAR(50) DEFAULT 'visitor' CHECK (role IN ('visitor', 'member', 'seller', 'lineage_admin', 'master_admin')),
     type_compte VARCHAR(50) CHECK (type_compte IN ('visiteur', 'membre_lignee', 'hounto')),
     lignee_id VARCHAR(100) REFERENCES lignees(id),
     affiliation VARCHAR(50) CHECK (affiliation IN ('Hounvi', 'Assi', 'Vidjidji', 'Fondateur', 'Tete')),
