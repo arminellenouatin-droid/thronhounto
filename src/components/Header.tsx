@@ -429,12 +429,12 @@ export const Header: React.FC<HeaderProps> = ({
           {onChangeTab && (
             <nav aria-label="Navigation principale ordinateur" className="hidden md:flex items-center gap-1">
               {[
-                { id: "togoun" as const, label: t("nav.togoun", "Togoun"), icon: Users },
-                { id: "tognon" as const, label: t("nav.tognon", "Tognon"), icon: PlaySquare },
-                { id: "thronhi" as const, label: t("nav.thronhi", "Thronhi"), icon: ShoppingBag },
-                { id: "nouyin" as const, label: t("nav.nouyin", "Nouyin"), icon: BookOpen },
-                { id: "lignee" as const, label: t("nav.lignee", "Lignée"), icon: GitFork },
-                { id: "outils" as const, label: t("nav.outils", "Outils"), icon: Wrench },
+                { id: "togoun" as const, label: "Togoun", icon: Users },
+                { id: "tognon" as const, label: "Tognon", icon: PlaySquare },
+                { id: "thronhi" as const, label: "Thronhi", icon: ShoppingBag },
+                { id: "nouyin" as const, label: "Nouyin", icon: BookOpen },
+                { id: "lignee" as const, label: "Lignée", icon: GitFork },
+                { id: "outils" as const, label: "Outils", icon: Wrench },
               ].map((navItem) => {
                 const NavIcon = navItem.icon;
                 const isActive = activeTab === navItem.id;

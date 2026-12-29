@@ -2013,15 +2013,6 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                               src={post.videoUrl}
                               poster={post.videoPoster}
                             />
-                            <div className="p-2.5 bg-[#090A0F] flex items-center justify-between text-xs text-white">
-                              <span className="text-slate-300 truncate">
-                                {post.isLive ? "Direct cérémoniel en cours" : "Cliquez pour regarder sur Tognon"}
-                              </span>
-                              <span className="px-3 py-1 rounded-full bg-blue-600 group-hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1">
-                                <Play className="w-3 h-3 fill-current" />
-                                <span>Ouvrir sur Tognon</span>
-                              </span>
-                            </div>
                           </div>
                         )}
 
