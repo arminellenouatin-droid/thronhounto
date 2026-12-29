@@ -195,6 +195,18 @@ export default function Home() {
     { id: string; type: string; title: string; body: string; target_tab?: string; is_read: boolean; created_at: string }[]
   >([]);
   const [notifUnreadCount, setNotifUnreadCount] = useState<number>(0);
+  const [totalMembersCount, setTotalMembersCount] = useState<number>(0);
+
+  useEffect(() => {
+    fetch("/api/stats/members", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && typeof data.count === "number") {
+          setTotalMembersCount(data.count);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const speakPageGuide = (text: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -478,6 +490,7 @@ export default function Home() {
               cartCount={cartCount}
               notifUnreadCount={notifUnreadCount}
               ordersCount={ordersCount}
+              totalMembersCount={totalMembersCount}
               searchQuery={globalSearch}
               onSearchChange={(q) => setGlobalSearch(q)}
               activeLanguage={activeLang}
@@ -496,6 +509,28 @@ export default function Home() {
               onNouyinSubTabChange={setNouyinSubTab}
               lineageViewMode={lineageViewMode}
               onLineageViewModeChange={handleLineageModeChange}
+              onSelectOutil={(tool) => {
+                if (tool === "wallet") {
+                  setWalletViewOpen(true);
+                  updatePermalink("outils", { tool: "wallet" });
+                } else if (tool === "thronhi") {
+                  handleTabChange("thronhi");
+                } else if (tool === "tontines") {
+                  if (!currentUser) setLoginOpen(true);
+                  else setDonationModalOpen(true);
+                } else if (tool === "lives") {
+                  if (!currentUser) setLoginOpen(true);
+                  else setLiveAgoraOpen(true);
+                } else if (tool === "agenda") {
+                  if (!currentUser) setLoginOpen(true);
+                  else setConsultationModalOpen(true);
+                } else if (tool === "nouyin") {
+                  handleTabChange("nouyin");
+                } else if (tool === "stats") {
+                  handleTabChange("lignee");
+                  handleLineageModeChange("dashboard");
+                }
+              }}
               onSpeakPageGuide={speakPageGuide}
             />
           )}

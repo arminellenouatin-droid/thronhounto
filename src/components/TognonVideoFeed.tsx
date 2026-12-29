@@ -1127,7 +1127,9 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                           if (onOpenShareModal) {
                             onOpenShareModal(
                               `${item.authorNom} — ${item.caption.slice(0, 60)}`,
-                              typeof window !== "undefined" ? `${window.location.origin}/?tab=tognon` : "https://thronhounto.bj/?tab=tognon"
+                              typeof window !== "undefined"
+                                ? `${window.location.origin}/p/${item.id}`
+                                : `https://www.thron.site/p/${item.id}`
                             );
                           } else {
                             showToast("Lien copié.");

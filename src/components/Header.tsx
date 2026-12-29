@@ -31,6 +31,8 @@ import {
   GitBranch,
   Megaphone,
   LayoutDashboard,
+  Coins,
+  Radio,
 } from "lucide-react";
 import {
   SUPPORTED_COUNTRIES,
@@ -61,6 +63,7 @@ interface HeaderProps {
   unreadCount?: number;
   notifUnreadCount?: number;
   ordersCount?: number;
+  totalMembersCount?: number;
   userPhoto?: string;
   userName?: string;
   userTitle?: string;
@@ -74,6 +77,7 @@ interface HeaderProps {
   onNouyinSubTabChange?: (tab: "mediatheque" | "editeur" | "admin") => void;
   lineageViewMode?: "landing" | "tree" | "dashboard";
   onLineageViewModeChange?: (mode: "landing" | "tree" | "dashboard") => void;
+  onSelectOutil?: (tool: "wallet" | "thronhi" | "tontines" | "lives" | "agenda" | "nouyin" | "stats") => void;
   onSpeakPageGuide?: (text: string) => void;
 }
 
@@ -99,6 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
   unreadCount = 0,
   notifUnreadCount = 0,
   ordersCount = 0,
+  totalMembersCount = 0,
   userPhoto,
   userName,
   userTitle,
@@ -112,8 +117,14 @@ export const Header: React.FC<HeaderProps> = ({
   onNouyinSubTabChange,
   lineageViewMode = "landing",
   onLineageViewModeChange,
+  onSelectOutil,
   onSpeakPageGuide,
 }) => {
+  const formatCompactCount = (n: number) => {
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
+    if (n >= 1_000) return `${(n / 1_000).toFixed(n % 1_000 === 0 ? 0 : 1)}K`;
+    return String(n);
+  };
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
   const {
@@ -133,16 +144,22 @@ export const Header: React.FC<HeaderProps> = ({
       {/* LIGNE PRINCIPALE DE L'EN-TÊTE SOUVERAINE BLEU / BLANC / NOIR */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
         <div className="flex items-center justify-between gap-3">
-          {/* GAUCHE : TITRE OFFICIEL (ÉPURÉ SUR MOBILE POUR LAISSER LA PLACE AUX ICÔNES) */}
-          <div className="flex items-center gap-2 min-w-0">
+          {/* GAUCHE : TITRE OFFICIEL « THRON HOUNTO » + COMPTEUR DE LA COMMUNAUTÉ */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-serif font-bold text-sm sm:text-base md:text-lg text-white truncate tracking-wide">
-                  <span className="sm:hidden">THRON</span>
-                  <span className="hidden sm:inline">
-                    {isLoggedIn && currentLigneeName ? currentLigneeName : "THRON HOUNTO"}
-                  </span>
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-serif font-bold text-[12px] sm:text-base md:text-lg text-white truncate tracking-wide">
+                  THRON HOUNTO
                 </span>
+                {totalMembersCount > 0 && (
+                  <span
+                    title={`${totalMembersCount.toLocaleString("fr-FR")} membres inscrits dans la communauté`}
+                    className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-600/25 border border-blue-400/35 text-[10px] font-extrabold text-blue-200 flex-shrink-0"
+                  >
+                    <Users className="w-2.5 h-2.5 text-blue-400" />
+                    <span>{formatCompactCount(totalMembersCount)}</span>
+                  </span>
+                )}
                 {isLoggedIn && courantName && (
                   <span className="hidden md:inline-block px-2 py-0.5 text-[10px] bg-blue-500/20 text-blue-300 font-semibold rounded-full border border-blue-400/30">
                     {courantName}
@@ -702,6 +719,53 @@ export const Header: React.FC<HeaderProps> = ({
               title="Mon Profil"
               aria-label="Mon Profil"
               className="flex-1 flex items-center justify-center py-1.5 rounded-lg cursor-pointer"
+            >
+              <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-blue-500/80 bg-blue-700 flex items-center justify-center">
+                {isLoggedIn && userPhoto ? (
+                  <img src={userPhoto} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-4 h-4 text-white" />
+                )}
+              </div>
+            </button>
+          </nav>
+        )}
+
+        {/* 2ᵉ LIGNE MOBILE : OUTILS (Portefeuille, Thronhi, Tontines, Lives, Agenda, Nouyin, Stats + Profil) */}
+        {activeTab === "outils" && onSelectOutil && (
+          <nav
+            aria-label="Navigation Outils"
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-between gap-0.5 overflow-x-auto no-scrollbar"
+          >
+            {[
+              { id: "wallet" as const, label: "Portefeuille & Abonnements", icon: Wallet },
+              { id: "thronhi" as const, label: "Marketplace Thronhi", icon: Store },
+              { id: "tontines" as const, label: "Tontines, Cotisations & Dons", icon: Coins },
+              { id: "lives" as const, label: "Lives Agora & Directs", icon: Radio },
+              { id: "agenda" as const, label: "Agenda, Yesoufifo & Rituels", icon: Calendar },
+              { id: "nouyin" as const, label: "Nouyin thronton (Médias)", icon: BookOpen },
+              { id: "stats" as const, label: "Statistiques & Audience", icon: BarChart3 },
+            ].map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => onSelectOutil(tool.id)}
+                  title={tool.label}
+                  aria-label={tool.label}
+                  className="flex-1 min-w-[38px] flex items-center justify-center py-2 rounded-lg text-slate-300 hover:text-blue-400 hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <Icon className="w-5 h-5" />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
+              title="Mon Profil"
+              aria-label="Mon Profil"
+              className="flex-1 min-w-[38px] flex items-center justify-center py-1.5 rounded-lg cursor-pointer"
             >
               <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-blue-500/80 bg-blue-700 flex items-center justify-center">
                 {isLoggedIn && userPhoto ? (

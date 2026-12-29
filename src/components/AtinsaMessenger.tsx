@@ -22,6 +22,8 @@ import {
   Lock,
   CheckCircle2,
   Camera,
+  Square,
+  Trash2,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -75,6 +77,14 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
   const [inputMessage, setInputMessage] = useState("");
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [recordedAudioBlob, setRecordedAudioBlob] = useState<Blob | null>(null);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [isSendingVoice, setIsSendingVoice] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [activeCall, setActiveCall] = useState<{ type: "audio" | "video"; muted: boolean } | null>(null);
 
   // Création de groupe synchronisé Messagerie <-> Togoun
@@ -225,6 +235,147 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
       }
     } catch {
       showToast("Erreur réseau lors de l'envoi.");
+    }
+  };
+
+  // Nettoyage micro/timer si le composant est démonté
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
+    };
+  }, [recordedAudioUrl]);
+
+  const formatRecordTime = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  };
+
+  const startVoiceRecording = async () => {
+    if (!activeConv) return;
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      showToast("Enregistrement vocal non supporté sur ce navigateur.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const mimeType =
+        typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "audio/webm";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        if (recordTimerRef.current) {
+          clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
+        if (audioChunksRef.current.length > 0) {
+          const cleanMime = mimeType.split(";")[0];
+          const blob = new Blob(audioChunksRef.current, { type: cleanMime });
+          const previewUrl = URL.createObjectURL(blob);
+          setRecordedAudioBlob(blob);
+          setRecordedAudioUrl(previewUrl);
+        }
+        setIsRecording(false);
+      };
+
+      recorder.start();
+      setRecordedAudioBlob(null);
+      if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
+      setRecordedAudioUrl(null);
+      setRecordSeconds(0);
+      setIsRecording(true);
+      recordTimerRef.current = setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      showToast("Veuillez autoriser l'accès au microphone pour enregistrer un vocal.");
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    } else {
+      setIsRecording(false);
+    }
+  };
+
+  const discardVoiceRecording = () => {
+    audioChunksRef.current = [];
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current.stop();
+    }
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
+    setRecordedAudioBlob(null);
+    setRecordedAudioUrl(null);
+    setIsRecording(false);
+    setRecordSeconds(0);
+  };
+
+  const sendRecordedVoiceNote = async () => {
+    if (!activeConv || !recordedAudioBlob || isSendingVoice) return;
+    setIsSendingVoice(true);
+    setUploadProgress(1);
+    try {
+      const ext = recordedAudioBlob.type.includes("mp4") ? "m4a" : "webm";
+      const file = new File([recordedAudioBlob], `vocal_${Date.now()}.${ext}`, {
+        type: recordedAudioBlob.type || "audio/webm",
+      });
+      const { fileUrl } = await uploadFileToR2(file, "uploads", (pct) => setUploadProgress(pct));
+      setUploadProgress(100);
+
+      await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_message",
+          convId: activeConv.id,
+          isGroup: activeConv.isGroup,
+          peerUserId: activeConv.peerUserId,
+          text: `🎤 Note vocale (${formatRecordTime(recordSeconds)})`,
+          mediaUrl: fileUrl,
+          mediaType: "audio",
+        }),
+      });
+      discardVoiceRecording();
+      await loadMessages(activeConv.id);
+      setTimeout(() => setUploadProgress(null), 900);
+      showToast("Note vocale envoyée !");
+    } catch (err: any) {
+      setUploadProgress(null);
+      showToast(err?.message || "Erreur lors de l'envoi de la note vocale.");
+    } finally {
+      setIsSendingVoice(false);
     }
   };
 
@@ -567,59 +718,105 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
               </div>
             )}
 
-            {/* Barre de saisie style WhatsApp */}
-            <form
-              onSubmit={handleSendMessage}
-              className="px-3 py-2.5 bg-white border-t border-slate-200 flex items-center gap-2"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,video/*,audio/*,.pdf"
-                onChange={handleAttachFile}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-2 rounded-full hover:bg-slate-100 text-slate-600 cursor-pointer"
-                title="Joindre photo, vidéo, audio ou document"
-              >
-                <Paperclip className="w-5 h-5" />
-              </button>
-
-              <input
-                type="text"
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                placeholder="Écrire un message..."
-                className="flex-1 px-4 py-2 rounded-full bg-slate-100 text-xs sm:text-sm text-[#090A0F] focus:outline-none focus:ring-2 focus:ring-blue-600/30"
-              />
-
-              {inputMessage.trim() ? (
-                <button
-                  type="submit"
-                  className="p-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
-                  aria-label="Envoyer"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              ) : (
+            {/* Barre de saisie style WhatsApp + Enregistreur vocal complet (Stop / Pré-écoute / Supprimer / Envoyer) */}
+            {isRecording ? (
+              <div className="px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsRecording((r) => !r);
-                    showToast(isRecording ? "Note vocale arrêtée." : "Enregistrement vocal actif...");
-                  }}
-                  className={`p-2.5 rounded-full text-white cursor-pointer ${
-                    isRecording ? "bg-slate-900 animate-pulse" : "bg-[#0A1628] hover:bg-blue-700"
-                  }`}
-                  aria-label="Message vocal"
+                  onClick={discardVoiceRecording}
+                  className="p-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                  title="Supprimer l'enregistrement"
+                  aria-label="Supprimer l'enregistrement"
                 >
-                  <Mic className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
-              )}
-            </form>
+                <div className="flex-1 flex items-center justify-center gap-2 text-xs font-bold text-[#0A1628]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
+                  <span>Enregistrement vocal…</span>
+                  <span className="font-mono text-blue-600">{formatRecordTime(recordSeconds)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={stopVoiceRecording}
+                  className="px-3.5 py-2 rounded-full bg-[#0A1628] hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  title="Arrêter pour écouter ou envoyer"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <span>Arrêter</span>
+                </button>
+              </div>
+            ) : recordedAudioUrl ? (
+              <div className="px-3 py-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={discardVoiceRecording}
+                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer flex-shrink-0"
+                  title="Supprimer le vocal"
+                  aria-label="Supprimer le vocal"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <audio src={recordedAudioUrl} controls className="flex-1 h-9 min-w-0" />
+                <button
+                  type="button"
+                  disabled={isSendingVoice}
+                  onClick={sendRecordedVoiceNote}
+                  className="px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{isSendingVoice ? "Envoi..." : "Envoyer"}</span>
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSendMessage}
+                className="px-3 py-2.5 bg-white border-t border-slate-200 flex items-center gap-2"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,video/*,audio/*,.pdf"
+                  onChange={handleAttachFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2 rounded-full hover:bg-slate-100 text-slate-600 cursor-pointer"
+                  title="Joindre photo, vidéo, audio ou document"
+                >
+                  <Paperclip className="w-5 h-5" />
+                </button>
+
+                <input
+                  type="text"
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  placeholder="Écrire un message..."
+                  className="flex-1 px-4 py-2 rounded-full bg-slate-100 text-xs sm:text-sm text-[#090A0F] focus:outline-none focus:ring-2 focus:ring-blue-600/30"
+                />
+
+                {inputMessage.trim() ? (
+                  <button
+                    type="submit"
+                    className="p-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                    aria-label="Envoyer"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startVoiceRecording}
+                    className="p-2.5 rounded-full bg-[#0A1628] hover:bg-blue-700 text-white cursor-pointer"
+                    title="Enregistrer un message vocal"
+                    aria-label="Message vocal"
+                  >
+                    <Mic className="w-4 h-4" />
+                  </button>
+                )}
+              </form>
+            )}
           </>
         )}
       </section>

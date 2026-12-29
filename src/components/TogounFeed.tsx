@@ -3085,6 +3085,11 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
         isOpen={shareModalData.isOpen}
         onClose={() => setShareModalData({ ...shareModalData, isOpen: false })}
         title={shareModalData.title}
+        url={
+          shareModalData.postId
+            ? `${typeof window !== "undefined" ? window.location.origin : "https://www.thron.site"}/p/${shareModalData.postId}`
+            : undefined
+        }
         onShareSuccess={() => {
           if (shareModalData.postId) {
             setPosts((prev) =>
