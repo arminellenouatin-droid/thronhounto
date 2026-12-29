@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
+import { resolveUserPhoto } from "@/lib/avatar";
+
+export const dynamic = "force-dynamic";
 
 let storiesTableEnsured = false;
 
@@ -33,13 +36,24 @@ export async function GET() {
   try {
     await ensureStoriesTable();
     const res = await queryNeon(
-      `SELECT id, author_nom, author_photo, media_url, media_type, caption, created_at
-       FROM togoun_stories
-       WHERE created_at >= NOW() - INTERVAL '48 hours'
-       ORDER BY created_at DESC
+      `SELECT s.id, s.author_nom,
+              COALESCE(NULLIF(u.photo_url, ''), s.author_photo) AS author_photo,
+              u.sexe AS author_sexe,
+              s.media_url, s.media_type, s.caption, s.created_at
+       FROM togoun_stories s
+       LEFT JOIN utilisateurs u ON u.id::text = s.author_id
+       WHERE s.created_at >= NOW() - INTERVAL '48 hours'
+       ORDER BY s.created_at DESC
        LIMIT 30`
     );
-    return NextResponse.json({ success: true, stories: res.rows || [] });
+    const stories = (res.rows || []).map((row: any) => ({
+      ...row,
+      author_photo: resolveUserPhoto(row.author_photo, row.author_sexe),
+    }));
+    return NextResponse.json(
+      { success: true, stories },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (error: any) {
     console.error("Erreur GET /api/stories:", error?.message || error);
     return NextResponse.json({ success: true, stories: [] });

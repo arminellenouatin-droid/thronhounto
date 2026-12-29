@@ -38,7 +38,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
-import { TEMPLES_OFFICIELS } from "@/lib/data";
+import { resolveUserPhoto } from "@/lib/avatar";
 import { UploadProgressBar } from "./UploadProgressBar";
 import { SocialShareModal } from "./SocialShareModal";
 import { VoiceGuideButton } from "./VoiceGuideButton";
@@ -151,10 +151,12 @@ interface TogounFeedProps {
   onOpenVideoImmersion?: (videoId?: string) => void;
   onLaunchLive?: () => void;
   currentUser?: {
+    id?: string;
     nom: string;
     prenom: string;
     grade: string;
     lignee: string;
+    temple?: string;
     photoUrl?: string;
   } | null;
   onOpenLogin?: () => void;
@@ -188,110 +190,192 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     }
   }, [openFavoritesSignal]);
 
-  // Chargement des publications persistées dans Neon PostgreSQL
+  // État pagination (scroll infini) et mise à jour automatique en direct
+  const [hasMorePosts, setHasMorePosts] = useState(false);
+  const [nextPostsOffset, setNextPostsOffset] = useState(0);
+  const [isLoadingMorePosts, setIsLoadingMorePosts] = useState(false);
+  const [pendingNewPosts, setPendingNewPosts] = useState<TogounPost[]>([]);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const mapDbRowToPost = (row: any): TogounPost => ({
+    id: String(row.id),
+    authorNom: row.author_nom || "Membre Thron",
+    authorGrade: row.author_grade || "Membre",
+    authorPhoto: resolveUserPhoto(row.author_photo, row.author_sexe || "homme"),
+    lignee: row.lignee || "Communauté Thron",
+    verified: true,
+    timestamp: row.created_at
+      ? new Date(row.created_at).toLocaleDateString("fr-FR", {
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "Récent",
+    audience: (row.audience as TogounAudience) || "public",
+    content: row.content || "",
+    location: row.location || undefined,
+    bgGradient: row.bg_gradient || undefined,
+    images: row.image_url ? [row.image_url] : undefined,
+    videoUrl: row.video_url || undefined,
+    reactions: { like: 0, love: 0, solidarity: 0, wow: 0 },
+    comments: [],
+    sharesCount: 0,
+    viewsCount: 1,
+  });
+
+  // Chargement initial + mise à jour automatique toutes les 20s et au retour sur l'onglet
   useEffect(() => {
     let active = true;
-    fetch("/api/posts")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.success || !Array.isArray(data.posts) || data.posts.length === 0) return;
-        const dbPosts: TogounPost[] = data.posts.map((row: any) => ({
-          id: String(row.id),
-          authorNom: row.author_nom || "Membre Thron",
-          authorGrade: row.author_grade || "Membre",
-          authorPhoto:
-            row.author_photo ||
-            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
-          lignee: row.lignee || "Communauté Thron",
-          verified: true,
-          timestamp: row.created_at
-            ? new Date(row.created_at).toLocaleDateString("fr-FR")
-            : "Récent",
-          audience: (row.audience as TogounAudience) || "public",
-          content: row.content || "",
-          location: row.location || undefined,
-          bgGradient: row.bg_gradient || undefined,
-          images: row.image_url ? [row.image_url] : undefined,
-          videoUrl: row.video_url || undefined,
-          reactions: { like: 0, love: 0, solidarity: 0, wow: 0 },
-          comments: [],
-          sharesCount: 0,
-          viewsCount: 1,
-        }));
-        setPosts((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const fresh = dbPosts.filter((p) => !existingIds.has(p.id));
-          return [...fresh, ...prev];
-        });
-      })
-      .catch(() => {});
+
+    const fetchLatestPosts = async (isBackgroundPoll: boolean) => {
+      try {
+        const res = await fetch("/api/posts?limit=15&offset=0", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !data?.success || !Array.isArray(data.posts)) return;
+        const dbPosts = data.posts.map(mapDbRowToPost);
+
+        if (!isBackgroundPoll) {
+          setPosts(dbPosts);
+          setHasMorePosts(Boolean(data.hasMore));
+          setNextPostsOffset(typeof data.nextOffset === "number" ? data.nextOffset : dbPosts.length);
+        } else {
+          setPosts((prev) => {
+            const existingIds = new Set(prev.map((p) => p.id));
+            const trulyNew = dbPosts.filter((p: TogounPost) => !existingIds.has(p.id));
+            if (trulyNew.length === 0) return prev;
+            if (typeof window !== "undefined" && window.scrollY > 240) {
+              setPendingNewPosts((oldPending) => {
+                const pendingIds = new Set(oldPending.map((p) => p.id));
+                const dedup = trulyNew.filter((p: TogounPost) => !pendingIds.has(p.id));
+                return [...dedup, ...oldPending];
+              });
+              return prev;
+            }
+            return [...trulyNew, ...prev];
+          });
+        }
+      } catch {
+        // Silencieux en cas de perte réseau passagère
+      }
+    };
+
+    fetchLatestPosts(false);
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchLatestPosts(true);
+      }
+    }, 20000);
+
+    const onFocus = () => fetchLatestPosts(true);
+    window.addEventListener("focus", onFocus);
+
     return () => {
       active = false;
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
-  }, []);
+  }, [currentUser?.id]);
+
+  // Chargement progressif (scroll infini) de la page suivante de publications
+  const loadMorePosts = async () => {
+    if (isLoadingMorePosts || !hasMorePosts) return;
+    setIsLoadingMorePosts(true);
+    try {
+      const res = await fetch(`/api/posts?limit=15&offset=${nextPostsOffset}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.success || !Array.isArray(data.posts)) return;
+      const more = data.posts.map(mapDbRowToPost);
+      setPosts((prev) => {
+        const existingIds = new Set(prev.map((p) => p.id));
+        return [...prev, ...more.filter((p: TogounPost) => !existingIds.has(p.id))];
+      });
+      setHasMorePosts(Boolean(data.hasMore));
+      setNextPostsOffset(typeof data.nextOffset === "number" ? data.nextOffset : nextPostsOffset + more.length);
+    } catch {
+      // Ignore
+    } finally {
+      setIsLoadingMorePosts(false);
+    }
+  };
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || !hasMorePosts) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMorePosts();
+        }
+      },
+      { rootMargin: "320px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMorePosts, isLoadingMorePosts, nextPostsOffset]);
 
   const effectiveSearch = (externalSearch || localSearch).trim().toLowerCase();
 
-  // Chargement des stories persistées dans Neon PostgreSQL
+  // Chargement des stories persistées dans Neon PostgreSQL + rafraîchissement automatique
   useEffect(() => {
     let active = true;
-    fetch("/api/stories")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.success || !Array.isArray(data.stories) || data.stories.length === 0) return;
-        const dbStories: StoryItem[] = data.stories.map((row: any) => ({
-          id: String(row.id),
-          authorNom: row.author_nom || "Membre Thron",
-          authorPhoto:
-            row.author_photo ||
-            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
-          mediaUrl: row.media_url,
-          mediaType: row.media_type === "video" ? "video" : "image",
-          caption: row.caption || "",
-          timestamp: row.created_at
-            ? new Date(row.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-            : "Récent",
-          isViewed: false,
-        }));
-        setStories(dbStories);
-      })
-      .catch(() => {});
+    const fetchStories = () => {
+      fetch("/api/stories", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data?.success || !Array.isArray(data.stories)) return;
+          const dbStories: StoryItem[] = data.stories.map((row: any) => ({
+            id: String(row.id),
+            authorNom: row.author_nom || "Membre Thron",
+            authorPhoto: resolveUserPhoto(row.author_photo, row.author_sexe || "homme"),
+            mediaUrl: row.media_url,
+            mediaType: row.media_type === "video" ? "video" : "image",
+            caption: row.caption || "",
+            timestamp: row.created_at
+              ? new Date(row.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+              : "Récent",
+            isViewed: false,
+          }));
+          setStories(dbStories);
+        })
+        .catch(() => {});
+    };
+
+    fetchStories();
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchStories();
+      }
+    }, 30000);
     return () => {
       active = false;
+      clearInterval(interval);
     };
   }, []);
 
   // Temples réels chargés depuis Neon (/api/temples) pour le carrousel « Temples à suivre »
-  const [suggestedTemples, setSuggestedTemples] = useState(
-    TEMPLES_OFFICIELS.filter((t) => t.id !== "temple-mantinkpon-calavi").map((t) => ({
-      id: t.id,
-      nom: t.nom,
-      responsable: t.responsableNom,
-      ville: `${t.commune}, ${t.pays}`,
-      photo:
-        t.id === "temple-semevo-tohizanli"
-          ? "/images/profiles/hounnon-semevo.jpg"
-          : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-    }))
-  );
+  const [rawSuggestedTemples, setRawSuggestedTemples] = useState<
+    { id: string; nom: string; responsable: string; responsableUserId?: string; ville: string; photo: string }[]
+  >([]);
   const [followedTempleIds, setFollowedTempleIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
-    fetch("/api/temples")
+    fetch("/api/temples", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!active || !data?.success || !Array.isArray(data.temples) || data.temples.length === 0) return;
-        setSuggestedTemples(
+        if (!active || !data?.success || !Array.isArray(data.temples)) return;
+        setRawSuggestedTemples(
           data.temples.map((t: any) => ({
             id: String(t.id),
             nom: t.nom,
             responsable: t.responsable_nom || "Responsable",
+            responsableUserId: t.responsable_user_id ? String(t.responsable_user_id) : undefined,
             ville: [t.commune, t.pays].filter(Boolean).join(", "),
-            photo:
-              t.responsable_photo && !String(t.responsable_photo).includes("unsplash.com")
-                ? t.responsable_photo
-                : "/images/avatars/avatar-homme.svg",
+            photo: resolveUserPhoto(t.responsable_photo, t.responsable_sexe || "homme"),
           }))
         );
       })
@@ -301,32 +385,48 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     };
   }, []);
 
-  const suggestedPeople = [
-    {
-      id: "ppl-1",
-      nom: "Togbé Mintoniu bo tozé (Serge MONSIA)",
-      grade: "Togbegan daho • Lignée Mantinkpon ò",
-      photo: "/images/avatars/avatar-homme.svg",
-    },
-    {
-      id: "ppl-2",
-      nom: "Hounnongangan Atchèdédji",
-      grade: "Hounnongangan • Abomey & Savalou",
-      photo: "/images/avatars/avatar-homme.svg",
-    },
-    {
-      id: "ppl-3",
-      nom: "Hounnongan Gbédossou",
-      grade: "Hounnongan • Djègbé, Abomey",
-      photo: "/images/avatars/avatar-homme.svg",
-    },
-    {
-      id: "ppl-4",
-      nom: "Hounnon Sèmèvo (Quentin DAVAKAN)",
-      grade: "Hounnon • Tohizanli, Abomey",
-      photo: "/images/profiles/hounnon-semevo.jpg",
-    },
-  ];
+  // Helper pour ne JAMAIS suggérer à l'utilisateur son propre compte ou son propre temple
+  const isCurrentUserMatch = (candidateName?: string, candidateUserId?: string, candidateTempleName?: string) => {
+    if (!currentUser) return false;
+    if (candidateUserId && currentUser.id && String(candidateUserId) === String(currentUser.id)) {
+      return true;
+    }
+    const myNom = (currentUser.nom || "").trim().toLowerCase();
+    const myFull = `${currentUser.prenom || ""} ${currentUser.nom || ""}`.trim().toLowerCase();
+    const myTemple = (currentUser.temple || "").trim().toLowerCase();
+    const targetName = (candidateName || "").trim().toLowerCase();
+    const targetTemple = (candidateTempleName || "").trim().toLowerCase();
+
+    if (myFull && targetName && (targetName === myFull || targetName.includes(myFull))) return true;
+    if (myNom.length >= 4 && targetName && targetName.includes(myNom)) return true;
+    if (myTemple && targetTemple && (targetTemple === myTemple || targetTemple.includes(myTemple) || myTemple.includes(targetTemple))) {
+      return true;
+    }
+    return false;
+  };
+
+  const suggestedTemples = rawSuggestedTemples.filter(
+    (t) => !isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)
+  );
+
+  // Personnes suggérées construites depuis les responsables réels (sans doublons et sans soi-même)
+  const suggestedPeople = (() => {
+    const seen = new Set<string>();
+    const list: { id: string; nom: string; grade: string; photo: string }[] = [];
+    for (const t of rawSuggestedTemples) {
+      if (isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)) continue;
+      const key = t.responsable.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        id: `ppl-${t.id}`,
+        nom: t.responsable,
+        grade: t.ville || t.nom,
+        photo: t.photo,
+      });
+    }
+    return list;
+  })();
 
   const toggleFollowTemple = (templeId: string, templeNom: string) => {
     if (!currentUser) {
@@ -527,12 +627,22 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   // ==========================================================================
   // HANDLERS RÉSEAU SOCIAL
   // ==========================================================================
+  const [isUploadingPostMedia, setIsUploadingPostMedia] = useState(false);
+  const [isPublishingPost, setIsPublishingPost] = useState(false);
+
   const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const isVid = file.type.startsWith("video/");
+    const isVid = file.type.startsWith("video/") || /\.(mp4|mov|webm|mkv|m4v|3gp)$/i.test(file.name);
+    const maxBytes = isVid ? 500 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showToast(isVid ? "Vidéo trop volumineuse (max 500 Mo)." : "Image trop volumineuse (max 10 Mo).");
+      e.target.value = "";
+      return;
+    }
     setPostMediaType(isVid ? "video" : "image");
     setPostBg(null);
+    setIsUploadingPostMedia(true);
     setPostUploadProgress(1);
     try {
       const { fileUrl } = await uploadFileToR2(file, "medias", (pct) => {
@@ -542,28 +652,42 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       setPostUploadProgress(100);
       showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
+      setPostMediaUrl("");
+      setPostMediaType(null);
       setPostUploadProgress(null);
       showToast(err?.message || "Erreur lors du téléversement vers R2.");
+    } finally {
+      setIsUploadingPostMedia(false);
+      e.target.value = "";
     }
   };
 
-  const handlePublishPost = (e: React.FormEvent) => {
+  const handlePublishPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onOpenLogin?.();
       return;
     }
-    if (!postText.trim() && !postMediaUrl && !showPollCreator) return;
+    if (isUploadingPostMedia) {
+      showToast("Veuillez attendre la fin du téléversement (100 %) avant de publier.");
+      return;
+    }
+    if (!postText.trim() && !postMediaUrl && !showPollCreator) {
+      showToast("Ajoutez un texte, une image ou une vidéo avant de publier.");
+      return;
+    }
 
+    setIsPublishingPost(true);
     const extractedTags = Array.from(
       new Set((postText.match(/#[a-zA-Z0-9À-ÿ_]+/g) || []).map((t) => t.slice(1)))
     );
 
+    const tempId = `post-${Date.now()}`;
     const newPost: TogounPost = {
-      id: `post-${Date.now()}`,
+      id: tempId,
       authorNom: `${currentUser.prenom} ${currentUser.nom}`,
       authorGrade: currentUser.grade || "Membre",
-      authorPhoto: currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      authorPhoto: resolveUserPhoto(currentUser.photoUrl, "homme"),
       lignee: currentUser.lignee || "Communauté Thron",
       verified: true,
       timestamp: "À l'instant",
@@ -591,35 +715,51 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       viewsCount: 1,
     };
 
-    setPosts((prev) => [newPost, ...prev]);
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: newPost.content,
+          audience: newPost.audience,
+          location: newPost.location,
+          bgGradient: newPost.bgGradient,
+          imageUrl: newPost.images?.[0],
+          videoUrl: newPost.videoUrl,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Impossible d'enregistrer la publication. Réessayez.");
+        setIsPublishingPost(false);
+        return;
+      }
 
-    // Persistance asynchrone dans Neon PostgreSQL (/api/posts)
-    fetch("/api/posts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        content: newPost.content,
-        audience: newPost.audience,
-        location: newPost.location,
-        bgGradient: newPost.bgGradient,
-        imageUrl: newPost.images?.[0],
-        videoUrl: newPost.videoUrl,
-      }),
-    }).catch(() => {});
+      const persistedPost: TogounPost = {
+        ...newPost,
+        id: data?.id ? String(data.id) : tempId,
+      };
+      setPosts((prev) => [persistedPost, ...prev]);
 
-    setPostText("");
-    setPostBg(null);
-    setPostMediaUrl("");
-    setPostMediaType(null);
-    setPostUploadProgress(null);
-    setPostLocation("");
-    setShowLocationInput(false);
-    setShowPollCreator(false);
-    setPollQuestion("");
-    setPollOpt1("");
-    setPollOpt2("");
-    setActiveSubTab("fil");
-    showToast("Publication mise en ligne sur Togoun thronton.");
+      setPostText("");
+      setPostBg(null);
+      setPostMediaUrl("");
+      setPostMediaType(null);
+      setPostUploadProgress(null);
+      setPostLocation("");
+      setShowLocationInput(false);
+      setShowPollCreator(false);
+      setPollQuestion("");
+      setPollOpt1("");
+      setPollOpt2("");
+      setActiveSubTab("fil");
+      setFeedFilter("tout");
+      showToast("Publication mise en ligne sur Togoun thronton !");
+    } catch {
+      showToast("Erreur réseau lors de la publication. Vérifiez votre connexion.");
+    } finally {
+      setIsPublishingPost(false);
+    }
   };
 
   const handleReact = (postId: string, type: ReactionType) => {
@@ -1254,9 +1394,14 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                           </select>
                           <button
                             type="submit"
-                            className="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                            disabled={isUploadingPostMedia || isPublishingPost}
+                            className="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
                           >
-                            Publier
+                            {isUploadingPostMedia
+                              ? "Téléversement..."
+                              : isPublishingPost
+                              ? "Publication..."
+                              : "Publier"}
                           </button>
                         </div>
                       </div>
@@ -1461,6 +1606,27 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {/* Pilule temps réel : nouvelles publications disponibles */}
+                  {pendingNewPosts.length > 0 && (
+                    <div className="sticky top-20 z-20 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPosts((prev) => {
+                            const ids = new Set(prev.map((p) => p.id));
+                            return [...pendingNewPosts.filter((p) => !ids.has(p.id)), ...prev];
+                          });
+                          setPendingNewPosts([]);
+                          if (typeof window !== "undefined") {
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        }}
+                        className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-lg flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>↑ {pendingNewPosts.length} nouvelle{pendingNewPosts.length > 1 ? "s" : ""} publication{pendingNewPosts.length > 1 ? "s" : ""}</span>
+                      </button>
+                    </div>
+                  )}
                   {visiblePosts.map((post, postIndex) => {
                     const reactionTotal = totalReactions(post.reactions);
                     const isSaved = savedPostIds.has(post.id);
@@ -1521,13 +1687,15 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                                 {post.verified && (
                                   <BadgeCheck className="w-4 h-4 text-blue-600 flex-shrink-0" />
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() => toggleFollowAuthor(post.authorNom)}
-                                  className="text-[11px] font-semibold text-blue-600 hover:underline ml-1 cursor-pointer"
-                                >
-                                  {isFollowing ? "Suivi" : "• Suivre"}
-                                </button>
+                                {!isCurrentUserMatch(post.authorNom) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleFollowAuthor(post.authorNom)}
+                                    className="text-[11px] font-semibold text-blue-600 hover:underline ml-1 cursor-pointer"
+                                  >
+                                    {isFollowing ? "Suivi" : "• Suivre"}
+                                  </button>
+                                )}
                               </div>
                               <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                                 <span>{post.lignee}</span>
@@ -2173,6 +2341,28 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                     </React.Fragment>
                     );
                   })}
+
+                  {/* Sentinelle de scroll infini + indicateur de chargement */}
+                  <div ref={loadMoreSentinelRef} className="py-4 flex justify-center">
+                    {isLoadingMorePosts ? (
+                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
+                        <span className="w-3.5 h-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+                        <span>Chargement d&apos;autres publications…</span>
+                      </div>
+                    ) : hasMorePosts ? (
+                      <button
+                        type="button"
+                        onClick={loadMorePosts}
+                        className="px-4 py-2 rounded-full bg-white border border-slate-200 hover:bg-slate-50 text-[#0A1628] text-xs font-bold cursor-pointer"
+                      >
+                        Charger plus de publications
+                      </button>
+                    ) : visiblePosts.length > 0 ? (
+                      <p className="text-[11px] text-slate-400 font-medium">
+                        Vous êtes à jour — les nouvelles publications apparaissent automatiquement.
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </>

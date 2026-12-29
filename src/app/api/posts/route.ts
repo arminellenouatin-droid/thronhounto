@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
+import { resolveUserPhoto } from "@/lib/avatar";
+
+export const dynamic = "force-dynamic";
 
 let postsTableEnsured = false;
 
@@ -31,24 +34,68 @@ async function ensurePostsTable() {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!isDatabaseConfigured) {
-    return NextResponse.json({ success: true, posts: [] });
+    return NextResponse.json({ success: true, posts: [], hasMore: false });
   }
   try {
     await ensurePostsTable();
+    const { searchParams } = new URL(request.url);
+    const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") || 15)));
+    const offset = Math.max(0, Number(searchParams.get("offset") || 0));
+    const type = searchParams.get("type") === "video" ? "video" : "all";
+
+    const session = await getServerSession().catch(() => null);
+    const viewerId = session?.id ? String(session.id) : null;
+
+    const conditions: string[] = [];
+    const params: any[] = [];
+
+    if (viewerId) {
+      params.push(viewerId);
+      conditions.push(`(p.audience = 'public' OR p.author_id = $${params.length})`);
+    } else {
+      conditions.push(`p.audience = 'public'`);
+    }
+
+    if (type === "video") {
+      conditions.push(`p.video_url IS NOT NULL AND p.video_url <> ''`);
+    }
+
+    params.push(limit + 1);
+    const limitIdx = params.length;
+    params.push(offset);
+    const offsetIdx = params.length;
+
     const res = await queryNeon(
-      `SELECT id, author_nom, author_grade, author_photo, lignee, audience,
-              content, location, bg_gradient, image_url, video_url, created_at
-       FROM togoun_posts
-       WHERE audience = 'public'
-       ORDER BY created_at DESC
-       LIMIT 30`
+      `SELECT p.id, p.author_id, p.author_nom, p.author_grade,
+              COALESCE(NULLIF(u.photo_url, ''), p.author_photo) AS author_photo,
+              u.sexe AS author_sexe,
+              p.lignee, p.audience,
+              p.content, p.location, p.bg_gradient, p.image_url, p.video_url, p.created_at
+       FROM togoun_posts p
+       LEFT JOIN utilisateurs u ON u.id::text = p.author_id
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY p.created_at DESC
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      params
     );
-    return NextResponse.json({ success: true, posts: res.rows || [] });
+
+    const rows = res.rows || [];
+    const hasMore = rows.length > limit;
+    const sliced = hasMore ? rows.slice(0, limit) : rows;
+    const posts = sliced.map((row: any) => ({
+      ...row,
+      author_photo: resolveUserPhoto(row.author_photo, row.author_sexe),
+    }));
+
+    return NextResponse.json(
+      { success: true, posts, hasMore, nextOffset: offset + posts.length },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (error: any) {
     console.error("Erreur GET /api/posts:", error?.message || error);
-    return NextResponse.json({ success: true, posts: [] });
+    return NextResponse.json({ success: true, posts: [], hasMore: false });
   }
 }
 

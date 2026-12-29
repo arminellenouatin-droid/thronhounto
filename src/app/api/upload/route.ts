@@ -3,6 +3,8 @@ import { isR2Configured, getPresignedUploadUrl, uploadBufferToR2 } from "@/lib/s
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 // Dossiers de destination autorisés dans le bucket
 const ALLOWED_FOLDERS = new Set([
   "uploads",
@@ -20,14 +22,14 @@ const MIME_SIZE_LIMITS: Record<string, number> = {
   "image/png": 10 * 1024 * 1024,
   "image/webp": 10 * 1024 * 1024,
   "image/gif": 10 * 1024 * 1024,
-  // Vidéos (max 100 Mo)
-  "video/mp4": 100 * 1024 * 1024,
-  "video/webm": 100 * 1024 * 1024,
-  "video/quicktime": 100 * 1024 * 1024,
-  "video/x-m4v": 100 * 1024 * 1024,
-  "video/3gpp": 100 * 1024 * 1024,
-  "video/x-matroska": 100 * 1024 * 1024,
-  "video/ogg": 100 * 1024 * 1024,
+  // Vidéos (max 500 Mo via envoi direct présigné Cloudflare R2)
+  "video/mp4": 500 * 1024 * 1024,
+  "video/webm": 500 * 1024 * 1024,
+  "video/quicktime": 500 * 1024 * 1024,
+  "video/x-m4v": 500 * 1024 * 1024,
+  "video/3gpp": 500 * 1024 * 1024,
+  "video/x-matroska": 500 * 1024 * 1024,
+  "video/ogg": 500 * 1024 * 1024,
   // Audios (max 25 Mo)
   "audio/mpeg": 25 * 1024 * 1024,
   "audio/mp3": 25 * 1024 * 1024,

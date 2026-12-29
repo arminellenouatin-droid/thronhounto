@@ -4,6 +4,8 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { ensureAuthColumns } from "@/lib/auth";
 import { resolveUserPhoto } from "@/lib/avatar";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const clientIp = getClientIp(request);
@@ -27,12 +29,24 @@ export async function GET(request: Request) {
               t.arrondissement, t.quartier, t.lien_localisation,
               l.nom AS lignee_nom,
               c.nom AS courant_nom,
+              u.id::text AS responsable_user_id,
               u.photo_url AS responsable_photo,
               u.sexe AS responsable_sexe
        FROM temples t
        LEFT JOIN lignees l ON l.id = t.lignee_id
        LEFT JOIN courants c ON c.id = l.courant_id
-       LEFT JOIN utilisateurs u ON u.temple_id = t.id AND u.role IN ('lineage_admin', 'master_admin')
+       LEFT JOIN LATERAL (
+         SELECT u2.id, u2.photo_url, u2.sexe
+         FROM utilisateurs u2
+         WHERE u2.temple_id = t.id
+            OR (
+              u2.role IN ('lineage_admin', 'master_admin')
+              AND LENGTH(TRIM(u2.nom)) >= 4
+              AND LOWER(t.responsable_nom) LIKE '%' || LOWER(TRIM(u2.nom)) || '%'
+            )
+         ORDER BY (u2.temple_id = t.id) DESC, u2.created_at ASC
+         LIMIT 1
+       ) u ON true
        ORDER BY t.created_at ASC`
     );
 
@@ -41,10 +55,13 @@ export async function GET(request: Request) {
       responsable_photo: resolveUserPhoto(row.responsable_photo, row.responsable_sexe),
     }));
 
-    return NextResponse.json({
-      success: true,
-      temples,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        temples,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (error: any) {
     console.error("Erreur /api/temples:", error?.message || error);
     return NextResponse.json(
