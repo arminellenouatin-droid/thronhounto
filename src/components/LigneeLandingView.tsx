@@ -21,9 +21,12 @@ import {
   MessageSquare,
   Building2,
   X,
-  ExternalLink
+  ExternalLink,
+  Search,
+  RotateCcw,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { VoiceGuideButton } from "./VoiceGuideButton";
 
 // ============================================================================
 // DONNÉES DES 10 PREMIÈRES TÊTES DE LA LIGNÉE (POUR L'ANIMATION EN FONDU)
@@ -148,11 +151,15 @@ export const DIX_TETES_MANTINKPON: LigneeHead[] = [
 export interface SubscribedLineage {
   id: string;
   nom: string;
+  entityType: "lignee" | "temple" | "communaute";
+  ligneeParente: string;
   courant: string;
   superieurNom: string;
   superieurTitre: string;
   superieurPhoto: string;
   formuleAbonnement: "Assiata" | "Togoundaho" | "Togounkpevi";
+  ville: string;
+  pays: string;
   localisation: string;
   nbFideles: number;
   activitesDescription: string;
@@ -165,47 +172,192 @@ export const LIGNEES_ABONNEES: SubscribedLineage[] = [
   {
     id: "lig-1",
     nom: "Lignée Mantinkpon ò",
+    entityType: "lignee",
+    ligneeParente: "Lignée Mantinkpon ò",
     courant: "Thron kpeto deka alafia",
     superieurNom: "Togbé Mintoniu bo tozé (Serge MONSIA)",
     superieurTitre: "Togbegan daho • Maître Suprême Coiffant le Trône",
     superieurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
     formuleAbonnement: "Assiata",
+    ville: "Abomey-Calavi",
+    pays: "Bénin",
     localisation: "Abomey-Calavi & Ouidah, Bénin",
     nbFideles: 1450,
     activitesDescription: "Cérémonies d'Atinkindoudou, veillées de chants sacrés Zindo, oracles Alafia, soutien solidaire.",
-    horaires: "Tous les dimanches 10h00 • Veillée sacrée le 1er vendredi du mois",
+    horaires: "Tous les dimanches 10h00 • Veillée le 1er vendredi du mois",
     templesCount: 12,
     description: "Siège historique fondé par Feu Mantinkpon ò Adjikanmahoutokounon MONSIA, garant de la pureté du trône Alafia.",
   },
   {
     id: "lig-2",
     nom: "Lignée Kpodékon Daho",
-    courant: "Thron Sissè Dékpê",
+    entityType: "lignee",
+    ligneeParente: "Lignée Kpodékon Daho",
+    courant: "Thron kpeto deka gokawodja",
     superieurNom: "Togbé Kpodékon Mawulé",
     superieurTitre: "Togbegan • Gardien des Enseignements",
     superieurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
     formuleAbonnement: "Togoundaho",
+    ville: "Porto-Novo",
+    pays: "Bénin",
     localisation: "Porto-Novo, Bénin",
     nbFideles: 890,
     activitesDescription: "Transmission doctrinale des chants rituels Zindo, prières de bénédiction et purifications familiales.",
     horaires: "Samedis à 16h00",
     templesCount: 6,
-    description: "Lignée réputée pour sa rigueur d'initiation et la préservation mélodique des cantiques sacrés.",
+    description: "Lignée réputée pour sa rigueur d'initiation et la préservation mélodique des cantiques.",
   },
   {
     id: "lig-3",
     nom: "Lignée Gbémin Alafia",
-    courant: "Thron Gbémin",
+    entityType: "lignee",
+    ligneeParente: "Lignée Gbémin Alafia",
+    courant: "Thron kpeto vé",
     superieurNom: "Dah Hounnon Gbèto",
     superieurTitre: "Hounnongan daho • Patriarche",
     superieurPhoto: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=800&auto=format&fit=crop&q=80",
     formuleAbonnement: "Assiata",
-    localisation: "Cotonou & Allada, Bénin",
+    ville: "Allada",
+    pays: "Bénin",
+    localisation: "Allada & Cotonou, Bénin",
     nbFideles: 620,
     activitesDescription: "Rites de protection ancestrale, levée d'épreuves, cérémonies de baptêmes initiatiques.",
     horaires: "Dimanches à 09h00",
     templesCount: 4,
-    description: "Pôle traditionnel d'Allada perpétuant les secrets de purification et de cohésion communautaire.",
+    description: "Pôle traditionnel d'Allada perpétuant les rites de purification et la cohésion communautaire.",
+  },
+  {
+    id: "tmp-1",
+    nom: "Temple Alafia Abomey-Calavi",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnon Mahugnon DOSSOU",
+    superieurTitre: "Hounnon • Responsable des Rituels",
+    superieurPhoto: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Assiata",
+    ville: "Abomey-Calavi",
+    pays: "Bénin",
+    localisation: "Abomey-Calavi, Bénin",
+    nbFideles: 480,
+    activitesDescription: "Cultes dominicaux, initiations Atinkindouvi, consultations et école des chants.",
+    horaires: "Dimanches 09h30 & Mercredis 17h00",
+    templesCount: 1,
+    description: "Temple principal d'Abomey-Calavi rattaché au siège Mantinkpon ò, ouvert aux fidèles et visiteurs.",
+  },
+  {
+    id: "tmp-2",
+    nom: "Temple Historique de Ouidah",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Dah MONSIA Gbèdan",
+    superieurTitre: "Hounnongan daho • Patriarche",
+    superieurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Assiata",
+    ville: "Ouidah",
+    pays: "Bénin",
+    localisation: "Ouidah, Bénin",
+    nbFideles: 390,
+    activitesDescription: "Cérémonies annuelles Yesoufifo, veillées de prières et accueil des pèlerins.",
+    horaires: "Vendredis 18h00 & Dimanches 10h00",
+    templesCount: 1,
+    description: "Sanctuaire racine situé à Ouidah, haut lieu de mémoire et de transmission rituelle.",
+  },
+  {
+    id: "tmp-3",
+    nom: "Temple Paix & Lumière Porto-Novo",
+    entityType: "temple",
+    ligneeParente: "Lignée Kpodékon Daho",
+    courant: "Thron kpeto deka gokawodja",
+    superieurNom: "Hounnongan Marcel HOUNKPÉ",
+    superieurTitre: "Hounnongan • Superviseur",
+    superieurPhoto: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togoundaho",
+    ville: "Porto-Novo",
+    pays: "Bénin",
+    localisation: "Porto-Novo, Bénin",
+    nbFideles: 310,
+    activitesDescription: "Enseignements communautaires, médiation familiale et célébrations mensuelles.",
+    horaires: "Samedis 16h00 & Dimanches 10h00",
+    templesCount: 1,
+    description: "Temple actif de la capitale accueillant les fidèles et les nouveaux postulants.",
+  },
+  {
+    id: "tmp-4",
+    nom: "Temple de Cotonou-Est",
+    entityType: "temple",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Tassinon Pélagie TOSSOU",
+    superieurTitre: "Hounonsi • Guide des Femmes Dignitaires",
+    superieurPhoto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togoundaho",
+    ville: "Cotonou",
+    pays: "Bénin",
+    localisation: "Cotonou, Bénin",
+    nbFideles: 275,
+    activitesDescription: "Assemblée des femmes Assi, entraide sociale, tontines et prières d'intercession.",
+    horaires: "Jeudis 18h00 & Dimanches 09h30",
+    templesCount: 1,
+    description: "Temple urbain de Cotonou dédié à l'accompagnement spirituel et solidaire des familles.",
+  },
+  {
+    id: "tmp-5",
+    nom: "Temple Thron Lokossa",
+    entityType: "temple",
+    ligneeParente: "Lignée Gbémin Alafia",
+    courant: "Thron kpeto vé",
+    superieurNom: "Hounnon Barnabé AVOCÈ",
+    superieurTitre: "Hounnon • Délégué Régional",
+    superieurPhoto: "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togounkpevi",
+    ville: "Lokossa",
+    pays: "Bénin",
+    localisation: "Lokossa, Bénin",
+    nbFideles: 195,
+    activitesDescription: "Cérémonies locales, consultations et accompagnement des fidèles du Mono.",
+    horaires: "Dimanches 09h00",
+    templesCount: 1,
+    description: "Temple régional du Mono rattaché au courant Thron kpeto vé.",
+  },
+  {
+    id: "com-1",
+    nom: "Communauté Thron Lomé",
+    entityType: "communaute",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnon Kodjo AMOUZOU",
+    superieurTitre: "Hounnon • Responsable Communautaire",
+    superieurPhoto: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Togoundaho",
+    ville: "Lomé",
+    pays: "Togo",
+    localisation: "Lomé, Togo",
+    nbFideles: 340,
+    activitesDescription: "Rencontres fraternelles, retransmissions en direct des cérémonies et entraide.",
+    horaires: "Dimanches 10h00 (heure locale)",
+    templesCount: 2,
+    description: "Communauté togolaise affiliée réunissant les fidèles de Lomé et de la région Maritime.",
+  },
+  {
+    id: "com-2",
+    nom: "Communauté Diaspora Thron France",
+    entityType: "communaute",
+    ligneeParente: "Lignée Mantinkpon ò",
+    courant: "Thron kpeto deka alafia",
+    superieurNom: "Hounnon Félicien ZANNOU",
+    superieurTitre: "Hounnon • Coordinateur Diaspora",
+    superieurPhoto: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&auto=format&fit=crop&q=80",
+    formuleAbonnement: "Assiata",
+    ville: "Paris",
+    pays: "France",
+    localisation: "Paris & Île-de-France, France",
+    nbFideles: 260,
+    activitesDescription: "Rencontres de la diaspora, consultations en ligne, soutien aux temples du Bénin.",
+    horaires: "Samedis 17h00 (heure de Paris) & Directs du dimanche",
+    templesCount: 1,
+    description: "Antenne européenne permettant aux fidèles de la diaspora de rester reliés à leur lignée.",
   },
 ];
 
@@ -245,6 +397,42 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
 
   // Modal détaillée d'une lignée pour visiteur
   const [selectedLineageForDetail, setSelectedLineageForDetail] = useState<SubscribedLineage | null>(null);
+
+  // Filtres annuaire pour visiteur non connecté ou sans communauté
+  const [directorySearch, setDirectorySearch] = useState("");
+  const [filterEntityType, setFilterEntityType] = useState<"tous" | "lignee" | "temple" | "communaute">("tous");
+  const [filterLignee, setFilterLignee] = useState<string>("toutes");
+  const [filterVille, setFilterVille] = useState<string>("toutes");
+  const [filterPays, setFilterPays] = useState<string>("tous");
+  const [filterCourant, setFilterCourant] = useState<string>("tous");
+
+  const uniqueLigneess = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.ligneeParente)));
+  const uniqueVilles = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.ville)));
+  const uniquePays = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.pays)));
+  const uniqueCourants = Array.from(new Set(LIGNEES_ABONNEES.map((i) => i.courant)));
+
+  const filteredDirectory = LIGNEES_ABONNEES.filter((item) => {
+    if (filterEntityType !== "tous" && item.entityType !== filterEntityType) return false;
+    if (filterLignee !== "toutes" && item.ligneeParente !== filterLignee) return false;
+    if (filterVille !== "toutes" && item.ville !== filterVille) return false;
+    if (filterPays !== "tous" && item.pays !== filterPays) return false;
+    if (filterCourant !== "tous" && item.courant !== filterCourant) return false;
+    if (directorySearch.trim()) {
+      const q = directorySearch.trim().toLowerCase();
+      const hay = `${item.nom} ${item.ligneeParente} ${item.courant} ${item.superieurNom} ${item.ville} ${item.pays} ${item.localisation} ${item.description}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const resetDirectoryFilters = () => {
+    setDirectorySearch("");
+    setFilterEntityType("tous");
+    setFilterLignee("toutes");
+    setFilterVille("toutes");
+    setFilterPays("tous");
+    setFilterCourant("tous");
+  };
 
   // Activités de la lignée
   const [activities] = useState([
@@ -326,130 +514,393 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
   // 1. CAS VISITEUR (NON-FIDÈLE)
   // ==========================================================================
   if (!isMember) {
-    return (
-      <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-6 space-y-10 animate-in fade-in duration-500">
-        {/* HERO IMMERSIF : LES 3 COURANTS SACRÉS THRON */}
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0F1E36] to-[#0A1628] text-white p-6 sm:p-12 border border-white/10 shadow-2xl">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+    const hasActiveFilters =
+      directorySearch.trim() !== "" ||
+      filterEntityType !== "tous" ||
+      filterLignee !== "toutes" ||
+      filterVille !== "toutes" ||
+      filterPays !== "tous" ||
+      filterCourant !== "tous";
 
-          <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-400/30 text-xs font-bold uppercase tracking-widest">
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" /> Alliance Sacrée des Trônes
+    const totalLignees = LIGNEES_ABONNEES.filter((i) => i.entityType === "lignee").length;
+    const totalTemples = LIGNEES_ABONNEES.filter((i) => i.entityType === "temple").length;
+    const totalCommunautes = LIGNEES_ABONNEES.filter((i) => i.entityType === "communaute").length;
+
+    const entityBadgeLabel = (type: SubscribedLineage["entityType"]) =>
+      type === "lignee" ? "Lignée" : type === "temple" ? "Temple" : "Communauté";
+
+    const entityBadgeClass = (type: SubscribedLineage["entityType"]) =>
+      type === "lignee"
+        ? "bg-[#0A1628] text-white border-[#0A1628]"
+        : type === "temple"
+          ? "bg-blue-600 text-white border-blue-600"
+          : "bg-blue-50 text-blue-800 border-blue-200";
+
+    return (
+      <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-8 animate-in fade-in duration-500">
+        {/* BARRE DE RECHERCHE & FILTRES EN HAUT (LIGNÉE, TEMPLE, COMMUNAUTÉ, VILLE, PAYS, COURANT) */}
+        <section
+          aria-label="Recherche et filtres des lignées, temples et communautés"
+          className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-blue-600">
+                Annuaire Officiel Thron Hounto
+              </span>
+              <h1 className="text-xl sm:text-2xl font-black text-[#0A1628] tracking-tight">
+                Rechercher une Lignée, un Temple ou une Communauté
+              </h1>
+            </div>
+            <VoiceGuideButton
+              label="Écouter l'aide"
+              text="Bienvenue sur l'annuaire officiel Thron Hounto. Utilisez la barre de recherche pour trouver un temple, une lignée ou une communauté, puis filtrez par type, lignée, ville, pays ou courant spirituel."
+            />
+          </div>
+
+          {/* Champ de recherche libre */}
+          <div className="relative">
+            <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={directorySearch}
+              onChange={(e) => setDirectorySearch(e.target.value)}
+              placeholder="Rechercher un temple, une lignée, une communauté, un maître, une ville ou un pays..."
+              aria-label="Rechercher un temple, une lignée, une communauté, une ville ou un pays"
+              className="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-[#0A1628] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-all"
+            />
+            {directorySearch && (
+              <button
+                type="button"
+                onClick={() => setDirectorySearch("")}
+                aria-label="Effacer la recherche"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-400 hover:text-[#0A1628] hover:bg-slate-200/70 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Onglets rapides par catégorie */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "tous", label: `Tout (${LIGNEES_ABONNEES.length})` },
+                { id: "lignee", label: `Lignées (${totalLignees})` },
+                { id: "temple", label: `Temples (${totalTemples})` },
+                { id: "communaute", label: `Communautés (${totalCommunautes})` },
+              ] as const
+            ).map((tab) => {
+              const active = filterEntityType === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterEntityType(tab.id)}
+                  className={`px-4 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#0A1628] text-white border-[#0A1628] shadow-sm"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-500 hover:text-blue-700"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Filtres déroulants : Lignée, Ville, Pays, Courant */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div>
+              <label htmlFor="filter-lignee" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Lignée
+              </label>
+              <select
+                id="filter-lignee"
+                value={filterLignee}
+                onChange={(e) => setFilterLignee(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
+              >
+                <option value="toutes">Toutes les lignées</option>
+                {uniqueLigneess.map((lig) => (
+                  <option key={lig} value={lig}>
+                    {lig}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <h1 className="font-sans text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-100 to-blue-400 leading-tight">
-              Les 3 Courants Spirituels de la Communauté Thron
-            </h1>
+            <div>
+              <label htmlFor="filter-ville" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Ville
+              </label>
+              <select
+                id="filter-ville"
+                value={filterVille}
+                onChange={(e) => setFilterVille(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
+              >
+                <option value="toutes">Toutes les villes</option>
+                {uniqueVilles.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-              Consultez les lignées séculaires et les temples rattachés aux trois courants Thron. Choisissez une lignée d&apos;attache pour demander une initiation, réserver une consultation ou effectuer une offrande.
+            <div>
+              <label htmlFor="filter-pays" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Pays
+              </label>
+              <select
+                id="filter-pays"
+                value={filterPays}
+                onChange={(e) => setFilterPays(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
+              >
+                <option value="tous">Tous les pays</option>
+                {uniquePays.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="filter-courant" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Courant Spirituel
+              </label>
+              <select
+                id="filter-courant"
+                value={filterCourant}
+                onChange={(e) => setFilterCourant(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
+              >
+                <option value="tous">Tous les courants</option>
+                {uniqueCourants.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Compteur de résultats + bouton réinitialiser */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-600">
+              <span className="font-black text-[#0A1628]">{filteredDirectory.length}</span>{" "}
+              {filteredDirectory.length > 1 ? "résultats trouvés" : "résultat trouvé"} sur {LIGNEES_ABONNEES.length} inscrits
             </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetDirectoryFilters}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-[#0A1628] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Réinitialiser les filtres
+              </button>
+            )}
+          </div>
+        </section>
 
-            {/* LES 3 COURANTS */}
-            <div className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 text-left">
-              <div className="p-4 rounded-2xl bg-white/10 hover:bg-white/15 backdrop-blur-md border border-blue-400/30 transition-all">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 block mb-1">Courant I</span>
-                <h4 className="font-bold text-base text-white">Thron kpeto deka alafia</h4>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">Le courant originel de la paix suprême (Alafia), de la justice oraculaire et de la concorde fraternelle.</p>
+        {/* BANDEAU COMPACT : LES 3 COURANTS SPIRITUELS (CLIQUABLES POUR FILTRER) */}
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0F1E36] to-[#0A1628] text-white p-6 sm:p-8 border border-white/10 shadow-xl">
+          <div className="absolute top-0 right-0 w-72 h-72 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative z-10 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 text-blue-200 border border-blue-400/30 text-[11px] font-bold uppercase tracking-widest w-fit">
+                <Sparkles className="w-3.5 h-3.5 text-blue-300" /> Les 3 Courants Spirituels Thron
               </div>
+              <span className="text-xs text-slate-300">
+                Cliquez sur un courant pour filtrer la liste ci-dessous
+              </span>
+            </div>
 
-              <div className="p-4 rounded-2xl bg-white/10 hover:bg-white/15 backdrop-blur-md border border-blue-400/30 transition-all">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 block mb-1">Courant II</span>
-                <h4 className="font-bold text-base text-white">Thron Sissè Dékpê</h4>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">Branche de la pureté rituelle et de l'enseignement des cantiques sacrés Zindo.</p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/20 transition-all">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">Courant III</span>
-                <h4 className="font-bold text-base text-white">Thron Gbémin</h4>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">Courant des traditions ancestrales, de la protection des familles et de l'enracinement.</p>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 text-left">
+              {[
+                {
+                  index: "Courant I",
+                  nom: "Thron kpeto deka alafia",
+                  desc: "Le courant originel de la paix suprême (Alafia), de la justice oraculaire et de la concorde fraternelle.",
+                },
+                {
+                  index: "Courant II",
+                  nom: "Thron kpeto deka gokawodja",
+                  desc: "Branche de la pureté rituelle et de l'enseignement des cantiques sacrés Zindo.",
+                },
+                {
+                  index: "Courant III",
+                  nom: "Thron kpeto vé",
+                  desc: "Courant des traditions ancestrales, de la protection des familles et de l'enracinement.",
+                },
+              ].map((courantCard) => {
+                const isSelected = filterCourant === courantCard.nom;
+                return (
+                  <button
+                    key={courantCard.nom}
+                    type="button"
+                    onClick={() =>
+                      setFilterCourant(isSelected ? "tous" : courantCard.nom)
+                    }
+                    className={`text-left p-4 rounded-2xl backdrop-blur-md border transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-blue-600/35 border-blue-300 ring-2 ring-blue-400/50"
+                        : "bg-white/10 hover:bg-white/15 border-white/15"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                        {courantCard.index}
+                      </span>
+                      {isSelected && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#0A1628]">
+                          Actif
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="font-bold text-base text-white">{courantCard.nom}</h2>
+                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                      {courantCard.desc}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* CARROUSEL DES LIGNÉES & TEMPLES ABONNÉS */}
+        {/* LISTE COMPLÈTE DES LIGNÉES, TEMPLES ET COMMUNAUTÉS INSCRITS */}
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                Lignées Officielles Connectées
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                Annuaire Complet Inscrit sur la Plateforme
               </span>
               <h2 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-                Lignées & Temples Abonnés à la Plateforme
+                Lignées, Temples & Communautés Thron
               </h2>
             </div>
             <span className="text-xs text-slate-500 font-medium">
-              Chaque communauté possède un compte d'abonnement actif
+              Choisissez un temple ou une communauté pour rejoindre sa lignée
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {LIGNEES_ABONNEES.map((item) => (
-              <div
-                key={item.id}
-                className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm hover:shadow-xl hover:border-blue-500/50 transition-all flex flex-col justify-between group"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
-                      Abonné : Formule {item.formuleAbonnement}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5 text-blue-600" /> {item.nbFideles} fidèles
-                    </span>
-                  </div>
-
-                  {/* Photo & Nom du Supérieur */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-md flex-shrink-0">
-                      <img
-                        src={item.superieurPhoto}
-                        alt={item.superieurNom}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-blue-600 block">Supérieur Spirituel</span>
-                      <h4 className="font-bold text-sm text-[#0A1628] leading-tight">
-                        {item.superieurNom}
-                      </h4>
-                      <span className="text-[10px] text-slate-500 line-clamp-1">{item.superieurTitre}</span>
-                    </div>
-                  </div>
-
-                  <h3 className="font-bold text-base text-[#0A1628] group-hover:text-blue-600 transition-colors">
-                    {item.nom}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-                    {item.description}
-                  </p>
-
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 text-[11px] text-slate-600">
-                    <MapPin className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                    <span className="truncate">{item.localisation}</span>
-                  </div>
-                </div>
-
-                <div className="pt-4 flex items-center gap-2">
-                  <button
-                    onClick={onOpenMemberRegistration}
-                    className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-1 cursor-pointer btn-press"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Devenir membre
-                  </button>
-
-                  <button
-                    onClick={() => setSelectedLineageForDetail(item)}
-                    className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer btn-press"
-                  >
-                    Voir plus
-                  </button>
-                </div>
+          {filteredDirectory.length === 0 ? (
+            <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+                <Search className="w-6 h-6" />
               </div>
-            ))}
-          </div>
+              <h3 className="text-base font-bold text-[#0A1628]">
+                Aucune lignée, temple ou communauté ne correspond à votre recherche
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Essayez un autre nom de temple, une autre ville, un autre pays ou réinitialisez vos filtres.
+              </p>
+              <button
+                type="button"
+                onClick={resetDirectoryFilters}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> Afficher toute la liste
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredDirectory.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm hover:shadow-xl hover:border-blue-500/50 transition-all flex flex-col justify-between group"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide ${entityBadgeClass(
+                          item.entityType
+                        )}`}
+                      >
+                        {entityBadgeLabel(item.entityType)}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5 text-blue-600" /> {item.nbFideles} fidèles
+                      </span>
+                    </div>
+
+                    {/* Photo & Nom du Supérieur */}
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-md flex-shrink-0">
+                        <img
+                          src={item.superieurPhoto}
+                          alt={item.superieurNom}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase font-bold text-blue-600 block">
+                          Responsable Spirituel
+                        </span>
+                        <h4 className="font-bold text-sm text-[#0A1628] leading-tight truncate">
+                          {item.superieurNom}
+                        </h4>
+                        <span className="text-[10px] text-slate-500 line-clamp-1">
+                          {item.superieurTitre}
+                        </span>
+                      </div>
+                    </div>
+
+                    <h3 className="font-bold text-base text-[#0A1628] group-hover:text-blue-600 transition-colors">
+                      {item.nom}
+                    </h3>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                        {item.ligneeParente}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold">
+                        {item.courant}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 mt-2 line-clamp-2">
+                      {item.description}
+                    </p>
+
+                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <span className="flex items-center gap-1.5 truncate font-medium">
+                        <MapPin className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                        <span className="truncate">
+                          {item.ville}, {item.pays}
+                        </span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-400 flex-shrink-0">
+                        Formule {item.formuleAbonnement}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onOpenMemberRegistration}
+                      className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-1 cursor-pointer btn-press"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Devenir membre
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLineageForDetail(item)}
+                      className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer btn-press"
+                    >
+                      Voir plus
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* MODALE DE PRÉSENTATION DÉTAILLÉE DU TEMPLE / LIGNÉE */}
