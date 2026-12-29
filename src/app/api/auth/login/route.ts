@@ -67,9 +67,13 @@ export async function POST(request: Request) {
     const normalizedEmail = rawIdentifier.toLowerCase();
     const normalizedPhone = rawIdentifier.replace(/\s+/g, "");
 
+    await queryNeon(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS is_banned BOOLEAN DEFAULT FALSE`).catch(() => {});
+    await queryNeon(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS banned_reason TEXT`).catch(() => {});
+
     const res = await queryNeon(
       `SELECT u.id, u.nom, u.prenom, u.sexe, u.email, u.telephone, u.password_hash, u.role, u.type_compte,
               u.affiliation, u.grade_id, u.lignee_id, u.temple_id, u.wallet_solde_fcfa, u.photo_url, u.statut_validation,
+              u.is_banned, u.banned_reason,
               g.nom AS grade_nom,
               l.nom AS lignee_nom,
               t.nom AS temple_nom
@@ -89,6 +93,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: "Identifiants invalides." },
         { status: 401 }
+      );
+    }
+
+    if (dbUser.is_banned) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: dbUser.banned_reason
+            ? `Ce compte est suspendu : ${dbUser.banned_reason}`
+            : "Ce compte a été suspendu par l'administration du SaaS.",
+        },
+        { status: 403 }
       );
     }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { getLiveSaasPricing } from "@/app/api/admin/saas/route";
 
 export const dynamic = "force-dynamic";
 
@@ -72,14 +73,16 @@ export async function GET() {
   try {
     await ensureSubscriptionColumns();
     const res = await queryNeon(
-      `SELECT subscription_plan, subscription_status, subscription_exempt, subscription_expires_at, wallet_balance
+      `SELECT subscription_plan, subscription_status, subscription_exempt, exempt_fees, subscription_expires_at, wallet_solde_fcfa
        FROM utilisateurs
        WHERE id::text = $1
        LIMIT 1`,
       [String(session.id)]
     );
     const row = res.rows?.[0];
-    const isExempt = isHardExempt || Boolean(row?.subscription_exempt);
+    const pricing = await getLiveSaasPricing();
+    const exemptFees: string[] = Array.isArray(row?.exempt_fees) ? row.exempt_fees : [];
+    const isExempt = isHardExempt || Boolean(row?.subscription_exempt) || exemptFees.includes("subscription");
 
     if (isExempt) {
       return NextResponse.json(
@@ -89,8 +92,10 @@ export async function GET() {
           plan: "Assiata",
           status: "lifetime_exempt",
           isLifetimeExempt: true,
+          exemptFees,
+          pricing,
           expiresAt: null,
-          walletBalance: Number(row?.wallet_balance || 0),
+          walletBalance: Number(row?.wallet_solde_fcfa || 0),
         },
         { headers: { "Cache-Control": "no-store, max-age=0" } }
       );
@@ -107,8 +112,10 @@ export async function GET() {
         plan: isActive ? row.subscription_plan : "free",
         status: isActive ? "active" : "inactive",
         isLifetimeExempt: false,
+        exemptFees,
+        pricing,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
-        walletBalance: Number(row?.wallet_balance || 0),
+        walletBalance: Number(row?.wallet_solde_fcfa || 0),
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
@@ -155,34 +162,38 @@ export async function POST(request: Request) {
     }
 
     await ensureSubscriptionColumns();
+    const livePricing = await getLiveSaasPricing();
     const body = await request.json();
     const action = String(body.action || "subscribe");
 
     if (action === "private_api_option") {
       const userRes = await queryNeon(
-        `SELECT wallet_balance FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
+        `SELECT wallet_solde_fcfa, exempt_fees FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
         [String(session.id)]
       );
-      const currentBal = Number(userRes.rows?.[0]?.wallet_balance || 0);
-      if (currentBal < PRIVATE_API_OPTION_PRICE_XOF) {
+      const uRow = userRes.rows?.[0];
+      const fees: string[] = Array.isArray(uRow?.exempt_fees) ? uRow.exempt_fees : [];
+      const currentBal = Number(uRow?.wallet_solde_fcfa || 0);
+      const apiPrice = fees.includes("private_api") ? 0 : livePricing.private_api_fee;
+      if (currentBal < apiPrice) {
         return NextResponse.json(
           {
             success: false,
-            error: `Solde Wallet insuffisant (${currentBal.toLocaleString("fr-FR")} F CFA disponibles sur 100 000 F CFA requis).`,
+            error: `Solde Wallet insuffisant (${currentBal.toLocaleString("fr-FR")} F CFA disponibles sur ${apiPrice.toLocaleString("fr-FR")} F CFA requis).`,
           },
           { status: 400 }
         );
       }
 
-      const nextBal = currentBal - PRIVATE_API_OPTION_PRICE_XOF;
-      await queryNeon(`UPDATE utilisateurs SET wallet_balance = $1 WHERE id::text = $2`, [
+      const nextBal = currentBal - apiPrice;
+      await queryNeon(`UPDATE utilisateurs SET wallet_solde_fcfa = $1 WHERE id::text = $2`, [
         nextBal,
         String(session.id),
       ]);
       return NextResponse.json({
         success: true,
         soldeApresFCFA: nextBal,
-        message: "Option API de paiement privée activée !",
+        message: apiPrice === 0 ? "Option API privée activée gratuitement (exonération) !" : "Option API de paiement privée activée !",
       });
     }
 
@@ -193,13 +204,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Formule d'abonnement invalide." }, { status: 400 });
     }
 
-    const priceXof = PLAN_PRICES_XOF[planId][cycle];
+    const dynamicPrices: Record<"Togounkpevi" | "Togoundaho" | "Assiata", { mensuel: number; annuel: number }> = {
+      Togounkpevi: { mensuel: livePricing.togounkpevi_month, annuel: livePricing.togounkpevi_year },
+      Togoundaho: { mensuel: livePricing.togoundaho_month, annuel: livePricing.togoundaho_year },
+      Assiata: { mensuel: livePricing.assiata_month, annuel: livePricing.assiata_year },
+    };
+
+    const priceXof = dynamicPrices[planId][cycle];
     const userRes = await queryNeon(
-      `SELECT wallet_balance, subscription_exempt FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
+      `SELECT wallet_solde_fcfa, subscription_exempt, exempt_fees FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
       [String(session.id)]
     );
     const row = userRes.rows?.[0];
-    if (row?.subscription_exempt) {
+    const userExemptFees: string[] = Array.isArray(row?.exempt_fees) ? row.exempt_fees : [];
+    if (row?.subscription_exempt || userExemptFees.includes("subscription")) {
       return NextResponse.json({
         success: true,
         plan: "Assiata",
@@ -208,7 +226,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const currentBal = Number(row?.wallet_balance || 0);
+    const currentBal = Number(row?.wallet_solde_fcfa || 0);
     if (currentBal < priceXof) {
       return NextResponse.json(
         {
@@ -225,7 +243,7 @@ export async function POST(request: Request) {
 
     await queryNeon(
       `UPDATE utilisateurs
-       SET wallet_balance = $1,
+       SET wallet_solde_fcfa = $1,
            subscription_plan = $2,
            subscription_status = 'active',
            subscription_expires_at = $3

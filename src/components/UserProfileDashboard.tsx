@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { UploadProgressBar } from "./UploadProgressBar";
+import { MasterAdminDashboard } from "./MasterAdminDashboard";
 import {
   User,
   X,
@@ -75,7 +76,9 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
   onSwitchRole,
   onLogout,
 }) => {
-  const [activeTab, setActiveTab] = useState<"overview" | "lineage_tools" | "profile" | "wallets" | "admin" | "security">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "lineage_tools" | "master_saas" | "profile" | "wallets" | "admin" | "security">(
+    currentUser.role === "master_admin" ? "master_saas" : "overview"
+  );
 
   // Formulaire d'édition de profil
   const [editNom, setEditNom] = useState(currentUser.nom);
@@ -301,6 +304,25 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
               <div className="hidden md:block px-3 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
                 Administration
               </div>
+
+              {currentUser.role === "master_admin" && (
+                <button
+                  onClick={() => setActiveTab("master_saas")}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer whitespace-nowrap ${
+                    activeTab === "master_saas"
+                      ? "bg-blue-600 text-white shadow-md"
+                      : "text-[#0A1628] bg-blue-50 hover:bg-blue-100 border border-blue-200"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Administration SaaS</span>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#0A1628] text-white text-[9px] font-black">
+                    MASTER
+                  </span>
+                </button>
+              )}
 
               {currentUser.role === "lineage_admin" && (
                 <button
@@ -853,6 +875,11 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* TAB MASTER ADMIN SAAS : TARIFS, EXONÉRATIONS, BANNISSEMENTS & DIFFUSION */}
+            {activeTab === "master_saas" && currentUser.role === "master_admin" && (
+              <MasterAdminDashboard />
             )}
 
             {/* ============================================================== */}
