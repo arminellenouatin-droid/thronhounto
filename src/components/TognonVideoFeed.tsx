@@ -28,6 +28,7 @@ import {
   Search,
   BadgeCheck,
   Plus,
+  ArrowUp,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
@@ -121,10 +122,11 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   const [isPublishingVideo, setIsPublishingVideo] = useState(false);
   const [uploadVideoProgress, setUploadVideoProgress] = useState<number | null>(null);
 
-  // Pagination (scroll infini) et mise à jour automatique
+  // Pagination (scroll infini) et mise à jour automatique style LinkedIn
   const [hasMoreVideos, setHasMoreVideos] = useState(false);
   const [nextVideosOffset, setNextVideosOffset] = useState(0);
   const [isLoadingMoreVideos, setIsLoadingMoreVideos] = useState(false);
+  const [pendingNewVideos, setPendingNewVideos] = useState<TognonItem[]>([]);
 
   const mapRowToTognonItem = (row: any): TognonItem => ({
     id: String(row.id),
@@ -177,12 +179,17 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
             }
           }
         } else {
-          // Ajout silencieux des nouvelles vidéos sans interrompre la lecture en cours
+          // Pilule temps réel style LinkedIn : notifier les nouvelles vidéos en haut sans couper la lecture en cours
           setItems((prev) => {
             const existingIds = new Set(prev.map((p) => p.id));
             const fresh = videoPosts.filter((p) => !existingIds.has(p.id));
             if (fresh.length === 0) return prev;
-            return [...prev, ...fresh];
+            setPendingNewVideos((oldPending) => {
+              const pendingIds = new Set(oldPending.map((p) => p.id));
+              const dedup = fresh.filter((p) => !pendingIds.has(p.id));
+              return [...dedup, ...oldPending];
+            });
+            return prev;
           });
         }
       } catch {
@@ -702,6 +709,31 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
       {/* ZONE CENTRALE : FLUX VIDÉO VERTICAL SNAP STYLE TIKTOK                */}
       {/* ==================================================================== */}
       <div className="flex-1 relative flex items-center justify-center bg-black">
+        {/* PILULE STYLE LINKEDIN : NOUVELLES VIDÉOS DISPONIBLES */}
+        {pendingNewVideos.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setItems((prev) => {
+                const ids = new Set(prev.map((p) => p.id));
+                return [...pendingNewVideos.filter((v) => !ids.has(v.id)), ...prev];
+              });
+              setPendingNewVideos([]);
+              setNavTab("pour_toi");
+              setActiveIndex(0);
+              if (containerRef.current) {
+                containerRef.current.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            className="absolute top-16 lg:top-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-2xl border border-white/25 flex items-center gap-1.5 cursor-pointer animate-fade-in"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            <span>
+              {pendingNewVideos.length} nouvelle{pendingNewVideos.length > 1 ? "s" : ""} vidéo{pendingNewVideos.length > 1 ? "s" : ""}
+            </span>
+          </button>
+        )}
+
         {/* EN-TÊTE FLOTTANT MOBILE (< lg) STYLE TIKTOK */}
         <div className="lg:hidden absolute top-0 inset-x-0 z-30 pt-3 pb-4 px-3 bg-gradient-to-b from-black/85 via-black/40 to-transparent flex items-center justify-between">
           <button

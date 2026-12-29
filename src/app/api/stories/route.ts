@@ -103,6 +103,25 @@ export async function POST(request: Request) {
 
     if (isDatabaseConfigured) {
       await ensureStoriesTable();
+      // Protection anti-doublon : si le même média a déjà été publié par cet auteur dans les 2 dernières minutes
+      const existing = await queryNeon(
+        `SELECT id, created_at FROM togoun_stories
+         WHERE author_id = $1 AND media_url = $2 AND created_at >= NOW() - INTERVAL '2 minutes'
+         ORDER BY created_at DESC LIMIT 1`,
+        [session.id, rawMediaUrl]
+      );
+      if (existing.rows && existing.rows.length > 0) {
+        return NextResponse.json(
+          {
+            success: true,
+            id: existing.rows[0].id,
+            createdAt: existing.rows[0].created_at,
+            deduplicated: true,
+          },
+          { status: 200 }
+        );
+      }
+
       const inserted = await queryNeon(
         `INSERT INTO togoun_stories
           (author_id, author_nom, author_photo, media_url, media_type, caption)

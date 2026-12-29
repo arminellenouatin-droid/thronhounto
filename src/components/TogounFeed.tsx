@@ -36,6 +36,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Trash2,
+  Volume2,
+  VolumeX,
+  ArrowUp,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
@@ -147,6 +150,79 @@ const REACTIONS_MAP: Record<ReactionType, { label: string; symbol: string }> = {
   wow: { label: "Admirable", symbol: "👏" },
 };
 
+interface TogounAutoPlayVideoProps {
+  src: string;
+  poster?: string;
+}
+
+const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isMuted, setIsMuted] = useState(true);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+          el.play().catch(() => {
+            el.muted = true;
+            setIsMuted(true);
+            el.play().catch(() => {});
+          });
+        } else {
+          el.pause();
+        }
+      },
+      { threshold: [0, 0.55, 0.8] }
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      el.pause();
+    };
+  }, [src]);
+
+  const toggleMute = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const el = videoRef.current;
+    if (!el) return;
+    const nextMuted = !isMuted;
+    el.muted = nextMuted;
+    setIsMuted(nextMuted);
+    if (!nextMuted) {
+      el.play().catch(() => {});
+    }
+  };
+
+  return (
+    <div className="relative bg-black">
+      <video
+        ref={videoRef}
+        src={src}
+        poster={poster}
+        muted={isMuted}
+        loop
+        playsInline
+        preload="metadata"
+        className="w-full max-h-[540px] bg-black object-contain"
+      />
+      <button
+        type="button"
+        onClick={toggleMute}
+        aria-label={isMuted ? "Activer le son" : "Couper le son"}
+        className="absolute bottom-3 right-3 z-20 p-2 rounded-full bg-black/70 hover:bg-black text-white border border-white/20 backdrop-blur-sm transition-colors cursor-pointer"
+      >
+        {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+      </button>
+    </div>
+  );
+};
+
 interface TogounFeedProps {
   onOpenVideoImmersion?: (videoId?: string) => void;
   onLaunchLive?: () => void;
@@ -245,15 +321,13 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
             const existingIds = new Set(prev.map((p) => p.id));
             const trulyNew = dbPosts.filter((p: TogounPost) => !existingIds.has(p.id));
             if (trulyNew.length === 0) return prev;
-            if (typeof window !== "undefined" && window.scrollY > 240) {
-              setPendingNewPosts((oldPending) => {
-                const pendingIds = new Set(oldPending.map((p) => p.id));
-                const dedup = trulyNew.filter((p: TogounPost) => !pendingIds.has(p.id));
-                return [...dedup, ...oldPending];
-              });
-              return prev;
-            }
-            return [...trulyNew, ...prev];
+            // Style LinkedIn : afficher la pilule « ↑ X nouvelles publications » en haut du fil
+            setPendingNewPosts((oldPending) => {
+              const pendingIds = new Set(oldPending.map((p) => p.id));
+              const dedup = trulyNew.filter((p: TogounPost) => !pendingIds.has(p.id));
+              return [...dedup, ...oldPending];
+            });
+            return prev;
           });
         }
       } catch {
@@ -458,6 +532,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   const [storyMediaUrl, setStoryMediaUrl] = useState("");
   const [storyMediaType, setStoryMediaType] = useState<"image" | "video">("image");
   const [isUploadingStory, setIsUploadingStory] = useState(false);
+  const [isPublishingStory, setIsPublishingStory] = useState(false);
   const [storyUploadProgress, setStoryUploadProgress] = useState<number | null>(null);
   const [postUploadProgress, setPostUploadProgress] = useState<number | null>(null);
 
@@ -515,12 +590,13 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       onOpenLogin?.();
       return;
     }
+    if (isUploadingStory || isPublishingStory) return;
     if (!storyMediaUrl) {
       showToast("Veuillez d'abord sélectionner une image ou une vidéo.");
       return;
     }
 
-    let persistedId = `st-${Date.now()}`;
+    setIsPublishingStory(true);
     try {
       const res = await fetch("/api/stories", {
         method: "POST",
@@ -532,31 +608,36 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.id) {
-        persistedId = String(data.id);
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Impossible d'enregistrer votre Story.");
+        return;
       }
-    } catch {
-      // Conservation locale immédiate
-    }
 
-    const newStory: StoryItem = {
-      id: persistedId,
-      authorNom: `${currentUser.prenom} ${currentUser.nom}`,
-      authorPhoto:
-        currentUser.photoUrl ||
-        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: storyMediaUrl,
-      mediaType: storyMediaType,
-      caption: storyCaption.trim() || "Moment partagé sur Togoun thronton",
-      timestamp: "À l'instant",
-      isViewed: false,
-    };
-    setStories((prev) => [newStory, ...prev]);
-    setShowCreateStoryModal(false);
-    setStoryCaption("");
-    setStoryMediaUrl("");
-    setStoryUploadProgress(null);
-    showToast("Votre Story a été publiée et enregistrée !");
+      const persistedId = data?.id ? String(data.id) : `st-${Date.now()}`;
+      const newStory: StoryItem = {
+        id: persistedId,
+        authorNom: `${currentUser.prenom} ${currentUser.nom}`,
+        authorPhoto: resolveUserPhoto(currentUser.photoUrl, "homme"),
+        mediaUrl: storyMediaUrl,
+        mediaType: storyMediaType,
+        caption: storyCaption.trim() || "Moment partagé sur Togoun thronton",
+        timestamp: "À l'instant",
+        isViewed: false,
+      };
+      setStories((prev) => {
+        const filtered = prev.filter((s) => s.id !== persistedId && s.mediaUrl !== storyMediaUrl);
+        return [newStory, ...filtered];
+      });
+      setShowCreateStoryModal(false);
+      setStoryCaption("");
+      setStoryMediaUrl("");
+      setStoryUploadProgress(null);
+      showToast("Votre Story a été publiée et enregistrée !");
+    } catch {
+      showToast("Erreur réseau lors de la publication de la Story.");
+    } finally {
+      setIsPublishingStory(false);
+    }
   };
 
   // ==========================================================================
@@ -1015,7 +1096,38 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     Object.values(r).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="w-full max-w-[1260px] mx-auto px-3 sm:px-4 py-3 font-sans">
+    <div className="w-full max-w-[1260px] mx-auto px-3 sm:px-4 pb-3 pt-0 xl:pt-3 font-sans">
+      {/* DEUXIÈME LIGNE D'EN-TÊTE STICKY SUR MOBILE/TABLETTE (Fil, Pages, Groupes, Activités, Favoris) */}
+      <div className="xl:hidden sticky top-[54px] sm:top-[60px] z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2 mb-3 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {[
+            { id: "fil" as const, label: "Fil" },
+            { id: "pages" as const, label: `Pages (${pages.length})` },
+            { id: "groupes" as const, label: `Groupes (${groups.length})` },
+            { id: "activites" as const, label: `Activités (${activities.length})` },
+            { id: "favoris" as const, label: `Favoris (${savedPostIds.size})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setActiveSubTab(t.id);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                activeSubTab === t.id
+                  ? "bg-[#0A1628] text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* TOAST DE CONFIRMATION */}
       {toastMsg && (
         <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#0A1628] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-blue-500/40 flex items-center gap-2 animate-fade-in">
@@ -1136,30 +1248,6 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 placeholder="Rechercher sur Togoun thronton..."
                 className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100 text-xs text-[#090A0F] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:bg-white border border-transparent focus:border-blue-500"
               />
-            </div>
-
-            {/* Onglets horizontaux (mobile & tablette + accès rapide) */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {[
-                { id: "fil" as const, label: "Fil" },
-                { id: "pages" as const, label: `Pages (${pages.length})` },
-                { id: "groupes" as const, label: `Groupes (${groups.length})` },
-                { id: "activites" as const, label: `Activités (${activities.length})` },
-                { id: "favoris" as const, label: `Favoris (${savedPostIds.size})` },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveSubTab(t.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                    activeSubTab === t.id
-                      ? "bg-[#0A1628] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
             </div>
           </div>
 
@@ -1606,9 +1694,9 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {/* Pilule temps réel : nouvelles publications disponibles */}
+                  {/* Pilule temps réel style LinkedIn : nouvelles publications disponibles */}
                   {pendingNewPosts.length > 0 && (
-                    <div className="sticky top-20 z-20 flex justify-center">
+                    <div className="sticky top-[106px] xl:top-20 z-30 flex justify-center pointer-events-none">
                       <button
                         type="button"
                         onClick={() => {
@@ -1621,9 +1709,12 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                             window.scrollTo({ top: 0, behavior: "smooth" });
                           }
                         }}
-                        className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-lg flex items-center gap-2 cursor-pointer"
+                        className="pointer-events-auto px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xl border border-white/20 flex items-center gap-1.5 cursor-pointer animate-fade-in"
                       >
-                        <span>↑ {pendingNewPosts.length} nouvelle{pendingNewPosts.length > 1 ? "s" : ""} publication{pendingNewPosts.length > 1 ? "s" : ""}</span>
+                        <ArrowUp className="w-3.5 h-3.5" />
+                        <span>
+                          {pendingNewPosts.length} nouvelle{pendingNewPosts.length > 1 ? "s" : ""} publication{pendingNewPosts.length > 1 ? "s" : ""}
+                        </span>
                       </button>
                     </div>
                   )}
@@ -1849,21 +1940,10 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                                 </span>
                               </div>
                             )}
-                            <div className="relative">
-                              <video
-                                src={post.videoUrl}
-                                poster={post.videoPoster}
-                                muted
-                                playsInline
-                                preload="metadata"
-                                className="w-full max-h-[540px] bg-black object-contain pointer-events-none"
-                              />
-                              <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors flex items-center justify-center">
-                                <div className="w-16 h-16 rounded-full bg-blue-600/95 group-hover:scale-110 transition-transform text-white flex items-center justify-center shadow-2xl border-2 border-white/80">
-                                  <Play className="w-7 h-7 fill-current ml-0.5" />
-                                </div>
-                              </div>
-                            </div>
+                            <TogounAutoPlayVideo
+                              src={post.videoUrl}
+                              poster={post.videoPoster}
+                            />
                             <div className="p-2.5 bg-[#090A0F] flex items-center justify-between text-xs text-white">
                               <span className="text-slate-300 truncate">
                                 {post.isLive ? "Direct cérémoniel en cours" : "Cliquez pour regarder sur Tognon"}
@@ -2730,10 +2810,14 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
             </div>
             <button
               type="submit"
-              disabled={isUploadingStory || !storyMediaUrl}
+              disabled={isUploadingStory || isPublishingStory || !storyMediaUrl}
               className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
-              {isUploadingStory ? "Chargement du média..." : "Publier la Story"}
+              {isUploadingStory
+                ? "Chargement du média..."
+                : isPublishingStory
+                ? "Publication en cours..."
+                : "Publier la Story"}
             </button>
           </form>
         </div>
