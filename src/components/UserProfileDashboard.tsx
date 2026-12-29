@@ -494,7 +494,7 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
                       <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block">4. Solidarité Hounto</span>
                         <strong className="text-sm font-black text-slate-900 block mt-0.5">25 000 F</strong>
-                        <span className="text-[9px] text-purple-600 font-bold">Fonds d'entraide</span>
+                        <span className="text-[9px] text-blue-600 font-bold">Fonds d'entraide</span>
                       </div>
                     </div>
                   </div>
@@ -931,7 +931,7 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-purple-600" />
+                        <Sparkles className="w-4 h-4 text-blue-600" />
                         <span>Membre Lignée (Hounvi)</span>
                       </div>
                       <span className="text-[10px] opacity-70 block mt-0.5">Initié de couvent</span>

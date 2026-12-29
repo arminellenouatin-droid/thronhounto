@@ -265,8 +265,9 @@ export default function Home() {
 
   const [activeLang, setActiveLang] = useState("FR");
 
-  // Changer de rôle instantanément (pour tester les 5 profils du cahier des charges)
+  // Changer de rôle (strictement désactivé en production pour prévenir toute élévation UI)
   const handleSwitchRole = (newRole: UserRole) => {
+    if (process.env.NODE_ENV === "production") return;
     const profile = TEST_PROFILES[newRole];
     setCurrentUser(profile);
     if (!profile.isMemberOfLignee && activeTab === "lignee") {

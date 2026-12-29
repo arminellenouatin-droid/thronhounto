@@ -64,7 +64,7 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-semibold">Ventes Marketplace</span>
-            <ShoppingBag className="w-4 h-4 text-purple-600" />
+            <ShoppingBag className="w-4 h-4 text-blue-600" />
           </div>
           <span className="font-serif text-2xl font-black text-thron-navy">474 000 F</span>
           <span className="text-[10px] text-blue-600 font-bold block mt-1">Commission retenue : 37 920 F</span>

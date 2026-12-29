@@ -110,7 +110,7 @@ export const AgendaAndCeremonies: React.FC<{ onJoinLive?: () => void }> = ({
                     c.type === "Atinkindoudou"
                       ? "bg-blue-100 text-blue-900 border border-blue-300"
                       : c.type === "Yesoufifo"
-                      ? "bg-purple-100 text-purple-900 border border-purple-300"
+                      ? "bg-blue-100 text-blue-900 border border-blue-300"
                       : "bg-blue-100 text-thron-blue border border-blue-200"
                   }`}
                 >

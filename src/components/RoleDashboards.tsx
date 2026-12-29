@@ -163,11 +163,11 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-2">
-                <span className="text-[10px] font-bold uppercase text-purple-800 bg-purple-200/80 px-2 py-0.5 rounded-full">Courant 3</span>
+              <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2">
+                <span className="text-[10px] font-bold uppercase text-blue-800 bg-blue-200/80 px-2 py-0.5 rounded-full">Courant 3</span>
                 <h4 className="font-serif font-bold text-base text-thron-navy">Thron Gbémin</h4>
                 <p className="text-slate-600">Courant cultuel des traditions et rites initiatiques de protection ancestrale.</p>
-                <div className="pt-2 border-t border-purple-200/60 flex justify-between text-slate-500 font-medium">
+                <div className="pt-2 border-t border-blue-200/60 flex justify-between text-slate-500 font-medium">
                   <span>6 Lignées</span>
                   <strong className="text-thron-navy">15 920 Fidèles</strong>
                 </div>
@@ -489,7 +489,7 @@ export const VisitorCommunityView: React.FC<VisitorCommunityViewProps> = ({
           </h2>
 
           <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-xl mx-auto">
-            Découvrez THRON HOUNTO : l'arbre généalogique spirituel tactile, le réseau social Togoun, le fil vidéo Tognon, la messagerie Atinsa, les tontines, cotisations et la marketplace réservée aux dignitaires initiés.
+            THRON HOUNTO rassemble l&apos;arbre généalogique spirituel tactile, le réseau social Togoun thronton, le fil vidéo Tognon, la messagerie Atinsa, les tontines, cotisations et la marketplace réservée aux dignitaires initiés.
           </p>
 
           {/* LES DEUX BOUTONS OBLIGATOIRES SPÉCIFIÉS DANS LE DOCUMENT */}
@@ -555,7 +555,7 @@ export const VisitorCommunityView: React.FC<VisitorCommunityViewProps> = ({
 
           {/* Stat 5 : Nombres de lignées */}
           <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-purple-700 block">42</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-700 block">42</span>
             <span className="text-[11px] font-bold text-slate-600 block mt-1">Lignées</span>
             <span className="text-[9px] text-slate-400">Sièges Authentiques</span>
           </div>

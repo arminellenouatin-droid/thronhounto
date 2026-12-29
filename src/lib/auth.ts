@@ -194,3 +194,37 @@ export async function ensureAuthColumns(): Promise<void> {
 export function isValidUuid(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
+
+/**
+ * Protection CSRF : vérifie que l'en-tête Origin / Referer correspond à l'hôte de la requête
+ */
+export function verifySameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  const referer = request.headers.get("referer");
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+
+  // Requêtes serveur-à-serveur ou même origine sans Origin explicite
+  if (!origin && !referer) return true;
+  if (!host) return false;
+
+  const allowedHosts = new Set<string>([host.toLowerCase()]);
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    try {
+      allowedHosts.add(new URL(process.env.NEXT_PUBLIC_APP_URL).host.toLowerCase());
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  try {
+    if (origin) {
+      return allowedHosts.has(new URL(origin).host.toLowerCase());
+    }
+    if (referer) {
+      return allowedHosts.has(new URL(referer).host.toLowerCase());
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}

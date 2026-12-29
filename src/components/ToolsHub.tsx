@@ -99,7 +99,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
       title: "Agenda, Yesoufifo & Rituels (Lot 8)",
       desc: "Calendrier cultuel officiel : Atinkindoudou (baptêmes), Yesoufifo et programmes",
       icon: BookOpen,
-      color: "from-purple-600 to-violet-800",
+      color: "from-blue-600 to-blue-800",
       badge: "Calendrier",
     },
     {
@@ -115,7 +115,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
       title: "Analytics & Audience (Lot 8)",
       desc: "Tableaux de bord des membres de l'arbre, cotisations, finances et audience",
       icon: BarChart3,
-      color: "from-indigo-600 to-slate-800",
+      color: "from-blue-600 to-slate-800",
       badge: "Lignée",
     },
   ];
