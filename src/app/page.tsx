@@ -183,11 +183,13 @@ export default function Home() {
     url: "",
   });
 
-  // État de l'URL visible et synchronisée de la page
-  const [currentPageUrl, setCurrentPageUrl] = useState<string>("");
-  const [urlCopied, setUrlCopied] = useState<boolean>(false);
+  // Recherche globale & signaux rapides depuis le Header
+  const [globalSearch, setGlobalSearch] = useState<string>("");
+  const [cartCount, setCartCount] = useState<number>(0);
+  const [openCartSignal, setOpenCartSignal] = useState<number>(0);
+  const [openFavoritesSignal, setOpenFavoritesSignal] = useState<number>(0);
 
-  // Synchronisation avec l'URL du navigateur au montage et gestion des liens directs (?tab=...)
+  // Synchronisation silencieuse avec l'URL du navigateur au montage (?tab=...)
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -197,8 +199,6 @@ export default function Home() {
       if (targetTab !== "togoun") {
         setActiveTab(targetTab);
       }
-      const initialUrl = `${window.location.origin}/?tab=${targetTab}`;
-      setCurrentPageUrl(initialUrl);
       window.history.replaceState({ tab: targetTab }, "", `/?tab=${targetTab}`);
 
       const handlePopState = (e: PopStateEvent) => {
@@ -206,7 +206,6 @@ export default function Home() {
         const t = (p.get("tab") as NavTab) || e.state?.tab;
         if (t && validTabs.includes(t)) {
           setActiveTab(t);
-          setCurrentPageUrl(`${window.location.origin}/?tab=${t}`);
         }
       };
 
@@ -223,17 +222,7 @@ export default function Home() {
     if (tab !== "outils") setWalletViewOpen(false);
 
     if (typeof window !== "undefined") {
-      const newUrl = `${window.location.origin}/?tab=${tab}`;
       window.history.pushState({ tab }, "", `/?tab=${tab}`);
-      setCurrentPageUrl(newUrl);
-    }
-  };
-
-  const handleCopyPageUrl = () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(currentPageUrl || (typeof window !== "undefined" ? `${window.location.origin}/?tab=${activeTab}` : "https://thronhounto.bj"));
-      setUrlCopied(true);
-      setTimeout(() => setUrlCopied(false), 2000);
     }
   };
 
@@ -393,49 +382,27 @@ export default function Home() {
                   setWalletViewOpen(true);
                 }
               }}
+              onOpenFavorites={() => {
+                handleTabChange("togoun");
+                setOpenFavoritesSignal((c) => c + 1);
+              }}
+              onOpenCart={() => {
+                handleTabChange("thronhi");
+                setOpenCartSignal((c) => c + 1);
+              }}
+              onOpenAnalytics={() => {
+                handleTabChange("outils");
+                setWalletViewOpen(false);
+              }}
+              cartCount={cartCount}
+              searchQuery={globalSearch}
+              onSearchChange={(q) => setGlobalSearch(q)}
               activeLanguage={activeLang}
               onLanguageChange={(l) => setActiveLang(l)}
               walletBalance={currentUser?.walletBalance ?? 0}
               userPhoto={currentUser?.photoUrl}
               userName={currentUser ? `${currentUser.prenom} ${currentUser.nom}` : undefined}
             />
-          )}
-
-          {/* BANDEAU DU LIEN OFFICIEL DE LA PAGE ACTUELLE (PERMALIEN VISIBLE & COPIE) */}
-          {activeTab !== "tognon" && (
-            <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 pt-2 pb-1 font-sans">
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-white border border-slate-200 shadow-sm text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
-                    <Link2 className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide hidden sm:inline flex-shrink-0">
-                    Lien de la page :
-                  </span>
-                  <span className="font-mono text-[11px] sm:text-xs text-blue-700 font-semibold truncate select-all bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-                    {currentPageUrl || (typeof window !== "undefined" ? `${window.location.origin}/?tab=${activeTab}` : `https://thronhounto.bj/?tab=${activeTab}`)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyPageUrl}
-                  className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 flex-shrink-0 shadow-sm"
-                  title="Copier le lien direct de cette page"
-                >
-                  {urlCopied ? (
-                    <>
-                      <CheckCircle2 className="w-3 h-3 text-white" />
-                      <span>Copié !</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3 text-white" />
-                      <span>Copier le lien</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
           )}
 
           {/* CONTENU PRINCIPAL DE L'ONGLET SÉLECTIONNÉ */}
@@ -447,8 +414,11 @@ export default function Home() {
                   setTognonInitialVideoId(videoId || null);
                   handleTabChange("tognon");
                 }}
+                onLaunchLive={() => setLiveAgoraOpen(true)}
                 currentUser={currentUser}
                 onOpenLogin={() => setLoginOpen(true)}
+                externalSearch={globalSearch}
+                openFavoritesSignal={openFavoritesSignal}
               />
             )}
 
@@ -507,7 +477,14 @@ export default function Home() {
                 {currentUser?.role === "seller" && sellerViewMode === "dashboard" ? (
                   <SellerDashboard />
                 ) : (
-                  <Marketplace />
+                  <Marketplace
+                    currentUser={currentUser}
+                    onOpenLogin={() => setLoginOpen(true)}
+                    onBalanceUpdate={handleBalanceUpdate}
+                    onCartCountChange={setCartCount}
+                    openCartSignal={openCartSignal}
+                    externalSearch={globalSearch}
+                  />
                 )}
               </div>
             )}
@@ -517,6 +494,10 @@ export default function Home() {
               <BibliothequeAndZindo
                 userPlan="Assiata"
                 walletBalance={currentUser?.walletBalance ?? 0}
+                currentUser={currentUser}
+                onOpenLogin={() => setLoginOpen(true)}
+                onBalanceUpdate={handleBalanceUpdate}
+                externalSearch={globalSearch}
               />
             )}
 

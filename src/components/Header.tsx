@@ -29,6 +29,12 @@ interface HeaderProps {
   onOpenNotifications?: () => void;
   onOpenProfile?: () => void;
   onOpenWallet?: () => void;
+  onOpenFavorites?: () => void;
+  onOpenCart?: () => void;
+  onOpenAnalytics?: () => void;
+  cartCount?: number;
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
   activeLanguage?: string;
   onLanguageChange?: (lang: string) => void;
   walletBalance?: number;
@@ -47,6 +53,12 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenNotifications,
   onOpenProfile,
   onOpenWallet,
+  onOpenFavorites,
+  onOpenCart,
+  onOpenAnalytics,
+  cartCount = 0,
+  searchQuery = "",
+  onSearchChange,
   activeLanguage = "FR",
   onLanguageChange,
   walletBalance = 0,
@@ -100,13 +112,15 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* CENTRE (DESKTOP) : RECHERCHE GLOBALE */}
+          {/* CENTRE (DESKTOP) : RECHERCHE GLOBALE FONCTIONNELLE */}
           <div className="hidden lg:flex items-center flex-1 max-w-md mx-4">
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Rechercher personnes, temples, lignées, cérémonies..."
+                value={searchQuery}
+                onChange={(e) => onSearchChange?.(e.target.value)}
+                placeholder="Rechercher publications, produits Thronhi, médias Nouyin..."
                 className="w-full bg-white/10 text-white placeholder-slate-400 pl-9 pr-4 py-1.5 rounded-full text-xs border border-white/15 focus:outline-none focus:border-blue-500 focus:bg-white/15 transition-all"
               />
             </div>
@@ -218,9 +232,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* 2. Favoris */}
           <button
-            onClick={isLoggedIn ? undefined : onOpenLogin}
-            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press"
-            title={isLoggedIn ? "Favoris sacrés" : "Se connecter pour enregistrer vos favoris"}
+            type="button"
+            onClick={onOpenFavorites}
+            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press cursor-pointer"
+            title="Publications et médias favoris"
           >
             <Bookmark className="w-5 h-5" />
             <span className="sr-only">Favoris</span>
@@ -228,34 +243,39 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* 3. Notification */}
           <button
+            type="button"
             onClick={isLoggedIn ? onOpenNotifications : onOpenLogin}
-            className="relative p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press"
+            className="relative p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press cursor-pointer"
             title={isLoggedIn ? "Notifications du temple" : "Se connecter pour voir vos notifications"}
           >
             <Bell className="w-5 h-5" />
             {isLoggedIn && (
-              <>
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-500 rounded-full animate-ping"></span>
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-500 rounded-full"></span>
-              </>
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-500 rounded-full"></span>
             )}
             <span className="sr-only">Notifications</span>
           </button>
 
           {/* 4. Panier */}
           <button
-            onClick={isLoggedIn ? undefined : onOpenLogin}
-            className="relative p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press"
-            title={isLoggedIn ? "Panier Marketplace spirituelle" : "Se connecter pour accéder au panier"}
+            type="button"
+            onClick={onOpenCart}
+            className="relative p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press cursor-pointer"
+            title="Panier Thronhi"
           >
             <ShoppingCart className="w-5 h-5" />
+            {cartCount > 0 && (
+              <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
+                {cartCount}
+              </span>
+            )}
             <span className="sr-only">Panier</span>
           </button>
 
           {/* 5. Analytics */}
           <button
-            onClick={isLoggedIn ? undefined : onOpenLogin}
-            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press"
+            type="button"
+            onClick={isLoggedIn ? onOpenAnalytics : onOpenLogin}
+            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press cursor-pointer"
             title={isLoggedIn ? "Statistiques & Audience de la lignée" : "Se connecter pour voir vos statistiques"}
           >
             <BarChart3 className="w-5 h-5" />

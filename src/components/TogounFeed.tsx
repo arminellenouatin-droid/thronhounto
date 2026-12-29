@@ -5,18 +5,13 @@ import {
   Heart,
   MessageCircle,
   Share2,
-  Sparkles,
-  ShieldCheck,
   Image as ImageIcon,
   Send,
   MoreHorizontal,
-  Flame,
   Globe,
   Lock,
   Users,
   Eye,
-  AlertTriangle,
-  Smile,
   BarChart2,
   MapPin,
   Palette,
@@ -25,31 +20,27 @@ import {
   ThumbsUp,
   X,
   Play,
-  Pause,
-  Volume2,
-  VolumeX,
   Bookmark,
-  Share,
-  ShieldAlert,
-  ArrowRight,
-  Filter,
   Plus,
   Video,
-  Music,
-  FileText,
-  Download,
   Radio,
-  Camera,
-  Upload,
-  Loader2,
-  User,
-  LogIn,
+  UserPlus,
+  UserCheck,
+  Search,
+  Calendar,
+  Repeat2,
+  BadgeCheck,
+  LayoutGrid,
+  Compass,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
 } from "lucide-react";
 import { SocialShareModal } from "./SocialShareModal";
-import { TogounVideoImmersionView } from "./TogounVideoImmersionView";
 
 export type TogounAudience = "public" | "abonnes" | "lignee" | "grade_hounnon" | "moi";
-export type ReactionType = "like" | "love" | "solidarity" | "haha" | "wow" | "sad" | "angry";
+export type ReactionType = "like" | "love" | "solidarity" | "wow";
 
 export interface CommentItem {
   id: string;
@@ -59,6 +50,7 @@ export interface CommentItem {
   text: string;
   timestamp: string;
   likes: number;
+  likedByMe?: boolean;
   replies?: CommentItem[];
 }
 
@@ -69,21 +61,18 @@ export interface TogounPost {
   authorPhoto: string;
   lignee: string;
   temple?: string;
+  verified?: boolean;
   timestamp: string;
   audience: TogounAudience;
-  isSecret?: boolean;
   content: string;
+  quote?: string;
+  hashtags?: string[];
   bgGradient?: string;
   images?: string[];
   videoUrl?: string;
   videoPoster?: string;
   isLive?: boolean;
   liveViewers?: number;
-  audioUrl?: string;
-  audioTitle?: string;
-  documentUrl?: string;
-  documentName?: string;
-  documentSize?: string;
   poll?: {
     question: string;
     options: { text: string; votes: number }[];
@@ -96,7 +85,7 @@ export interface TogounPost {
   comments: CommentItem[];
   sharesCount: number;
   viewsCount: number;
-  isBoosted?: boolean;
+  repostedFrom?: string;
 }
 
 export interface StoryItem {
@@ -110,26 +99,53 @@ export interface StoryItem {
   isViewed?: boolean;
 }
 
-const COLOR_GRADIENTS = [
-  "from-blue-600 via-blue-700 to-blue-800",
+export interface CommunityPage {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  followers: number;
+  coverUrl: string;
+  followed: boolean;
+}
+
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  privacy: "Public" | "Privé";
+  description: string;
+  members: number;
+  joined: boolean;
+}
+
+export interface CommunityActivity {
+  id: string;
+  title: string;
+  date: string;
+  location: string;
+  organizer: string;
+  description: string;
+  participants: number;
+  attending: boolean;
+}
+
+const BRAND_GRADIENTS = [
   "from-[#0A1628] via-[#1E3A8A] to-[#2563EB]",
-  "from-emerald-600 to-teal-800",
-  "from-[#050F26] via-[#0A2558] to-[#050F26]",
-  "from-rose-600 via-blue-600 to-blue-700",
+  "from-[#090A0F] via-[#0A1628] to-[#1E40AF]",
+  "from-[#1E40AF] to-[#0A1628]",
+  "from-[#0F172A] via-[#1E293B] to-[#090A0F]",
 ];
 
-const REACTIONS_MAP: Record<ReactionType, { label: string; emoji: string; color: string }> = {
-  like: { label: "J'aime", emoji: "👍", color: "text-blue-600" },
-  love: { label: "J'adore", emoji: "❤️", color: "text-rose-600" },
-  solidarity: { label: "Solidaire", emoji: "🤝", color: "text-blue-700" },
-  haha: { label: "Haha", emoji: "😆", color: "text-blue-500" },
-  wow: { label: "Ouah", emoji: "😮", color: "text-slate-800" },
-  sad: { label: "Triste", emoji: "😢", color: "text-blue-400" },
-  angry: { label: "Grrr", emoji: "😡", color: "text-rose-600" },
+const REACTIONS_MAP: Record<ReactionType, { label: string; symbol: string }> = {
+  like: { label: "J'aime", symbol: "👍" },
+  love: { label: "Respect", symbol: "💙" },
+  solidarity: { label: "Solidaire", symbol: "🤝" },
+  wow: { label: "Admirable", symbol: "👏" },
 };
 
 interface TogounFeedProps {
   onOpenVideoImmersion?: (videoId?: string) => void;
+  onLaunchLive?: () => void;
   currentUser?: {
     nom: string;
     prenom: string;
@@ -138,32 +154,48 @@ interface TogounFeedProps {
     photoUrl?: string;
   } | null;
   onOpenLogin?: () => void;
+  externalSearch?: string;
+  openFavoritesSignal?: number;
 }
 
 export const TogounFeed: React.FC<TogounFeedProps> = ({
   onOpenVideoImmersion,
+  onLaunchLive,
   currentUser,
   onOpenLogin,
+  externalSearch = "",
+  openFavoritesSignal = 0,
 }) => {
-  // Navigation interne Togoun : Fil, Pages de lignée, Groupes, Modération
-  const [activeSubTab, setActiveSubTab] = useState<"fil" | "pages" | "groupes" | "moderation">("fil");
-  const [feedFilter, setFeedFilter] = useState<"tout" | "videos_lives" | "lignee" | "booste">("tout");
+  const [activeSubTab, setActiveSubTab] = useState<"fil" | "pages" | "groupes" | "activites" | "favoris">("fil");
+  const [feedFilter, setFeedFilter] = useState<"tout" | "videos_lives" | "lignee">("tout");
+  const [localSearch, setLocalSearch] = useState("");
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Mode immersion Vidéos & Lives plein écran
-  const [videoImmersionOpen, setVideoImmersionOpen] = useState(false);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3000);
+  };
+
+  useEffect(() => {
+    if (openFavoritesSignal > 0) {
+      setActiveSubTab("favoris");
+    }
+  }, [openFavoritesSignal]);
+
+  const effectiveSearch = (externalSearch || localSearch).trim().toLowerCase();
 
   // ==========================================================================
-  // 1. ÉTAT DES STORIES (PHOTOS ET VIDÉOS 100% FONCTIONNELLES)
+  // 1. STORIES
   // ==========================================================================
   const [stories, setStories] = useState<StoryItem[]>([
     {
       id: "st-1",
       authorNom: "Togbé Mintoniu",
       authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
+      mediaUrl: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=900&auto=format&fit=crop&q=80",
       mediaType: "image",
-      caption: "Bénédiction matinale d'Alafia sur le trône sacré",
-      timestamp: "Il y a 3h",
+      caption: "Prière matinale d'Alafia et ouverture du siège central.",
+      timestamp: "Il y a 2h",
       isViewed: false,
     },
     {
@@ -172,68 +204,91 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       authorPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
       mediaUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
       mediaType: "video",
-      caption: "Préparation des percussions pour le culte de dimanche",
-      timestamp: "Il y a 5h",
+      caption: "Préparation des percussions sacrées pour le culte.",
+      timestamp: "Il y a 4h",
       isViewed: false,
     },
     {
       id: "st-3",
       authorNom: "Temple Alafia",
       authorPhoto: "https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800&auto=format&fit=crop&q=80",
+      mediaUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900&auto=format&fit=crop&q=80",
       mediaType: "image",
-      caption: "Accueil solennel des nouveaux fidèles Atinkindouvi",
-      timestamp: "Il y a 8h",
+      caption: "Accueil des nouveaux initiés Atinkindouvi à Abomey-Calavi.",
+      timestamp: "Il y a 6h",
       isViewed: true,
     },
   ]);
 
-  const [activeStoryViewer, setActiveStoryViewer] = useState<StoryItem | null>(null);
+  const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
   const [storyProgress, setStoryProgress] = useState(0);
-  const [storyVideoMuted, setStoryVideoMuted] = useState(false);
-
-  // Modale d'ajout de Story
   const [showCreateStoryModal, setShowCreateStoryModal] = useState(false);
   const [storyCaption, setStoryCaption] = useState("");
+  const [storyMediaUrl, setStoryMediaUrl] = useState("");
   const [storyMediaType, setStoryMediaType] = useState<"image" | "video">("image");
-  const [storyMediaUrl, setStoryMediaUrl] = useState<string>(
-    "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80"
-  );
-  const storyFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Progression de la story visualisée
   useEffect(() => {
-    if (!activeStoryViewer) {
-      setStoryProgress(0);
-      return;
-    }
+    if (activeStoryIndex === null) return;
     setStoryProgress(0);
-    const duration = activeStoryViewer.mediaType === "video" ? 15000 : 5000;
-    const interval = 50;
-    const step = 100 / (duration / interval);
-
-    const timer = setInterval(() => {
+    const interval = setInterval(() => {
       setStoryProgress((prev) => {
         if (prev >= 100) {
-          clearInterval(timer);
-          // Passer à la story suivante si possible
-          const currentIndex = stories.findIndex((s) => s.id === activeStoryViewer.id);
-          if (currentIndex < stories.length - 1) {
-            setActiveStoryViewer(stories[currentIndex + 1]);
+          if (activeStoryIndex < stories.length - 1) {
+            setActiveStoryIndex(activeStoryIndex + 1);
+            return 0;
           } else {
-            setActiveStoryViewer(null);
+            setActiveStoryIndex(null);
+            return 0;
           }
-          return 100;
         }
-        return prev + step;
+        return prev + 2;
       });
-    }, interval);
+    }, 100);
+    return () => clearInterval(interval);
+  }, [activeStoryIndex, stories.length]);
 
-    return () => clearInterval(timer);
-  }, [activeStoryViewer, stories]);
+  const handleOpenStory = (idx: number) => {
+    setStories((prev) => prev.map((s, i) => (i === idx ? { ...s, isViewed: true } : s)));
+    setActiveStoryIndex(idx);
+  };
+
+  const handleStoryFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isVid = file.type.startsWith("video/");
+    setStoryMediaType(isVid ? "video" : "image");
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setStoryMediaUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePublishStory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    const newStory: StoryItem = {
+      id: `st-${Date.now()}`,
+      authorNom: `${currentUser.prenom} ${currentUser.nom}`,
+      authorPhoto: currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      mediaUrl: storyMediaUrl || "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=80",
+      mediaType: storyMediaType,
+      caption: storyCaption.trim() || "Moment partagé sur Togoun thronton",
+      timestamp: "À l'instant",
+      isViewed: false,
+    };
+    setStories((prev) => [newStory, ...prev]);
+    setShowCreateStoryModal(false);
+    setStoryCaption("");
+    setStoryMediaUrl("");
+    showToast("Votre Story a été publiée.");
+  };
 
   // ==========================================================================
-  // 2. ÉTAT DES PUBLICATIONS DU FIL D'ACTUALITÉ
+  // 2. PUBLICATIONS DU FIL (DESIGN YALOLA + OUTILS FACEBOOK)
   // ==========================================================================
   const [posts, setPosts] = useState<TogounPost[]>([
     {
@@ -241,1766 +296,2083 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       authorNom: "Togbé Mintoniu bo tozé",
       authorGrade: "Togbegan daho",
       authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon 1 (Siège Central)",
+      lignee: "Lignée Mantinkpon ò",
       temple: "Temple Alafia Abomey-Calavi",
-      timestamp: "🔴 EN DIRECT MAINTENANT",
+      verified: true,
+      timestamp: "En direct • Il y a 12 min",
+      audience: "public",
+      content: "Grande cérémonie d'Atinkindoudou et prières collectives pour la concorde des familles et la prospérité des lignées.",
+      quote: "La paix d'Alafia commence par la droiture du cœur et le respect de la parole donnée.",
+      hashtags: ["Alafia", "Atinkindoudou", "AbomeyCalavi"],
+      videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
+      videoPoster: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=80",
       isLive: true,
       liveViewers: 1420,
-      audience: "public",
-      content: "🔴 EN DIRECT DU HOUNTO : Grande consécration solennelle des nouveaux initiés Atinkindouvi et prières oraculaires pour la concorde et la paix.",
-      videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
-      videoPoster: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80",
-      reactions: { like: 420, love: 215, solidarity: 180, haha: 2, wow: 88, sad: 0, angry: 0 },
-      userReaction: "love",
+      location: "Abomey-Calavi, Bénin",
+      reactions: { like: 184, love: 92, solidarity: 45, wow: 29 },
       comments: [
         {
-          id: "c-live-1",
+          id: "cm-101",
           authorNom: "Hounvi Kpodékon",
           authorGrade: "Hounvi",
           authorPhoto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
-          text: "Alafia grand maître ! Que les bénédictions descendent sur nous en direct 🙏",
-          timestamp: "À l'instant",
-          likes: 14,
+          text: "Alafia ! Nous suivons la cérémonie en direct depuis Cotonou avec toute la famille.",
+          timestamp: "Il y a 5 min",
+          likes: 12,
+          replies: [],
         },
       ],
-      sharesCount: 88,
-      viewsCount: 6800,
-      isBoosted: true,
-    },
-    {
-      id: "post-1",
-      authorNom: "Togbé Mintoniu bo tozé",
-      authorGrade: "Togbegan daho",
-      authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon 1",
-      temple: "Temple Alafia Abomey-Calavi",
-      timestamp: "Il y a 2 heures",
-      audience: "lignee",
-      content: "Bénédictions et paix (Alafia) à tous les dignitaires, hounnon et hounvi de la lignée Mantinkpon 1. Préparation de la grande cérémonie d'Atinkindoudou ce dimanche au temple principal. Que les forces ancestrales nous accompagnent dans la concorde et la pureté.",
-      images: ["https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80"],
-      location: "Hounto Daho Alafia, Calavi",
-      reactions: { like: 85, love: 42, solidarity: 38, haha: 2, wow: 12, sad: 0, angry: 0 },
-      userReaction: "love",
-      comments: [
-        {
-          id: "c-1",
-          authorNom: "Hounvi Kpodékon",
-          authorGrade: "Hounvi",
-          authorPhoto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
-          text: "Alafia grand maître ! Tout le hounto d'Allada est mobilisé pour ce dimanche.",
-          timestamp: "Il y a 1 heure",
-          likes: 7,
-          replies: [
-            {
-              id: "c-1-1",
-              authorNom: "Togbé Mintoniu bo tozé",
-              authorGrade: "Togbegan daho",
-              authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-              text: "Soyez bénis mon enfant, les ancêtres veillent.",
-              timestamp: "Il y a 30 min",
-              likes: 12,
-            },
-          ],
-        },
-      ],
-      sharesCount: 19,
-      viewsCount: 3420,
-      isBoosted: true,
+      sharesCount: 48,
+      viewsCount: 2890,
     },
     {
       id: "post-vid-sacred",
       authorNom: "Hounnon Mahugnon DOSSOU",
-      authorGrade: "Grand Prêtre Hounnon",
+      authorGrade: "Hounnon",
       authorPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
-      lignee: "Mantinkpon 1",
+      lignee: "Lignée Mantinkpon ò",
       temple: "Temple Alafia Calavi",
-      timestamp: "Il y a 3 heures",
+      verified: true,
+      timestamp: "Il y a 2h",
       audience: "public",
-      content: "Vidéo sacrée : Résonance des gongs et danses rituelles au couvent central. Regardez et partagez la grâce d'Alafia.",
-      videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
-      reactions: { like: 145, love: 68, solidarity: 52, haha: 0, wow: 28, sad: 0, angry: 0 },
-      userReaction: "like",
-      comments: [],
-      sharesCount: 42,
-      viewsCount: 5120,
-      isBoosted: false,
-    },
-    {
-      id: "post-audio-sacred",
-      authorNom: "Chœur des Hounvis Alafia",
-      authorGrade: "Chorale Sacrée",
-      authorPhoto: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&auto=format&fit=crop&q=80",
-      lignee: "Mantinkpon 1",
-      timestamp: "Hier à 18:00",
-      audience: "public",
-      content: "Chant liturgique Zindo : Écoutez l'enregistrement sacré des cantiques d'ouverture dominicale.",
-      audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-      audioTitle: "Cantique d'Harmonie et de Paix Alafia (Fongbe)",
-      reactions: { like: 72, love: 35, solidarity: 29, haha: 0, wow: 14, sad: 0, angry: 0 },
-      comments: [],
-      sharesCount: 18,
-      viewsCount: 2890,
-    },
-    {
-      id: "post-doc-sacred",
-      authorNom: "Secrétariat Général du Trône",
-      authorGrade: "Direction Liturgique",
-      authorPhoto: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&auto=format&fit=crop&q=80",
-      lignee: "Conseil Suprême",
-      timestamp: "Hier à 11:20",
-      audience: "public",
-      content: "Document Officiel : Guide liturgique et calendrier des grandes fêtes de fin d'année du culte Thron 2026. Téléchargeable pour tous les temples.",
-      documentUrl: "#",
-      documentName: "Calendrier_Liturgique_Thron_2026.pdf",
-      documentSize: "2.4 Mo • Document PDF Officiel",
-      reactions: { like: 98, love: 45, solidarity: 40, haha: 0, wow: 9, sad: 0, angry: 0 },
+      content: "Résonance des gongs et danses rituelles lors de la sortie cérémonielle. Cliquez sur la vidéo pour l'ouvrir en plein écran sur Tognon.",
+      hashtags: ["Tognon", "TraditionThron", "Hounto"],
+      videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-traditional-african-dancers-performing-outdoors-40431-large.mp4",
+      videoPoster: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900&auto=format&fit=crop&q=80",
+      location: "Calavi, Bénin",
+      reactions: { like: 142, love: 64, solidarity: 28, wow: 19 },
       comments: [],
       sharesCount: 31,
-      viewsCount: 4100,
+      viewsCount: 1640,
     },
     {
-      id: "post-poll-sacred",
-      authorNom: "Temple Alafia Officiel",
-      authorGrade: "Page Temple",
-      authorPhoto: "https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon 1",
-      timestamp: "Il y a 6 heures",
+      id: "post-poll-1",
+      authorNom: "Dah MONSIA Gbédan",
+      authorGrade: "Hounnongan daho",
+      authorPhoto: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
+      lignee: "Lignée Ouidah Historique",
+      temple: "Temple Racine Ouidah",
+      verified: true,
+      timestamp: "Il y a 5h",
       audience: "public",
-      content: "Sondage communautaire pour les préparatifs du festival annuel de Thron : Quelle date convient le mieux à vos délégations de couvent ?",
+      content: "Préparation de la rencontre inter-lignées du mois prochain. Quel créneau horaire convient le mieux aux fidèles du Bénin et de la diaspora ?",
+      hashtags: ["Consultation", "DiasporaThron", "Ouidah"],
       poll: {
-        question: "Date idéale pour la grande assemblée annuelle",
+        question: "Horaire préféré pour la retransmission en direct",
         options: [
-          { text: "Premier samedi de novembre", votes: 45 },
-          { text: "Deuxième dimanche de novembre", votes: 68 },
-          { text: "Dernier week-end de décembre", votes: 24 },
+          { text: "Dimanche 10h00 (heure du Bénin)", votes: 124 },
+          { text: "Dimanche 16h00 (heure du Bénin)", votes: 89 },
+          { text: "Samedi 18h00 (soirée communautaire)", votes: 51 },
         ],
-        totalVotes: 137,
+        totalVotes: 264,
       },
-      reactions: { like: 29, love: 14, solidarity: 11, haha: 1, wow: 3, sad: 0, angry: 0 },
+      location: "Ouidah, Bénin",
+      reactions: { like: 95, love: 22, solidarity: 41, wow: 8 },
       comments: [],
-      sharesCount: 8,
-      viewsCount: 1650,
+      sharesCount: 19,
+      viewsCount: 1120,
+    },
+    {
+      id: "post-photo-1",
+      authorNom: "Tassinon Pélagie TOSSOU",
+      authorGrade: "Tassinon",
+      authorPhoto: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
+      lignee: "Lignée Mantinkpon ò",
+      temple: "Couvent Allada",
+      verified: true,
+      timestamp: "Hier à 18h40",
+      audience: "public",
+      content: "Préparation des offrandes de colas blanches et rouges avant la veillée communautaire. Merci à toutes les sœurs mobilisées pour l'organisation.",
+      hashtags: ["Offrandes", "Allada", "Fraternite"],
+      images: [
+        "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=900&auto=format&fit=crop&q=80",
+      ],
+      location: "Allada, Bénin",
+      reactions: { like: 118, love: 53, solidarity: 37, wow: 11 },
+      comments: [],
+      sharesCount: 14,
+      viewsCount: 980,
     },
   ]);
 
-  // Formulaire de création de publication
-  const [newPostText, setNewPostText] = useState("");
-  const [selectedAudience, setSelectedAudience] = useState<TogounAudience>("public");
-  const [isSecretPost, setIsSecretPost] = useState(false);
-  const [selectedBg, setSelectedBg] = useState<string | null>(null);
-  const [showBgSelector, setShowBgSelector] = useState(false);
-
-  // Fichiers attachés à la publication
-  const [attachedImage, setAttachedImage] = useState<string | null>(null);
-  const [attachedVideo, setAttachedVideo] = useState<string | null>(null);
-  const [attachedAudio, setAttachedAudio] = useState<{ url: string; title: string } | null>(null);
-  const [attachedDocument, setAttachedDocument] = useState<{ url: string; name: string; size: string } | null>(null);
-
-  // Sondage
-  const [showPollCreator, setShowPollCreator] = useState(false);
-  const [pollQuestion, setPollQuestion] = useState("");
-  const [pollOptions, setPollOptions] = useState<string[]>(["Option 1", "Option 2"]);
-
-  // Refs pour les inputs fichiers réels
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const videoInputRef = useRef<HTMLInputElement | null>(null);
-  const audioInputRef = useRef<HTMLInputElement | null>(null);
-  const docInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Interactions post
+  // États d'interaction sur le fil
+  const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
+  const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(new Set());
+  const [followedAuthors, setFollowedAuthors] = useState<Set<string>>(new Set(["Togbé Mintoniu bo tozé"]));
   const [openCommentsPostId, setOpenCommentsPostId] = useState<string | null>(null);
-  const [commentInput, setCommentInput] = useState("");
-  const [activeReactionPickerPostId, setActiveReactionPickerPostId] = useState<string | null>(null);
+  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
+  const [replyingTo, setReplyingTo] = useState<{ postId: string; commentId: string; authorNom: string } | null>(null);
+  const [openReactionPickerId, setOpenReactionPickerId] = useState<string | null>(null);
+  const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
+  const [profilePreviewAuthor, setProfilePreviewAuthor] = useState<{
+    nom: string;
+    grade: string;
+    photo: string;
+    lignee: string;
+    temple?: string;
+  } | null>(null);
 
-  // Modale de partage enrichi (WhatsApp, Facebook, X, etc.)
-  const [shareModalData, setShareModalData] = useState<{
-    isOpen: boolean;
-    title: string;
-    postId: string;
-    imageUrl?: string;
-  }>({
+  // Partage
+  const [shareModalData, setShareModalData] = useState<{ isOpen: boolean; title: string; postId?: string }>({
     isOpen: false,
     title: "",
-    postId: "",
   });
 
-  // Modale de signalement
-  const [reportModalPost, setReportModalPost] = useState<TogounPost | null>(null);
-  const [reportReason, setReportReason] = useState("Divulgation de secret sacré ou rituel réservé");
-  const [reportSent, setReportSent] = useState(false);
-  const [reportedItems, setReportedItems] = useState([
+  // Compositeur de publication
+  const [postText, setPostText] = useState("");
+  const [postAudience, setPostAudience] = useState<TogounAudience>("public");
+  const [postBg, setPostBg] = useState<string | null>(null);
+  const [showBgPicker, setShowBgPicker] = useState(false);
+  const [postLocation, setPostLocation] = useState("");
+  const [showLocationInput, setShowLocationInput] = useState(false);
+  const [postMediaUrl, setPostMediaUrl] = useState<string>("");
+  const [postMediaType, setPostMediaType] = useState<"image" | "video" | null>(null);
+  const [showPollCreator, setShowPollCreator] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOpt1, setPollOpt1] = useState("");
+  const [pollOpt2, setPollOpt2] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // ==========================================================================
+  // 3. PAGES, GROUPES & ACTIVITÉS (OUTILS RÉSEAU SOCIAL COMPLETS)
+  // ==========================================================================
+  const [pages, setPages] = useState<CommunityPage[]>([
     {
-      id: "rep-1",
-      postId: "post-99",
-      author: "Compte Suspect",
-      motif: "Propos diffamatoires sur un Hounnon",
-      date: "Il y a 2h",
-      status: "en_attente",
+      id: "pg-1",
+      name: "Siège Central Mantinkpon ò",
+      category: "Lignée & Temple officiel",
+      description: "Annonces cérémonielles, enseignements d'Alafia et calendrier des cultes d'Abomey-Calavi.",
+      followers: 4280,
+      coverUrl: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80",
+      followed: true,
+    },
+    {
+      id: "pg-2",
+      name: "Chœur Sacré & Cantiques Thron",
+      category: "Musique & Culture",
+      description: "Enregistrements de chants rituels, percussions et répétitions ouvertes aux initiés.",
+      followers: 1950,
+      coverUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
+      followed: false,
     },
   ]);
+  const [showCreatePageModal, setShowCreatePageModal] = useState(false);
+  const [newPageName, setNewPageName] = useState("");
+  const [newPageCat, setNewPageCat] = useState("Temple & Lignée");
+  const [newPageDesc, setNewPageDesc] = useState("");
 
-  // Scroll infini
-  const [isLoadingMorePosts, setIsLoadingMorePosts] = useState(false);
-  const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+  const [groups, setGroups] = useState<CommunityGroup[]>([
+    {
+      id: "grp-1",
+      name: "Entraide des Hounvis — Bénin & Diaspora",
+      privacy: "Public",
+      description: "Discussions fraternelles, conseils pratiques, accueil des nouveaux visiteurs et organisation des déplacements.",
+      members: 1840,
+      joined: true,
+    },
+    {
+      id: "grp-2",
+      name: "Cercle des Hounnon & Dignitaires",
+      privacy: "Privé",
+      description: "Coordination liturgique, transmission des grades et gestion des temples rattachés.",
+      members: 312,
+      joined: false,
+    },
+  ]);
+  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [newGroupPrivacy, setNewGroupPrivacy] = useState<"Public" | "Privé">("Public");
+  const [newGroupDesc, setNewGroupDesc] = useState("");
 
-  // Observer pour le scroll infini du fil d'actualité
-  useEffect(() => {
-    const sentinel = bottomSentinelRef.current;
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !isLoadingMorePosts) {
-          setIsLoadingMorePosts(true);
-          setTimeout(() => {
-            const morePosts: TogounPost[] = [
-              {
-                id: `post-infinite-${Date.now()}-1`,
-                authorNom: "Hounnon Ayikodji MONSIA",
-                authorGrade: "Hounnon Gardien",
-                authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-                lignee: "Mantinkpon 1",
-                timestamp: "Il y a 1 jour",
-                audience: "public",
-                content: "Les cinq règles sacrées du silence rituel au sanctuaire : Paix, Respect, Dévotion, Vérité et Charité envers les orphelins.",
-                bgGradient: "from-emerald-600 to-teal-800",
-                reactions: { like: 62, love: 31, solidarity: 25, haha: 0, wow: 8, sad: 0, angry: 0 },
-                comments: [],
-                sharesCount: 12,
-                viewsCount: 1980,
-              },
-              {
-                id: `post-infinite-${Date.now()}-2`,
-                authorNom: "Dah Kpeto Gbedan",
-                authorGrade: "Hounnongan daho",
-                authorPhoto: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
-                lignee: "Lignée Ouidah",
-                timestamp: "Il y a 2 jours",
-                audience: "public",
-                content: "Grande veillée d'offrandes d'huile de palme et de cola blanc pour la fertilité des terres et l'abondance de nos familles.",
-                images: ["https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80"],
-                reactions: { like: 88, love: 49, solidarity: 37, haha: 1, wow: 15, sad: 0, angry: 0 },
-                comments: [],
-                sharesCount: 24,
-                viewsCount: 3120,
-              },
-              {
-                id: `post-infinite-live-${Date.now()}`,
-                authorNom: "Dah Kpeto Gbedan",
-                authorGrade: "Hounnongan daho",
-                authorPhoto: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
-                lignee: "Lignée Ouidah Historique",
-                timestamp: "🔴 EN DIRECT AGORA",
-                isLive: true,
-                liveViewers: 890,
-                audience: "public",
-                content: "🔴 EN DIRECT : Veillée sacrée et rituels de transmission aux Hounvis au temple historique d'Ouidah. Paix et élévation à la communauté.",
-                videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-hands-playing-drums-in-a-circle-40430-large.mp4",
-                videoPoster: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&auto=format&fit=crop&q=80",
-                reactions: { like: 145, love: 92, solidarity: 74, haha: 0, wow: 31, sad: 0, angry: 0 },
-                comments: [],
-                sharesCount: 38,
-                viewsCount: 4200,
-              },
-              {
-                id: `post-infinite-vid-${Date.now()}`,
-                authorNom: "Hounvi Kpodékon",
-                authorGrade: "Hounvi Initié",
-                authorPhoto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
-                lignee: "Mantinkpon 1",
-                timestamp: "Il y a 3 heures",
-                audience: "public",
-                content: "Démonstration des percussions sacrées et danses rituelles au couvent d'Allada. Rythmes ancestraux immortalisés.",
-                videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-close-up-of-a-man-playing-a-bongo-drum-40429-large.mp4",
-                videoPoster: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
-                reactions: { like: 110, love: 64, solidarity: 45, haha: 0, wow: 18, sad: 0, angry: 0 },
-                comments: [],
-                sharesCount: 22,
-                viewsCount: 3100,
-              },
-            ];
-            setPosts((prev) => [...prev, ...morePosts]);
-            setIsLoadingMorePosts(false);
-          }, 800);
-        }
-      },
-      { rootMargin: "300px" }
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [isLoadingMorePosts]);
+  const [activities, setActivities] = useState<CommunityActivity[]>([
+    {
+      id: "act-1",
+      title: "Grande Cérémonie Dominicale d'Atinkindoudou",
+      date: "Dimanche prochain • 10h00",
+      location: "Temple Alafia, Abomey-Calavi",
+      organizer: "Lignée Mantinkpon ò",
+      description: "Prière collective, offrandes de colas et bénédiction des familles présentes et connectées en direct.",
+      participants: 248,
+      attending: false,
+    },
+    {
+      id: "act-2",
+      title: "Conférence en direct : Comprendre les 3 Courants Thron",
+      date: "Samedi • 18h30 (Agora Live)",
+      location: "En ligne sur THRON HOUNTO",
+      organizer: "Conseil des Dignitaires",
+      description: "Session questions-réponses ouverte aux visiteurs Agbilinon et aux membres de la diaspora.",
+      participants: 412,
+      attending: true,
+    },
+  ]);
+  const [showCreateActivityModal, setShowCreateActivityModal] = useState(false);
+  const [newActTitle, setNewActTitle] = useState("");
+  const [newActDate, setNewActDate] = useState("");
+  const [newActLoc, setNewActLoc] = useState("");
+  const [newActDesc, setNewActDesc] = useState("");
 
   // ==========================================================================
-  // GESTION DES FICHIERS ET UPLOADS LOCAUX
+  // HANDLERS RÉSEAU SOCIAL
   // ==========================================================================
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setAttachedImage(event.target?.result as string);
-        setAttachedVideo(null);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setAttachedVideo(event.target?.result as string);
-        setAttachedImage(null);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleAudioFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setAttachedAudio({
-          url: event.target?.result as string,
-          title: file.name.replace(/\.[^/.]+$/, ""),
-        });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleDocFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const sizeKB = (file.size / 1024).toFixed(1);
-      const sizeText = file.size > 1048576 ? `${(file.size / 1048576).toFixed(1)} Mo` : `${sizeKB} Ko`;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setAttachedDocument({
-          url: event.target?.result as string,
-          name: file.name,
-          size: `${sizeText} • Document`,
-        });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // Ajout de Story
-  const handlePublishStory = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!storyMediaUrl) return;
-
-    if (!currentUser) {
-      if (onOpenLogin) onOpenLogin();
-      return;
-    }
-
-    const newStory: StoryItem = {
-      id: `st-${Date.now()}`,
-      authorNom: `${currentUser.prenom} ${currentUser.nom}`.trim() || "Fidèle Initié",
-      authorPhoto: currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: storyMediaUrl,
-      mediaType: storyMediaType,
-      caption: storyCaption || undefined,
-      timestamp: "À l'instant",
-      isViewed: false,
+    if (!file) return;
+    const isVid = file.type.startsWith("video/");
+    setPostMediaType(isVid ? "video" : "image");
+    setPostBg(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setPostMediaUrl(reader.result);
     };
-
-    setStories([newStory, ...stories]);
-    setShowCreateStoryModal(false);
-    setStoryCaption("");
+    reader.readAsDataURL(file);
   };
 
-  // Publication d'un Post dans le fil
-  const handleCreatePost = (e: React.FormEvent) => {
+  const handlePublishPost = (e: React.FormEvent) => {
     e.preventDefault();
-    const hasMedia = attachedImage || attachedVideo || attachedAudio || attachedDocument;
-    const hasPoll = showPollCreator && pollQuestion.trim();
-    if (!newPostText.trim() && !hasMedia && !hasPoll) return;
-
     if (!currentUser) {
-      if (onOpenLogin) onOpenLogin();
+      onOpenLogin?.();
       return;
     }
+    if (!postText.trim() && !postMediaUrl && !showPollCreator) return;
+
+    const extractedTags = Array.from(
+      new Set((postText.match(/#[a-zA-Z0-9À-ÿ_]+/g) || []).map((t) => t.slice(1)))
+    );
 
     const newPost: TogounPost = {
       id: `post-${Date.now()}`,
-      authorNom: `${currentUser.prenom} ${currentUser.nom}`.trim() || "Fidèle Initié",
-      authorGrade: currentUser.grade || "Initié",
+      authorNom: `${currentUser.prenom} ${currentUser.nom}`,
+      authorGrade: currentUser.grade || "Membre",
       authorPhoto: currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
       lignee: currentUser.lignee || "Communauté Thron",
+      verified: true,
       timestamp: "À l'instant",
-      audience: selectedAudience,
-      isSecret: isSecretPost,
-      content: newPostText,
-      bgGradient: selectedBg || undefined,
-      images: attachedImage ? [attachedImage] : undefined,
-      videoUrl: attachedVideo || undefined,
-      audioUrl: attachedAudio?.url || undefined,
-      audioTitle: attachedAudio?.title || undefined,
-      documentUrl: attachedDocument?.url || undefined,
-      documentName: attachedDocument?.name || undefined,
-      documentSize: attachedDocument?.size || undefined,
-      poll: hasPoll
-        ? {
-            question: pollQuestion,
-            options: pollOptions.filter((o) => o.trim()).map((opt) => ({ text: opt, votes: 0 })),
-            totalVotes: 0,
-          }
-        : undefined,
-      reactions: { like: 1, love: 0, solidarity: 0, haha: 0, wow: 0, sad: 0, angry: 0 },
-      userReaction: "like",
+      audience: postAudience,
+      content: postText.trim(),
+      hashtags: extractedTags.length > 0 ? extractedTags : undefined,
+      bgGradient: !postMediaUrl && !showPollCreator ? postBg || undefined : undefined,
+      images: postMediaType === "image" && postMediaUrl ? [postMediaUrl] : undefined,
+      videoUrl: postMediaType === "video" && postMediaUrl ? postMediaUrl : undefined,
+      location: postLocation.trim() || undefined,
+      poll:
+        showPollCreator && pollQuestion.trim() && pollOpt1.trim() && pollOpt2.trim()
+          ? {
+              question: pollQuestion.trim(),
+              options: [
+                { text: pollOpt1.trim(), votes: 0 },
+                { text: pollOpt2.trim(), votes: 0 },
+              ],
+              totalVotes: 0,
+            }
+          : undefined,
+      reactions: { like: 0, love: 0, solidarity: 0, wow: 0 },
       comments: [],
       sharesCount: 0,
       viewsCount: 1,
     };
 
-    setPosts([newPost, ...posts]);
-
-    // Reset du formulaire
-    setNewPostText("");
-    setSelectedBg(null);
-    setShowBgSelector(false);
+    setPosts((prev) => [newPost, ...prev]);
+    setPostText("");
+    setPostBg(null);
+    setPostMediaUrl("");
+    setPostMediaType(null);
+    setPostLocation("");
+    setShowLocationInput(false);
     setShowPollCreator(false);
     setPollQuestion("");
-    setAttachedImage(null);
-    setAttachedVideo(null);
-    setAttachedAudio(null);
-    setAttachedDocument(null);
+    setPollOpt1("");
+    setPollOpt2("");
+    setActiveSubTab("fil");
+    showToast("Publication mise en ligne sur Togoun thronton.");
   };
 
-  // Réagir à un post
-  const handleReact = (postId: string, reaction: ReactionType) => {
+  const handleReact = (postId: string, type: ReactionType) => {
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id !== postId) return p;
-        const current = p.userReaction;
-        const newReactions = { ...p.reactions };
-
-        if (current) {
-          newReactions[current] = Math.max(0, newReactions[current] - 1);
+        const nextReactions = { ...p.reactions };
+        if (p.userReaction === type) {
+          nextReactions[type] = Math.max(0, nextReactions[type] - 1);
+          return { ...p, reactions: nextReactions, userReaction: undefined };
         }
-        if (current === reaction) {
-          return { ...p, userReaction: undefined, reactions: newReactions };
-        } else {
-          newReactions[reaction] = (newReactions[reaction] || 0) + 1;
-          return { ...p, userReaction: reaction, reactions: newReactions };
+        if (p.userReaction) {
+          nextReactions[p.userReaction] = Math.max(0, nextReactions[p.userReaction] - 1);
         }
+        nextReactions[type] = (nextReactions[type] || 0) + 1;
+        return { ...p, reactions: nextReactions, userReaction: type };
       })
     );
-    setActiveReactionPickerPostId(null);
+    setOpenReactionPickerId(null);
   };
 
-  // Voter dans un sondage
-  const handleVotePoll = (postId: string, optIndex: number) => {
+  const handleVotePoll = (postId: string, optionIdx: number) => {
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id !== postId || !p.poll || p.poll.userVotedIndex !== undefined) return p;
-        const newOpts = [...p.poll.options];
-        newOpts[optIndex].votes += 1;
+        const nextOpts = p.poll.options.map((o, idx) =>
+          idx === optionIdx ? { ...o, votes: o.votes + 1 } : o
+        );
         return {
           ...p,
           poll: {
             ...p.poll,
-            options: newOpts,
+            options: nextOpts,
             totalVotes: p.poll.totalVotes + 1,
-            userVotedIndex: optIndex,
+            userVotedIndex: optionIdx,
           },
         };
       })
     );
+    showToast("Votre vote a été enregistré.");
   };
 
-  // Ajouter un commentaire
   const handleAddComment = (postId: string) => {
-    if (!commentInput.trim()) return;
+    const text = (commentInputs[postId] || "").trim();
+    if (!text) return;
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+
     const newComment: CommentItem = {
-      id: `c-${Date.now()}`,
-      authorNom: "MONSIA Serge",
-      authorGrade: "Togbegan daho",
-      authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      text: commentInput,
+      id: `cm-${Date.now()}`,
+      authorNom: `${currentUser.prenom} ${currentUser.nom}`,
+      authorGrade: currentUser.grade || "Membre",
+      authorPhoto: currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      text,
       timestamp: "À l'instant",
       likes: 0,
+      replies: [],
     };
 
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id !== postId) return p;
+        if (replyingTo && replyingTo.postId === postId) {
+          return {
+            ...p,
+            comments: p.comments.map((c) =>
+              c.id === replyingTo.commentId
+                ? { ...c, replies: [...(c.replies || []), newComment] }
+                : c
+            ),
+          };
+        }
         return { ...p, comments: [...p.comments, newComment] };
       })
     );
-    setCommentInput("");
+
+    setCommentInputs((prev) => ({ ...prev, [postId]: "" }));
+    setReplyingTo(null);
   };
 
-  const filteredPosts = posts.filter((p) => {
-    if (feedFilter === "videos_lives") return Boolean(p.videoUrl || p.isLive);
-    if (feedFilter === "lignee") return p.audience === "lignee" || p.lignee.includes("Mantinkpon");
-    if (feedFilter === "booste") return p.isBoosted;
+  const handleLikeComment = (postId: string, commentId: string) => {
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        return {
+          ...p,
+          comments: p.comments.map((c) =>
+            c.id === commentId
+              ? { ...c, likedByMe: !c.likedByMe, likes: c.likes + (c.likedByMe ? -1 : 1) }
+              : c
+          ),
+        };
+      })
+    );
+  };
+
+  const handleRepost = (post: TogounPost) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    const repost: TogounPost = {
+      ...post,
+      id: `repost-${Date.now()}`,
+      authorNom: `${currentUser.prenom} ${currentUser.nom}`,
+      authorGrade: currentUser.grade || "Membre",
+      authorPhoto: currentUser.photoUrl || post.authorPhoto,
+      timestamp: "À l'instant",
+      repostedFrom: post.authorNom,
+      reactions: { like: 0, love: 0, solidarity: 0, wow: 0 },
+      userReaction: undefined,
+      comments: [],
+      sharesCount: 0,
+      viewsCount: 1,
+    };
+    setPosts((prev) => [
+      repost,
+      ...prev.map((p) => (p.id === post.id ? { ...p, sharesCount: p.sharesCount + 1 } : p)),
+    ]);
+    showToast(`Publication de ${post.authorNom} repartagée dans votre fil.`);
+  };
+
+  const toggleSavePost = (postId: string) => {
+    setSavedPostIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(postId)) {
+        next.delete(postId);
+        showToast("Retiré des favoris.");
+      } else {
+        next.add(postId);
+        showToast("Enregistré dans vos favoris.");
+      }
+      return next;
+    });
+  };
+
+  const toggleFollowAuthor = (authorNom: string) => {
+    setFollowedAuthors((prev) => {
+      const next = new Set(prev);
+      if (next.has(authorNom)) {
+        next.delete(authorNom);
+        showToast(`Vous ne suivez plus ${authorNom}.`);
+      } else {
+        next.add(authorNom);
+        showToast(`Vous suivez désormais ${authorNom}.`);
+      }
+      return next;
+    });
+  };
+
+  const handleCreatePage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    const created: CommunityPage = {
+      id: `pg-${Date.now()}`,
+      name: newPageName.trim(),
+      category: newPageCat,
+      description: newPageDesc.trim(),
+      followers: 1,
+      coverUrl: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80",
+      followed: true,
+    };
+    setPages((prev) => [created, ...prev]);
+    setShowCreatePageModal(false);
+    setNewPageName("");
+    setNewPageDesc("");
+    showToast(`La page « ${created.name} » a été créée.`);
+  };
+
+  const handleCreateGroup = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    const created: CommunityGroup = {
+      id: `grp-${Date.now()}`,
+      name: newGroupName.trim(),
+      privacy: newGroupPrivacy,
+      description: newGroupDesc.trim(),
+      members: 1,
+      joined: true,
+    };
+    setGroups((prev) => [created, ...prev]);
+    setShowCreateGroupModal(false);
+    setNewGroupName("");
+    setNewGroupDesc("");
+    showToast(`Le groupe « ${created.name} » a été créé.`);
+  };
+
+  const handleCreateActivity = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    const created: CommunityActivity = {
+      id: `act-${Date.now()}`,
+      title: newActTitle.trim(),
+      date: newActDate.trim(),
+      location: newActLoc.trim(),
+      organizer: `${currentUser.prenom} ${currentUser.nom}`,
+      description: newActDesc.trim(),
+      participants: 1,
+      attending: true,
+    };
+    setActivities((prev) => [created, ...prev]);
+    setShowCreateActivityModal(false);
+    setNewActTitle("");
+    setNewActDate("");
+    setNewActLoc("");
+    setNewActDesc("");
+    showToast(`Activité « ${created.title} » publiée.`);
+  };
+
+  // Filtrage du fil
+  const visiblePosts = posts.filter((p) => {
+    if (hiddenPostIds.has(p.id)) return false;
+    if (activeSubTab === "favoris" && !savedPostIds.has(p.id)) return false;
+    if (activeSubTab === "fil") {
+      if (feedFilter === "videos_lives" && !p.videoUrl && !p.isLive) return false;
+      if (feedFilter === "lignee" && currentUser && p.lignee !== currentUser.lignee) return false;
+    }
+    if (effectiveSearch) {
+      const hay = `${p.authorNom} ${p.lignee} ${p.content} ${p.location || ""} ${(p.hashtags || []).join(" ")}`.toLowerCase();
+      if (!hay.includes(effectiveSearch)) return false;
+    }
     return true;
   });
 
+  const totalReactions = (r: Record<ReactionType, number>) =>
+    Object.values(r).reduce((a, b) => a + b, 0);
+
   return (
-    <div className="w-full max-w-2xl mx-auto px-2 sm:px-4 py-3 space-y-4 font-sans">
-      {/* ==================================================================== */}
-      {/* 1. EN-TÊTE TOGOUN & BANDEAU VIDÉOS & LIVES PLEIN ÉCRAN               */}
-      {/* ==================================================================== */}
-      <div className="bg-white rounded-3xl p-3 sm:p-4 border border-thron-border shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-blue-600 animate-pulse"></span>
-            <h2 className="font-serif text-lg font-black text-thron-navy">
-              Togoun  thronton
-            </h2>
-          </div>
-
-          {/* Bouton d'accès au mode immersion Vidéos & Lives */}
-          <button
-            onClick={() => {
-              if (onOpenVideoImmersion) onOpenVideoImmersion();
-              else setVideoImmersionOpen(true);
-            }}
-            className="px-3 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 animate-pulse"
-          >
-            <Radio className="w-3.5 h-3.5" />
-            <span>Vidéos & Lives</span>
-          </button>
+    <div className="w-full max-w-[1260px] mx-auto px-3 sm:px-4 py-3 font-sans">
+      {/* TOAST DE CONFIRMATION */}
+      {toastMsg && (
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#0A1628] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-blue-500/40 flex items-center gap-2 animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
+          <span>{toastMsg}</span>
         </div>
+      )}
 
-        {/* 4 Onglets principaux : Fil, Pages de lignée, Groupes, Modération */}
-        <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-2xl text-xs font-bold text-center">
-          <button
-            onClick={() => setActiveSubTab("fil")}
-            className={`py-2 rounded-xl transition-all btn-press ${
-              activeSubTab === "fil" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Fil d'actualité
-          </button>
-          <button
-            onClick={() => setActiveSubTab("pages")}
-            className={`py-2 rounded-xl transition-all btn-press ${
-              activeSubTab === "pages" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Pages Lignées
-          </button>
-          <button
-            onClick={() => setActiveSubTab("groupes")}
-            className={`py-2 rounded-xl transition-all btn-press ${
-              activeSubTab === "groupes" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Groupes
-          </button>
-          <button
-            onClick={() => setActiveSubTab("moderation")}
-            className={`py-2 rounded-xl transition-all btn-press ${
-              activeSubTab === "moderation" ? "bg-white text-rose-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Modération
-          </button>
-        </div>
-      </div>
-
-      {activeSubTab === "fil" && (
-        <>
-          {/* ==================================================================== */}
-          {/* 2. BARRE DES STORIES 24H AVEC CRÉATION PHOTO & VIDÉO OPÉRATIONNELLE  */}
-          {/* ==================================================================== */}
-          <div className="bg-white rounded-3xl p-3 border border-slate-200 shadow-sm overflow-x-auto">
-            <div className="flex items-center gap-3 min-w-max pb-1">
-              {/* Bouton Créer une story INTERACTIF */}
-              <div
-                onClick={() => {
-                  if (!currentUser) {
-                    if (onOpenLogin) onOpenLogin();
-                  } else {
-                    setShowCreateStoryModal(true);
-                  }
-                }}
-                className="relative w-20 h-32 rounded-2xl bg-gradient-to-b from-blue-50 to-slate-100 border-2 border-dashed border-blue-400/50 flex flex-col items-center justify-center p-2 text-center cursor-pointer hover:border-blue-600 hover:bg-blue-100/50 transition-all flex-shrink-0 group shadow-sm active:scale-95 btn-press"
-              >
-                <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center mb-1 shadow group-hover:scale-110 transition-transform">
-                  <Plus className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-bold text-[#0A1628] leading-tight">
-                  Ajouter Story
-                </span>
-                <span className="text-[8px] text-slate-500 font-medium mt-0.5">Photo/Vidéo</span>
-              </div>
-
-              {/* Liste des stories avec badge et type */}
-              {stories.map((st) => (
-                <div
-                  key={st.id}
-                  onClick={() => setActiveStoryViewer(st)}
-                  className="relative w-20 h-32 rounded-2xl overflow-hidden cursor-pointer flex-shrink-0 group shadow-sm transition-transform active:scale-95 border border-slate-200"
-                >
-                  {st.mediaType === "video" ? (
-                    <video src={st.mediaUrl} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                  ) : (
-                    <img src={st.mediaUrl} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30"></div>
-
-                  {/* Badge type vidéo */}
-                  {st.mediaType === "video" && (
-                    <div className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white">
-                      <Video className="w-2.5 h-2.5" />
-                    </div>
-                  )}
-
-                  {/* Avatar de l'auteur */}
-                  <div
-                    className={`absolute top-2 left-2 w-7 h-7 rounded-full p-0.5 border-2 ${
-                      st.isViewed ? "border-slate-400" : "border-blue-500"
-                    }`}
-                  >
-                    <img src={st.authorPhoto} alt="" className="w-full h-full object-cover rounded-full" />
-                  </div>
-
-                  <span className="absolute bottom-1.5 left-1.5 right-1.5 text-[9px] font-bold text-white line-clamp-1 drop-shadow">
-                    {st.authorNom}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ==================================================================== */}
-          {/* 3. FORMULAIRE DE PUBLICATION COMPLET (TOUT TYPE : TEXTE, PHOTO, VIDÉO, SON, DOC, SONDAGE) */}
-          {/* ==================================================================== */}
-          <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
-            {/* Header du créateur ou invitation visiteur */}
-            {currentUser ? (
-              <div className="flex items-center gap-3">
-                <img
-                  src={currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80"}
-                  alt={currentUser.prenom}
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200"
-                />
-                <div className="flex-1">
-                  <span className="font-bold text-xs text-[#0A1628] block">
-                    {currentUser.prenom} {currentUser.nom} ({currentUser.grade})
-                  </span>
-                  {/* Sélecteur d'audience */}
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <select
-                      value={selectedAudience}
-                      onChange={(e) => setSelectedAudience(e.target.value as TogounAudience)}
-                      className="text-[11px] font-bold bg-slate-100 border-none rounded-full px-2.5 py-0.5 text-slate-700 cursor-pointer"
-                    >
-                      <option value="public">🌍 Public (Tous)</option>
-                      <option value="abonnes">👥 Abonnés & Fidèles</option>
-                      <option value="lignee">🏛️ Ma Lignée uniquement</option>
-                      <option value="grade_hounnon">👑 Hounnon & Dignitaires</option>
-                      <option value="moi">🔒 Moi uniquement</option>
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsSecretPost(!isSecretPost)}
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 transition-all cursor-pointer btn-press ${
-                        isSecretPost ? "bg-blue-600 text-white shadow-md shadow-blue-500/20" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      }`}
-                    >
-                      <Lock className="w-3 h-3" />
-                      <span>Contenu Secret</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-blue-50/70 rounded-2xl border border-blue-200/60">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm flex-shrink-0">
-                    <User className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-xs text-[#0A1628]">Espace Communautaire Thron</h4>
-                    <p className="text-[11px] text-slate-600">Connectez-vous pour publier des messages, bénédictions et rituels</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto flex-shrink-0">
-                  <button
-                    type="button"
-                    onClick={onOpenLogin}
-                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-900/20 btn-press cursor-pointer flex items-center gap-1.5"
-                  >
-                    <LogIn className="w-3.5 h-3.5" /> Se connecter
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Zone de saisie avec support des fonds colorés */}
-            <form onSubmit={handleCreatePost} className="space-y-3">
-              <div
-                className={`rounded-2xl transition-all ${
-                  selectedBg
-                    ? `bg-gradient-to-br ${selectedBg} p-6 text-white min-h-[140px] flex items-center justify-center text-center font-bold text-base`
-                    : "p-1"
-                }`}
-              >
-                <textarea
-                  value={newPostText}
-                  onChange={(e) => setNewPostText(e.target.value)}
-                  placeholder="Partagez une bénédiction, une cérémonie, un enseignement ou un rituel..."
-                  rows={selectedBg ? 3 : 2}
-                  className={`w-full bg-transparent resize-none border-none focus:outline-none text-xs sm:text-sm font-medium ${
-                    selectedBg ? "text-white placeholder-white/70 text-center font-bold text-sm" : "text-slate-800"
-                  }`}
-                />
-              </div>
-
-              {/* APERÇUS DES FICHIERS ATTACHÉS EN COURS DE CRÉATION */}
-              {/* Image attachée */}
-              {attachedImage && (
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 max-h-56 bg-slate-900">
-                  <img src={attachedImage} alt="Aperçu" className="w-full h-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setAttachedImage(null)}
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {/* Vidéo attachée */}
-              {attachedVideo && (
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-black">
-                  <video src={attachedVideo} controls className="w-full max-h-56 object-contain" />
-                  <button
-                    type="button"
-                    onClick={() => setAttachedVideo(null)}
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {/* Audio attaché */}
-              {attachedAudio && (
-                <div className="p-3 bg-blue-50/70 rounded-2xl border border-blue-200 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Music className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                    <div className="truncate">
-                      <span className="font-bold text-[#0A1628] block truncate">{attachedAudio.title}</span>
-                      <span className="text-[10px] text-slate-500">Fichier audio prêt à la publication</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAttachedAudio(null)}
-                    className="p-1 rounded-full text-slate-400 hover:bg-blue-100 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {/* Document attaché */}
-              {attachedDocument && (
-                <div className="p-3 bg-blue-50 rounded-2xl border border-blue-200 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-5 h-5 text-thron-blue flex-shrink-0" />
-                    <div className="truncate">
-                      <span className="font-bold text-thron-navy block truncate">{attachedDocument.name}</span>
-                      <span className="text-[10px] text-slate-500">{attachedDocument.size}</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAttachedDocument(null)}
-                    className="p-1 rounded-full text-slate-400 hover:bg-blue-100 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {/* Sondage si activé */}
-              {showPollCreator && (
-                <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-thron-navy flex items-center gap-1">
-                      <BarChart2 className="w-4 h-4 text-thron-blue" /> Créer un Sondage
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowPollCreator(false)}
-                      className="p-1 text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    value={pollQuestion}
-                    onChange={(e) => setPollQuestion(e.target.value)}
-                    placeholder="Question du sondage..."
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
-                    required
-                  />
-                  {pollOptions.map((opt, i) => (
-                    <input
-                      key={i}
-                      type="text"
-                      value={opt}
-                      onChange={(e) => {
-                        const next = [...pollOptions];
-                        next[i] = e.target.value;
-                        setPollOptions(next);
-                      }}
-                      className="w-full px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs"
-                      placeholder={`Option ${i + 1}`}
-                    />
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setPollOptions([...pollOptions, `Option ${pollOptions.length + 1}`])}
-                    className="text-[11px] text-thron-blue font-bold hover:underline cursor-pointer"
-                  >
-                    + Ajouter une option
-                  </button>
-                </div>
-              )}
-
-              {/* Fonds colorés */}
-              {showBgSelector && (
-                <div className="flex items-center gap-2 pt-1 overflow-x-auto pb-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBg(null)}
-                    className="w-7 h-7 rounded-full border-2 border-slate-300 bg-white text-[10px] flex items-center justify-center font-bold cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                  {COLOR_GRADIENTS.map((grad, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSelectedBg(grad)}
-                      className={`w-7 h-7 rounded-full bg-gradient-to-br ${grad} border-2 cursor-pointer ${
-                        selectedBg === grad ? "border-blue-500 scale-110" : "border-transparent"
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {/* Inputs fichiers cachés pour l'upload réel */}
-              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageFileChange} />
-              <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={handleVideoFileChange} />
-              <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={handleAudioFileChange} />
-              <input ref={docInputRef} type="file" accept=".pdf,.doc,.docx,.txt" className="hidden" onChange={handleDocFileChange} />
-
-              {/* BARRE D'OUTILS ET BOUTONS DE PUBLICATION */}
-              <div className="flex flex-wrap items-center justify-between pt-2 border-t border-slate-100 text-xs gap-2">
-                <div className="flex flex-wrap items-center gap-1">
-                  {/* Photo */}
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                    className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    <ImageIcon className="w-4 h-4 text-emerald-500" />
-                    <span className="hidden sm:inline">Photo</span>
-                  </button>
-
-                  {/* Vidéo */}
-                  <button
-                    type="button"
-                    onClick={() => videoInputRef.current?.click()}
-                    className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    <Video className="w-4 h-4 text-blue-600" />
-                    <span className="hidden sm:inline">Vidéo</span>
-                  </button>
-
-                  {/* Audio */}
-                  <button
-                    type="button"
-                    onClick={() => audioInputRef.current?.click()}
-                    className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    <Music className="w-4 h-4 text-blue-600" />
-                    <span className="hidden sm:inline">Son</span>
-                  </button>
-
-                  {/* Document */}
-                  <button
-                    type="button"
-                    onClick={() => docInputRef.current?.click()}
-                    className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    <FileText className="w-4 h-4 text-blue-600" />
-                    <span className="hidden sm:inline">Document</span>
-                  </button>
-
-                  {/* Sondage */}
-                  <button
-                    type="button"
-                    onClick={() => setShowPollCreator(!showPollCreator)}
-                    className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    <BarChart2 className="w-4 h-4 text-blue-600" />
-                    <span className="hidden sm:inline">Sondage</span>
-                  </button>
-
-                  {/* Couleur */}
-                  <button
-                    type="button"
-                    onClick={() => setShowBgSelector(!showBgSelector)}
-                    className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
-                  >
-                    <Palette className="w-4 h-4 text-blue-600" />
-                    <span className="hidden sm:inline">Couleur</span>
-                  </button>
-                </div>
-
-                {/* Bouton Publier */}
-                <button
-                  type="submit"
-                  disabled={
-                    !newPostText.trim() &&
-                    !attachedImage &&
-                    !attachedVideo &&
-                    !attachedAudio &&
-                    !attachedDocument &&
-                    !pollQuestion.trim()
-                  }
-                  className="py-2.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer btn-press"
-                >
-                  <span>Publier</span>
-                  <Send className="w-3.5 h-3.5 text-white" />
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* ==================================================================== */}
-          {/* 4. FILTRES DU FIL D'ACTUALITÉ                                        */}
-          {/* ==================================================================== */}
-          <div className="flex items-center justify-between px-2 text-xs">
-            <span className="font-bold text-slate-500">Fil d'actualité :</span>
-            <div className="flex gap-1.5 flex-wrap">
-              <button
-                onClick={() => setFeedFilter("tout")}
-                className={`px-3 py-1 rounded-full font-bold text-[11px] cursor-pointer transition-all btn-press ${
-                  feedFilter === "tout" ? "bg-[#0A1628] text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200"
-                }`}
-              >
-                Tout voir
-              </button>
-              <button
-                onClick={() => setFeedFilter("videos_lives")}
-                className={`px-3 py-1 rounded-full font-bold text-[11px] cursor-pointer flex items-center gap-1 transition-all btn-press ${
-                  feedFilter === "videos_lives" ? "bg-rose-600 text-white shadow-sm" : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
-                }`}
-              >
-                <Radio className="w-3 h-3 animate-pulse" />
-                <span>Directs & Vidéos</span>
-              </button>
-              <button
-                onClick={() => setFeedFilter("lignee")}
-                className={`px-3 py-1 rounded-full font-bold text-[11px] cursor-pointer transition-all btn-press ${
-                  feedFilter === "lignee" ? "bg-[#0A1628] text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200"
-                }`}
-              >
-                🏛️ Ma Lignée
-              </button>
-              <button
-                onClick={() => setFeedFilter("booste")}
-                className={`px-3 py-1 rounded-full font-bold text-[11px] cursor-pointer transition-all btn-press ${
-                  feedFilter === "booste" ? "bg-blue-600 text-white shadow-sm" : "bg-white text-slate-600 border border-slate-200"
-                }`}
-              >
-                ⚡ Boostés
-              </button>
-            </div>
-          </div>
-
-          {/* ==================================================================== */}
-          {/* 5. LISTE DES PUBLICATIONS DU FIL TOGOUN                             */}
-          {/* ==================================================================== */}
-          <div className="space-y-4">
-            {filteredPosts.map((post) => {
-              const totalReactionsCount = Object.values(post.reactions).reduce((a, b) => a + b, 0);
-
+      {/* GRILLE 3 COLONNES DESKTOP (STYLE ÉPURÉ YALOLA AU CENTRE + OUTILS FACEBOOK LATÉRAUX) */}
+      <div className="grid grid-cols-1 xl:grid-cols-[240px_minmax(0,672px)_260px] justify-center gap-6 items-start">
+        {/* COLONNE GAUCHE DESKTOP : RACCOURCIS RÉSEAU SOCIAL */}
+        <aside className="hidden xl:block sticky top-24 space-y-2">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-1">
+            <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Togoun thronton
+            </p>
+            {[
+              { id: "fil" as const, label: "Fil d'actualité", icon: LayoutGrid },
+              { id: "pages" as const, label: "Pages & Temples", icon: Compass },
+              { id: "groupes" as const, label: "Groupes", icon: Users },
+              { id: "activites" as const, label: "Activités & Cultes", icon: Calendar },
+              { id: "favoris" as const, label: `Favoris (${savedPostIds.size})`, icon: Bookmark },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = activeSubTab === item.id;
               return (
-                <div
-                  key={post.id}
-                  className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3 transition-shadow hover:shadow-md"
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveSubTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#0A1628] text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
                 >
-                  {/* Badge boosté */}
-                  {post.isBoosted && (
-                    <div className="flex items-center justify-between pb-2 border-b border-blue-200 text-[10px] text-blue-900 font-bold">
-                      <span className="flex items-center gap-1">
-                        <Flame className="w-3.5 h-3.5 text-blue-600" />
-                        PUBLICATION BOOSTÉE (100 F / 1000 PERSONNES)
-                      </span>
-                      <span className="text-slate-400">Sponsorisé par le Hounto</span>
-                    </div>
-                  )}
-
-                  {/* En-tête de la publication */}
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <img src={post.authorPhoto} alt="" className="w-10 h-10 rounded-full object-cover border border-slate-200" />
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-xs text-[#0A1628]">{post.authorNom}</span>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                          <span className="font-semibold text-blue-700">{post.authorGrade}</span>
-                          <span>•</span>
-                          <span>{post.timestamp}</span>
-                          <span>•</span>
-                          <span className="font-medium">
-                            {post.audience === "public" ? "🌍 Public" : post.audience === "lignee" ? "🏛️ Lignée" : "👑 Hounnon+"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => setReportModalPost(post)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition-colors"
-                      title="Signaler la publication"
-                    >
-                      <Flag className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Avertissement de secret sacré */}
-                  {post.isSecret && (
-                    <div className="p-2.5 bg-blue-50/70 rounded-2xl border border-blue-200 flex items-center gap-2 text-[11px] text-blue-900 font-bold">
-                      <ShieldAlert className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                      <span>Enseignement Secret — Réservé au grade habilité. Partage externe interdit.</span>
-                    </div>
-                  )}
-
-                  {/* Corps de la publication */}
-                  {post.bgGradient ? (
-                    <div
-                      className={`p-6 sm:p-8 rounded-2xl bg-gradient-to-br ${post.bgGradient} text-white font-bold text-center text-sm sm:text-base leading-relaxed shadow-inner`}
-                    >
-                      {post.content}
-                    </div>
-                  ) : (
-                    post.content && (
-                      <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-normal whitespace-pre-line">
-                        {post.content}
-                      </p>
-                    )
-                  )}
-
-                  {/* RENDU VIDÉO & DIRECT LIVE */}
-                  {post.videoUrl && (
-                    <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-black shadow-sm group">
-                      {post.isLive && (
-                        <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black tracking-wider flex items-center gap-1.5 shadow-lg animate-pulse">
-                            <span className="w-2 h-2 rounded-full bg-white"></span>
-                            EN DIRECT
-                          </span>
-                          {post.liveViewers && (
-                            <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[10px] font-bold flex items-center gap-1 shadow">
-                              <Eye className="w-3.5 h-3.5 text-rose-400" />
-                              {post.liveViewers.toLocaleString()} spectateurs
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Bouton pour ouvrir directement dans Tognon (Plein écran TikTok) */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (onOpenVideoImmersion) onOpenVideoImmersion(post.id);
-                          else setVideoImmersionOpen(true);
-                        }}
-                        className="absolute top-3 right-3 z-10 px-3 py-1.5 rounded-full bg-blue-600/90 hover:bg-blue-600 text-white text-[11px] font-black backdrop-blur-md shadow-lg flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Ouvrir sur Tognon</span>
-                      </button>
-
-                      <div
-                        className="relative cursor-pointer"
-                        onClick={() => {
-                          if (onOpenVideoImmersion) onOpenVideoImmersion(post.id);
-                          else setVideoImmersionOpen(true);
-                        }}
-                      >
-                        <video
-                          src={post.videoUrl}
-                          poster={post.videoPoster}
-                          playsInline
-                          className="w-full max-h-96 object-contain"
-                        />
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/35 transition-colors">
-                          <div className="w-14 h-14 rounded-full bg-blue-600/90 hover:bg-blue-600 text-white flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
-                            <Play className="w-6 h-6 fill-current ml-1" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* RENDU AUDIO / SON */}
-                  {post.audioUrl && (
-                    <div className="p-4 bg-blue-50/60 rounded-2xl border border-blue-200 space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#0A1628]">
-                        <Music className="w-4 h-4 text-blue-600" />
-                        <span>{post.audioTitle || "Enregistrement liturgique sacré"}</span>
-                      </div>
-                      <audio controls src={post.audioUrl} className="w-full h-10 rounded-xl" />
-                    </div>
-                  )}
-
-                  {/* RENDU DOCUMENT */}
-                  {post.documentUrl && (
-                    <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs hover:border-thron-blue transition-colors">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-blue-100 text-thron-blue flex items-center justify-center flex-shrink-0">
-                          <FileText className="w-5 h-5" />
-                        </div>
-                        <div className="truncate">
-                          <strong className="text-thron-navy block truncate">{post.documentName || "Document du Trône"}</strong>
-                          <span className="text-[10px] text-slate-500">{post.documentSize || "PDF"}</span>
-                        </div>
-                      </div>
-                      <a
-                        href={post.documentUrl}
-                        download
-                        onClick={(e) => {
-                          if (post.documentUrl === "#") {
-                            e.preventDefault();
-                            alert("Téléchargement du document officiel lancé !");
-                          }
-                        }}
-                        className="px-3 py-1.5 bg-thron-navy hover:bg-thron-blue text-white rounded-xl font-bold text-[11px] flex items-center gap-1 flex-shrink-0 transition-colors shadow-sm"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Télécharger</span>
-                      </a>
-                    </div>
-                  )}
-
-                  {/* RENDU SONDAGE */}
-                  {post.poll && (
-                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
-                      <h5 className="font-bold text-thron-navy">{post.poll.question}</h5>
-                      <div className="space-y-1.5">
-                        {post.poll.options.map((opt, idx) => {
-                          const pct =
-                            post.poll!.totalVotes > 0 ? Math.round((opt.votes / post.poll!.totalVotes) * 100) : 0;
-                          const isSelected = post.poll!.userVotedIndex === idx;
-
-                          return (
-                            <button
-                              key={idx}
-                              onClick={() => handleVotePoll(post.id, idx)}
-                              className={`w-full relative overflow-hidden p-2 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                                isSelected ? "border-thron-blue bg-blue-50/70 font-bold" : "border-slate-200 bg-white hover:bg-slate-100"
-                              }`}
-                            >
-                              <div
-                                className="absolute left-0 top-0 bottom-0 bg-thron-blue/15 transition-all duration-500"
-                                style={{ width: `${pct}%` }}
-                              />
-                              <span className="relative z-10 text-xs text-slate-800">{opt.text}</span>
-                              <span className="relative z-10 text-xs font-bold text-thron-navy">{pct}%</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <span className="text-[10px] text-slate-400 block text-right">
-                        {post.poll.totalVotes} votes enregistrés
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Images */}
-                  {post.images && post.images.length > 0 && (
-                    <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-sm max-h-96">
-                      <img src={post.images[0]} alt="" className="w-full h-full object-cover" />
-                    </div>
-                  )}
-
-                  {/* ============================================================== */}
-                  {/* COMPTEUR DE RÉACTIONS, COMMENTAIRES, PARTAGES & VUES           */}
-                  {/* ============================================================== */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-100">
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <span>👍❤️ {totalReactionsCount}</span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      {/* COMPTEUR DE VUES EXIGÉ PAR L'UTILISATEUR */}
-                      <span className="flex items-center gap-1 font-semibold text-slate-500">
-                        <Eye className="w-3.5 h-3.5 text-blue-500" />
-                        {post.viewsCount.toLocaleString()} vues
-                      </span>
-                      <span>•</span>
-                      <button
-                        onClick={() => setOpenCommentsPostId(openCommentsPostId === post.id ? null : post.id)}
-                        className="hover:underline cursor-pointer"
-                      >
-                        {post.comments.length} commentaires
-                      </button>
-                      <span>•</span>
-                      <span>{post.sharesCount} partages</span>
-                    </div>
-                  </div>
-
-                  {/* Barre d'action : Réagir, Commenter, Partager */}
-                  <div className="relative flex items-center justify-between pt-1 border-t border-slate-100 text-xs font-bold text-slate-600">
-                    {/* Bouton Réagir avec palette */}
-                    <div className="relative">
-                      <button
-                        onClick={() =>
-                          setActiveReactionPickerPostId(activeReactionPickerPostId === post.id ? null : post.id)
-                        }
-                        className={`py-2 px-3 rounded-xl hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer ${
-                          post.userReaction ? REACTIONS_MAP[post.userReaction].color : "text-slate-600"
-                        }`}
-                      >
-                        {post.userReaction ? (
-                          <>
-                            <span>{REACTIONS_MAP[post.userReaction].emoji}</span>
-                            <span>{REACTIONS_MAP[post.userReaction].label}</span>
-                          </>
-                        ) : (
-                          <>
-                            <ThumbsUp className="w-4 h-4" />
-                            <span>J'aime</span>
-                          </>
-                        )}
-                      </button>
-
-                      {/* Palette des 7 réactions */}
-                      {activeReactionPickerPostId === post.id && (
-                        <div className="absolute left-0 -top-12 z-20 flex items-center gap-1.5 p-1.5 bg-white rounded-full shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
-                          {(Object.keys(REACTIONS_MAP) as ReactionType[]).map((rKey) => (
-                            <button
-                              key={rKey}
-                              onClick={() => handleReact(post.id, rKey)}
-                              className="text-xl hover:scale-125 transition-transform p-1 cursor-pointer"
-                              title={REACTIONS_MAP[rKey].label}
-                            >
-                              {REACTIONS_MAP[rKey].emoji}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Commenter */}
-                    <button
-                      onClick={() => setOpenCommentsPostId(openCommentsPostId === post.id ? null : post.id)}
-                      className="py-2 px-3 rounded-xl hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Commenter</span>
-                    </button>
-
-                    {/* BOUTON PARTAGER EXÉCUTANT LA MODALE SOCIALE ET LES LIENS ENRICHIS */}
-                    <button
-                      disabled={post.isSecret}
-                      onClick={() => {
-                        setShareModalData({
-                          isOpen: true,
-                          title: post.content.slice(0, 100) || "Enseignement sacré Thron Hounto",
-                          postId: post.id,
-                          imageUrl: post.images?.[0] || undefined,
-                        });
-                      }}
-                      className={`py-2 px-3 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        post.isSecret ? "opacity-40 cursor-not-allowed" : "hover:bg-slate-100 text-slate-700"
-                      }`}
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span>Partager</span>
-                    </button>
-                  </div>
-
-                  {/* Section des commentaires */}
-                  {openCommentsPostId === post.id && (
-                    <div className="pt-3 border-t border-slate-100 space-y-3 animate-in fade-in duration-200">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={commentInput}
-                          onChange={(e) => setCommentInput(e.target.value)}
-                          placeholder="Écrire un commentaire fraternel..."
-                          className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-full text-xs focus:ring-2 focus:ring-thron-blue/30"
-                          onKeyDown={(e) => e.key === "Enter" && handleAddComment(post.id)}
-                        />
-                        <button
-                          onClick={() => handleAddComment(post.id)}
-                          className="p-2 bg-thron-blue text-white rounded-full hover:bg-thron-navy cursor-pointer shadow"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      {/* Liste des commentaires */}
-                      <div className="space-y-2">
-                        {post.comments.map((c) => (
-                          <div key={c.id} className="space-y-1.5 text-xs">
-                            <div className="flex items-start gap-2">
-                              <img src={c.authorPhoto} alt="" className="w-7 h-7 rounded-full object-cover" />
-                              <div className="bg-slate-100 rounded-2xl p-2.5 max-w-[85%]">
-                                <span className="font-bold text-thron-navy block text-[11px]">{c.authorNom}</span>
-                                <p className="text-slate-800 text-xs mt-0.5">{c.text}</p>
-                              </div>
-                            </div>
-
-                            {c.replies &&
-                              c.replies.map((rep) => (
-                                <div key={rep.id} className="flex items-start gap-2 pl-8">
-                                  <img src={rep.authorPhoto} alt="" className="w-6 h-6 rounded-full object-cover" />
-                                  <div className="bg-blue-50/80 border border-blue-100 rounded-2xl p-2 max-w-[85%]">
-                                    <span className="font-bold text-thron-blue block text-[10px]">
-                                      {rep.authorNom} ({rep.authorGrade})
-                                    </span>
-                                    <p className="text-slate-800 text-[11px] mt-0.5">{rep.text}</p>
-                                  </div>
-                                </div>
-                              ))}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  <Icon className={`w-4 h-4 ${active ? "text-blue-400" : "text-slate-500"}`} />
+                  <span>{item.label}</span>
+                </button>
               );
             })}
-
-            {/* SENTINELLE DU SCROLL INFINI DU FIL D'ACTUALITÉ */}
-            <div ref={bottomSentinelRef} className="py-6 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-              {isLoadingMorePosts ? (
-                <>
-                  <Loader2 className="w-4 h-4 text-thron-blue animate-spin" />
-                  <span>Chargement d'autres publications sacrées...</span>
-                </>
-              ) : (
-                <span className="text-[11px] text-slate-400">✨ Vous êtes à jour dans votre fil communautaire</span>
-              )}
-            </div>
           </div>
-        </>
-      )}
 
-      {/* SOUS-ONGLET 2 : PAGES DE LIGNÉES & TEMPLES */}
-      {activeSubTab === "pages" && (
-        <div className="space-y-3">
-          <div className="bg-white rounded-3xl p-5 border border-thron-border shadow-sm space-y-4">
-            <h3 className="font-serif font-bold text-base text-thron-navy">Pages Officielles de Lignées & Temples</h3>
-            <p className="text-xs text-slate-600">
-              Chaque lignée ou temple inscrit sur le SaaS possède sa page dédiée. Ses membres sont automatiquement rattachés d'après l'arbre généalogique.
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
+            <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Créer rapidement
             </p>
-
-            <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-bold text-sm text-[#0A1628]">Page Officielle : Lignée Mantinkpon 1</h4>
-                  <p className="text-xs text-slate-500">Coiffée par Togbé Mintoniu bo tozé</p>
-                </div>
-                <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-bold">
-                  ✓ Membre de branche
-                </span>
-              </div>
-              <div className="flex items-center gap-4 text-xs text-slate-600">
-                <span>
-                  <strong>1 450</strong> membres
-                </span>
-                <span>•</span>
-                <span>
-                  <strong>3 200</strong> suiveurs extérieurs
-                </span>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => (onLaunchLive ? onLaunchLive() : onOpenVideoImmersion?.("post-live-now"))}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              <Radio className="w-4 h-4" />
+              <span>Lancer un Direct Live</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreatePageModal(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-blue-600" />
+              <span>Créer une Page</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateActivityModal(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Calendar className="w-4 h-4 text-blue-600" />
+              <span>Créer une Activité</span>
+            </button>
           </div>
-        </div>
-      )}
+        </aside>
 
-      {/* SOUS-ONGLET 3 : GROUPES COMMUNAUTAIRES */}
-      {activeSubTab === "groupes" && (
-        <div className="space-y-3">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base text-[#0A1628]">Groupes de Discussion Thron</h3>
-              <button className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-bold btn-press shadow-sm">
-                + Créer un Groupe
-              </button>
-            </div>
-            <p className="text-xs text-slate-600">
-              Les groupes sont ouverts à tous les adeptes pour échanger sur la spiritualité, la musique rituelle et l'entraide.
-            </p>
-
-            <div className="space-y-2">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between">
-                <div>
-                  <h4 className="font-bold text-xs text-[#0A1628]">Fraternité des Hounvi d'Allada & Calavi</h4>
-                  <p className="text-[11px] text-slate-500">640 membres • 15 publications/jour</p>
-                </div>
-                <button className="px-3 py-1 bg-[#0A1628] hover:bg-blue-900 text-white rounded-xl text-xs font-bold btn-press">
-                  Rejoint ✓
+        {/* COLONNE CENTRALE (MAX 672PX — ESTHÉTIQUE YALOLA ÉPURÉE) */}
+        <div className="w-full max-w-[672px] mx-auto space-y-4">
+          {/* EN-TÊTE TOGOUN THRONTON + NAVIGATION MOBILE/TABLETTE */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#0A1628] tracking-tight">
+                  Togoun thronton
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Réseau social communautaire des lignées, temples et fidèles Thron
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => (onLaunchLive ? onLaunchLive() : onOpenVideoImmersion?.("post-live-now"))}
+                  className="px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  <span>Direct</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenVideoImmersion?.()}
+                  className="px-3.5 py-2 rounded-full bg-[#0A1628] hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Tognon</span>
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* SOUS-ONGLET 4 : MODÉRATION */}
-      {activeSubTab === "moderation" && (
-        <div className="space-y-3">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 text-rose-700">
-              <ShieldAlert className="w-5 h-5" />
-              <h3 className="font-bold text-base text-[#0A1628]">File de Modération & Signalements</h3>
+            {/* Recherche locale mobile */}
+            <div className="relative lg:hidden">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                placeholder="Rechercher sur Togoun thronton..."
+                className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100 text-xs text-[#090A0F] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:bg-white border border-transparent focus:border-blue-500"
+              />
             </div>
-            <div className="space-y-2">
-              {reportedItems.map((rep) => (
-                <div key={rep.id} className="p-3.5 bg-rose-50/60 border border-rose-200 rounded-2xl space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-rose-900">{rep.author}</span>
-                    <span className="text-[10px] text-slate-500">{rep.date}</span>
-                  </div>
-                  <p className="text-slate-700 text-xs">
-                    <strong>Motif :</strong> {rep.motif}
-                  </p>
-                </div>
+
+            {/* Onglets horizontaux (mobile & tablette + accès rapide) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {[
+                { id: "fil" as const, label: "Fil" },
+                { id: "pages" as const, label: `Pages (${pages.length})` },
+                { id: "groupes" as const, label: `Groupes (${groups.length})` },
+                { id: "activites" as const, label: `Activités (${activities.length})` },
+                { id: "favoris" as const, label: `Favoris (${savedPostIds.size})` },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveSubTab(t.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    activeSubTab === t.id
+                      ? "bg-[#0A1628] text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {t.label}
+                </button>
               ))}
             </div>
           </div>
-        </div>
-      )}
 
-      {/* ==================================================================== */}
-      {/* MODALE D'AJOUT DE STORY (PHOTO OU VIDÉO OPÉRATIONNELLE À 100%)       */}
-      {/* ==================================================================== */}
-      {showCreateStoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="relative w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-blue-500/20 ring-1 ring-black/5 text-slate-800 my-6 animate-in fade-in zoom-in-95">
-            <button
-              onClick={() => setShowCreateStoryModal(false)}
-              className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          {/* ================================================================ */}
+          {/* ONGLET FIL D'ACTUALITÉ OU FAVORIS                                */}
+          {/* ================================================================ */}
+          {(activeSubTab === "fil" || activeSubTab === "favoris") && (
+            <>
+              {/* BANDEAU STORIES (STYLE YALOLA CIRCULAIRE) */}
+              {activeSubTab === "fil" && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-4">
+                  <div className="flex items-center gap-4 overflow-x-auto pb-1">
+                    {/* Créer une Story */}
+                    <button
+                      type="button"
+                      onClick={() => (currentUser ? setShowCreateStoryModal(true) : onOpenLogin?.())}
+                      className="flex flex-col items-center gap-1.5 flex-shrink-0 group cursor-pointer"
+                    >
+                      <div className="w-14 h-14 rounded-full bg-slate-100 border-2 border-dashed border-blue-600 flex items-center justify-center group-hover:bg-blue-50 transition-colors">
+                        <Plus className="w-5 h-5 text-blue-600" />
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-700">Votre story</span>
+                    </button>
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                <Camera className="w-5 h-5 text-blue-600" />
+                    {stories.map((story, idx) => (
+                      <button
+                        key={story.id}
+                        type="button"
+                        onClick={() => handleOpenStory(idx)}
+                        className="flex flex-col items-center gap-1.5 flex-shrink-0 group cursor-pointer"
+                      >
+                        <div
+                          className={`p-0.5 rounded-full ${
+                            story.isViewed ? "bg-slate-300" : "bg-blue-600"
+                          }`}
+                        >
+                          <img
+                            src={story.authorPhoto}
+                            alt={story.authorNom}
+                            className="w-13 h-13 w-[52px] h-[52px] rounded-full object-cover border-2 border-white group-hover:scale-105 transition-transform"
+                          />
+                        </div>
+                        <span className="text-[11px] font-medium text-slate-700 max-w-[68px] truncate">
+                          {story.authorNom}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* COMPOSITEUR DE PUBLICATION (OU CARTE INVITATION VISITEUR STYLE YALOLA) */}
+              {activeSubTab === "fil" && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                  {currentUser ? (
+                    <form onSubmit={handlePublishPost} className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80"}
+                          alt={currentUser.prenom}
+                          className="w-10 h-10 rounded-full object-cover border border-slate-200 flex-shrink-0"
+                        />
+                        <div className="flex-1 space-y-2">
+                          <div
+                            className={`rounded-2xl transition-all ${
+                              postBg
+                                ? `bg-gradient-to-br ${postBg} p-5 text-white`
+                                : "bg-slate-50 border border-slate-200 p-3"
+                            }`}
+                          >
+                            <textarea
+                              value={postText}
+                              onChange={(e) => setPostText(e.target.value)}
+                              rows={postBg ? 3 : 2}
+                              placeholder={`Partagez une nouvelle, une pensée ou une annonce, ${currentUser.prenom}...`}
+                              className={`w-full bg-transparent resize-none focus:outline-none text-sm leading-relaxed ${
+                                postBg
+                                  ? "text-white placeholder-white/75 text-center font-semibold"
+                                  : "text-[#090A0F] placeholder-slate-400"
+                              }`}
+                            />
+                          </div>
+
+                          {/* Aperçu média attaché */}
+                          {postMediaUrl && (
+                            <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-black">
+                              {postMediaType === "video" ? (
+                                <video src={postMediaUrl} controls className="w-full max-h-64" />
+                              ) : (
+                                <img src={postMediaUrl} alt="Aperçu" className="w-full max-h-64 object-contain" />
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPostMediaUrl("");
+                                  setPostMediaType(null);
+                                }}
+                                className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Sélecteur de fond Bleu/Noir */}
+                          {showBgPicker && (
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => setPostBg(null)}
+                                className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-[10px] font-bold text-slate-600 cursor-pointer"
+                              >
+                                Aa
+                              </button>
+                              {BRAND_GRADIENTS.map((grad) => (
+                                <button
+                                  key={grad}
+                                  type="button"
+                                  onClick={() => setPostBg(grad)}
+                                  className={`w-7 h-7 rounded-lg bg-gradient-to-br ${grad} border-2 cursor-pointer ${
+                                    postBg === grad ? "border-blue-500 scale-110" : "border-transparent"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Lieu */}
+                          {showLocationInput && (
+                            <input
+                              type="text"
+                              value={postLocation}
+                              onChange={(e) => setPostLocation(e.target.value)}
+                              placeholder="Lieu (ex: Abomey-Calavi, Ouidah, Cotonou...)"
+                              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-blue-600"
+                            />
+                          )}
+
+                          {/* Créateur de sondage */}
+                          {showPollCreator && (
+                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                              <input
+                                type="text"
+                                value={pollQuestion}
+                                onChange={(e) => setPollQuestion(e.target.value)}
+                                placeholder="Question du sondage..."
+                                className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-blue-600"
+                              />
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input
+                                  type="text"
+                                  value={pollOpt1}
+                                  onChange={(e) => setPollOpt1(e.target.value)}
+                                  placeholder="Option 1"
+                                  className="px-3 py-2 rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-blue-600"
+                                />
+                                <input
+                                  type="text"
+                                  value={pollOpt2}
+                                  onChange={(e) => setPollOpt2(e.target.value)}
+                                  placeholder="Option 2"
+                                  className="px-3 py-2 rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-blue-600"
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*,video/*"
+                        onChange={handleFilePick}
+                        className="hidden"
+                      />
+
+                      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Photo / Vidéo</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowPollCreator(!showPollCreator)}
+                            className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <BarChart2 className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Sondage</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowBgPicker(!showBgPicker)}
+                            className="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            title="Couleur de fond"
+                          >
+                            <Palette className="w-3.5 h-3.5 text-blue-600" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowLocationInput(!showLocationInput)}
+                            className="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            title="Ajouter un lieu"
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={postAudience}
+                            onChange={(e) => setPostAudience(e.target.value as TogounAudience)}
+                            className="px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border-0 focus:outline-none cursor-pointer"
+                          >
+                            <option value="public">Public</option>
+                            <option value="abonnes">Abonnés</option>
+                            <option value="lignee">Ma Lignée</option>
+                            <option value="moi">Moi uniquement</option>
+                          </select>
+                          <button
+                            type="submit"
+                            className="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            Publier
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  ) : (
+                    /* CARTE VISITEUR LECTURE SEULE INSPIRÉE DE YALOLA */
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                          <Globe className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Mode visiteur — connectez-vous pour publier et interagir</span>
+                        </div>
+                        <p className="text-sm text-slate-600">
+                          Rejoignez Togoun thronton pour publier, créer une page, lancer un direct ou participer aux activités.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onOpenLogin}
+                        className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                      >
+                        Se connecter →
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* FILTRES RAPIDES DU FIL */}
+              {activeSubTab === "fil" && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                  {[
+                    { id: "tout" as const, label: "Tout le fil" },
+                    { id: "videos_lives" as const, label: "Vidéos & Directs" },
+                    { id: "lignee" as const, label: "Ma lignée" },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFeedFilter(f.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                        feedFilter === f.id
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* LISTE DES PUBLICATIONS (CARTE STYLE YALOLA) */}
+              {visiblePosts.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+                  <Bookmark className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-[#0A1628]">
+                    {activeSubTab === "favoris"
+                      ? "Aucune publication enregistrée pour le moment."
+                      : "Aucune publication ne correspond à votre filtre."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSubTab("fil");
+                      setFeedFilter("tout");
+                      setLocalSearch("");
+                    }}
+                    className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0A1628] cursor-pointer"
+                  >
+                    Afficher tout le fil
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {visiblePosts.map((post) => {
+                    const reactionTotal = totalReactions(post.reactions);
+                    const isSaved = savedPostIds.has(post.id);
+                    const isFollowing = followedAuthors.has(post.authorNom);
+                    const commentsOpen = openCommentsPostId === post.id;
+
+                    return (
+                      <article
+                        key={post.id}
+                        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-subtle space-y-3"
+                      >
+                        {post.repostedFrom && (
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 pb-1 border-b border-slate-100">
+                            <Repeat2 className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Repartagé depuis {post.repostedFrom}</span>
+                          </div>
+                        )}
+
+                        {/* EN-TÊTE AUTEUR (ANATOMIE YALOLA) */}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setProfilePreviewAuthor({
+                                  nom: post.authorNom,
+                                  grade: post.authorGrade,
+                                  photo: post.authorPhoto,
+                                  lignee: post.lignee,
+                                  temple: post.temple,
+                                })
+                              }
+                              className="flex-shrink-0 cursor-pointer"
+                            >
+                              <img
+                                src={post.authorPhoto}
+                                alt={post.authorNom}
+                                className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                              />
+                            </button>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setProfilePreviewAuthor({
+                                      nom: post.authorNom,
+                                      grade: post.authorGrade,
+                                      photo: post.authorPhoto,
+                                      lignee: post.lignee,
+                                      temple: post.temple,
+                                    })
+                                  }
+                                  className="font-semibold text-sm text-[#090A0F] hover:text-blue-600 truncate cursor-pointer"
+                                >
+                                  {post.authorNom}
+                                </button>
+                                {post.verified && (
+                                  <BadgeCheck className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => toggleFollowAuthor(post.authorNom)}
+                                  className="text-[11px] font-semibold text-blue-600 hover:underline ml-1 cursor-pointer"
+                                >
+                                  {isFollowing ? "Suivi" : "• Suivre"}
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                                <span>{post.lignee}</span>
+                                <span>•</span>
+                                <span>{post.timestamp}</span>
+                                {post.location && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="truncate">{post.location}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* PARTAGER + MENU CONTEXTUEL */}
+                          <div className="flex items-center gap-1.5 flex-shrink-0 relative">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShareModalData({
+                                  isOpen: true,
+                                  title: `${post.authorNom} — ${post.content.slice(0, 70)}`,
+                                  postId: post.id,
+                                })
+                              }
+                              className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              Partager
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setOpenMenuPostId(openMenuPostId === post.id ? null : post.id)}
+                              className="p-1.5 rounded-full text-slate-400 hover:text-[#0A1628] hover:bg-slate-100 cursor-pointer"
+                              aria-label="Plus d'options"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+
+                            {openMenuPostId === post.id && (
+                              <div className="absolute right-0 top-9 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    toggleSavePost(post.id);
+                                    setOpenMenuPostId(null);
+                                  }}
+                                  className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                                >
+                                  <Bookmark className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>{isSaved ? "Retirer des favoris" : "Enregistrer"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHiddenPostIds((prev) => new Set(prev).add(post.id));
+                                    setOpenMenuPostId(null);
+                                    showToast("Publication masquée de votre fil.");
+                                  }}
+                                  className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-slate-500" />
+                                  <span>Masquer cette publication</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuPostId(null);
+                                    showToast("Signalement transmis à la modération.");
+                                  }}
+                                  className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                                >
+                                  <Flag className="w-3.5 h-3.5 text-slate-500" />
+                                  <span>Signaler</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* CORPS DE LA PUBLICATION */}
+                        {post.bgGradient ? (
+                          <div
+                            className={`rounded-2xl bg-gradient-to-br ${post.bgGradient} p-7 text-center text-white font-serif text-lg font-bold leading-relaxed`}
+                          >
+                            {post.content}
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {post.content && (
+                              <p className="text-[15px] text-[#090A0F] leading-relaxed break-words">
+                                {post.content}
+                              </p>
+                            )}
+                            {post.quote && (
+                              <blockquote className="border-l-[3px] border-blue-600 pl-3.5 py-0.5 text-sm italic text-slate-600">
+                                « {post.quote} »
+                              </blockquote>
+                            )}
+                          </div>
+                        )}
+
+                        {/* HASHTAGS */}
+                        {post.hashtags && post.hashtags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {post.hashtags.map((tag) => (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => setLocalSearch(tag)}
+                                className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 transition-colors cursor-pointer"
+                              >
+                                #{tag}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* MÉDIA PHOTO (CADRAGE YALOLA SANS RECADRAGE BRUTAL) */}
+                        {post.images && post.images.length > 0 && (
+                          <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#090A0F]">
+                            <img
+                              src={post.images[0]}
+                              alt={post.authorNom}
+                              className="w-full max-h-[520px] object-cover md:object-contain mx-auto"
+                            />
+                          </div>
+                        )}
+
+                        {/* MÉDIA VIDÉO / DIRECT LIVE */}
+                        {post.videoUrl && (
+                          <div className="relative rounded-2xl overflow-hidden bg-black border border-slate-200">
+                            {post.isLive && (
+                              <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+                                <span className="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center gap-1.5">
+                                  <Radio className="w-3 h-3" /> EN DIRECT
+                                </span>
+                                <span className="px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-semibold flex items-center gap-1">
+                                  <Eye className="w-3 h-3" /> {post.liveViewers || 0}
+                                </span>
+                              </div>
+                            )}
+                            <video
+                              src={post.videoUrl}
+                              poster={post.videoPoster}
+                              controls
+                              playsInline
+                              className="w-full max-h-[540px] bg-black"
+                            />
+                            <div className="p-2.5 bg-[#090A0F] flex items-center justify-between text-xs text-white">
+                              <span className="text-slate-300 truncate">
+                                {post.isLive ? "Direct cérémoniel en cours" : "Vidéo communautaire"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onOpenVideoImmersion?.(post.id)}
+                                className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <Play className="w-3 h-3 fill-current" />
+                                <span>Ouvrir sur Tognon</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* SONDAGE INTERACTIF */}
+                        {post.poll && (
+                          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                            <p className="text-sm font-bold text-[#0A1628]">{post.poll.question}</p>
+                            <div className="space-y-2">
+                              {post.poll.options.map((opt, idx) => {
+                                const pct =
+                                  post.poll!.totalVotes > 0
+                                    ? Math.round((opt.votes / post.poll!.totalVotes) * 100)
+                                    : 0;
+                                const voted = post.poll!.userVotedIndex !== undefined;
+                                const isChoice = post.poll!.userVotedIndex === idx;
+                                return (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    disabled={voted}
+                                    onClick={() => handleVotePoll(post.id, idx)}
+                                    className={`w-full relative overflow-hidden text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                                      isChoice
+                                        ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                                        : "border-slate-200 bg-white hover:border-blue-400 text-slate-700"
+                                    } ${voted ? "cursor-default" : "cursor-pointer"}`}
+                                  >
+                                    {voted && (
+                                      <div
+                                        className="absolute inset-y-0 left-0 bg-blue-600/10"
+                                        style={{ width: `${pct}%` }}
+                                      />
+                                    )}
+                                    <div className="relative flex items-center justify-between gap-2">
+                                      <span>{opt.text}</span>
+                                      {voted && <span className="font-bold text-blue-700">{pct}%</span>}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              {post.poll.totalVotes} vote(s) enregistré(s)
+                            </p>
+                          </div>
+                        )}
+
+                        {/* COMPTEURS RÉACTIONS & COMMENTAIRES */}
+                        <div className="pt-2 flex items-center justify-between text-xs text-slate-500">
+                          <div className="flex items-center gap-2">
+                            {reactionTotal > 0 && (
+                              <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                                <span className="inline-flex -space-x-1">
+                                  <span className="w-5 h-5 rounded-full bg-blue-50 border border-white flex items-center justify-center text-[11px]">
+                                    👍
+                                  </span>
+                                  <span className="w-5 h-5 rounded-full bg-blue-50 border border-white flex items-center justify-center text-[11px]">
+                                    💙
+                                  </span>
+                                </span>
+                                <span>{reactionTotal}</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenCommentsPostId(commentsOpen ? null : post.id)
+                              }
+                              className="hover:underline cursor-pointer"
+                            >
+                              {post.comments.length} commentaire(s)
+                            </button>
+                            <span>{post.sharesCount} partage(s)</span>
+                            <span className="hidden sm:inline">{post.viewsCount} vues</span>
+                          </div>
+                        </div>
+
+                        {/* BARRE D'ACTIONS 5 COLONNES (STYLE YALOLA / FACEBOOK) */}
+                        <div className="pt-2.5 border-t border-slate-100 grid grid-cols-4 sm:grid-cols-5 gap-1 text-xs font-semibold relative">
+                          {/* Réagir */}
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenReactionPickerId(
+                                  openReactionPickerId === post.id ? null : post.id
+                                )
+                              }
+                              className={`w-full py-2 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                                post.userReaction
+                                  ? "text-blue-600 bg-blue-50"
+                                  : "text-slate-600 hover:bg-slate-100"
+                              }`}
+                            >
+                              <ThumbsUp className="w-4 h-4" />
+                              <span>
+                                {post.userReaction
+                                  ? REACTIONS_MAP[post.userReaction].label
+                                  : "J'aime"}
+                              </span>
+                            </button>
+
+                            {openReactionPickerId === post.id && (
+                              <div className="absolute bottom-11 left-0 z-30 bg-white border border-slate-200 rounded-full shadow-xl px-2 py-1.5 flex items-center gap-1">
+                                {(Object.keys(REACTIONS_MAP) as ReactionType[]).map((rKey) => (
+                                  <button
+                                    key={rKey}
+                                    type="button"
+                                    onClick={() => handleReact(post.id, rKey)}
+                                    className="px-2 py-1 rounded-full hover:bg-slate-100 text-xs flex items-center gap-1 cursor-pointer"
+                                    title={REACTIONS_MAP[rKey].label}
+                                  >
+                                    <span>{REACTIONS_MAP[rKey].symbol}</span>
+                                    <span className="text-[11px] font-semibold text-slate-700 hidden sm:inline">
+                                      {REACTIONS_MAP[rKey].label}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Commenter */}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenCommentsPostId(commentsOpen ? null : post.id)
+                            }
+                            className="py-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            <span>Commenter</span>
+                          </button>
+
+                          {/* Repartager */}
+                          <button
+                            type="button"
+                            onClick={() => handleRepost(post)}
+                            className="py-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Repeat2 className="w-4 h-4" />
+                            <span className="hidden sm:inline">Repartager</span>
+                          </button>
+
+                          {/* Favori */}
+                          <button
+                            type="button"
+                            onClick={() => toggleSavePost(post.id)}
+                            className={`py-2 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                              isSaved
+                                ? "text-blue-600 bg-blue-50"
+                                : "text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Bookmark className={`w-4 h-4 ${isSaved ? "fill-current" : ""}`} />
+                            <span className="hidden sm:inline">
+                              {isSaved ? "Enregistré" : "Favori"}
+                            </span>
+                          </button>
+
+                          {/* Partager (desktop) */}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShareModalData({
+                                isOpen: true,
+                                title: `${post.authorNom} — ${post.content.slice(0, 70)}`,
+                                postId: post.id,
+                              })
+                            }
+                            className="hidden sm:flex py-2 rounded-xl text-slate-600 hover:bg-slate-100 items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Share2 className="w-4 h-4" />
+                            <span>Partager</span>
+                          </button>
+                        </div>
+
+                        {/* ZONE COMMENTAIRES INLINE (BULLES DOUCES YALOLA) */}
+                        {commentsOpen && (
+                          <div className="pt-3 border-t border-slate-100 space-y-3">
+                            {post.comments.map((cm) => (
+                              <div key={cm.id} className="space-y-2">
+                                <div className="flex items-start gap-2.5">
+                                  <img
+                                    src={cm.authorPhoto}
+                                    alt={cm.authorNom}
+                                    className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="bg-slate-100 rounded-2xl px-3.5 py-2.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-xs text-[#090A0F]">
+                                          {cm.authorNom}
+                                        </span>
+                                        <span className="text-[10px] text-slate-500">{cm.timestamp}</span>
+                                      </div>
+                                      <p className="text-xs text-slate-800 mt-0.5 leading-relaxed">
+                                        {cm.text}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-4 pl-3 mt-1 text-[11px] font-semibold text-slate-500">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleLikeComment(post.id, cm.id)}
+                                        className={`hover:underline cursor-pointer ${
+                                          cm.likedByMe ? "text-blue-600" : ""
+                                        }`}
+                                      >
+                                        J&apos;aime {cm.likes > 0 ? `(${cm.likes})` : ""}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setReplyingTo({
+                                            postId: post.id,
+                                            commentId: cm.id,
+                                            authorNom: cm.authorNom,
+                                          })
+                                        }
+                                        className="hover:underline cursor-pointer"
+                                      >
+                                        Répondre
+                                      </button>
+                                    </div>
+
+                                    {/* Réponses */}
+                                    {cm.replies && cm.replies.length > 0 && (
+                                      <div className="mt-2 pl-3 space-y-2 border-l-2 border-slate-200">
+                                        {cm.replies.map((rep) => (
+                                          <div key={rep.id} className="bg-slate-50 rounded-xl px-3 py-2 text-xs">
+                                            <span className="font-bold text-[#090A0F]">{rep.authorNom}</span>{" "}
+                                            <span className="text-slate-700">{rep.text}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+
+                            {/* Champ ajout commentaire */}
+                            {currentUser ? (
+                              <div className="space-y-1.5">
+                                {replyingTo && replyingTo.postId === post.id && (
+                                  <div className="flex items-center justify-between text-[11px] text-blue-700 bg-blue-50 px-3 py-1 rounded-lg">
+                                    <span>Réponse à {replyingTo.authorNom}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setReplyingTo(null)}
+                                      className="font-bold cursor-pointer"
+                                    >
+                                      Annuler
+                                    </button>
+                                  </div>
+                                )}
+                                <form
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    handleAddComment(post.id);
+                                  }}
+                                  className="flex items-center gap-2"
+                                >
+                                  <input
+                                    type="text"
+                                    value={commentInputs[post.id] || ""}
+                                    onChange={(e) =>
+                                      setCommentInputs((prev) => ({
+                                        ...prev,
+                                        [post.id]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Écrire un commentaire..."
+                                    className="flex-1 px-3.5 py-2 rounded-full bg-slate-100 text-xs text-[#090A0F] focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-600/30 border border-transparent focus:border-blue-500"
+                                  />
+                                  <button
+                                    type="submit"
+                                    disabled={!(commentInputs[post.id] || "").trim()}
+                                    className="p-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-40 cursor-pointer"
+                                  >
+                                    <Send className="w-3.5 h-3.5" />
+                                  </button>
+                                </form>
+                              </div>
+                            ) : (
+                              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                                <span className="text-slate-600 flex items-center gap-1.5">
+                                  <Lock className="w-3.5 h-3.5 text-blue-600" />
+                                  Connectez-vous pour commenter
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={onOpenLogin}
+                                  className="px-3 py-1 rounded-full bg-blue-600 text-white font-bold cursor-pointer"
+                                >
+                                  Connexion
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ================================================================ */}
+          {/* ONGLET PAGES & TEMPLES                                           */}
+          {/* ================================================================ */}
+          {activeSubTab === "pages" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-lg font-bold text-[#0A1628]">Pages &amp; Temples</h2>
+                  <p className="text-xs text-slate-500">Suivez les pages officielles des lignées ou créez la vôtre.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => (currentUser ? setShowCreatePageModal(true) : onOpenLogin?.())}
+                  className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Créer une page
+                </button>
               </div>
-              <div>
-                <h3 className="font-bold text-lg text-[#0A1628]">
-                  Ajouter une Story Thron (24h)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Partagez une photo ou courte vidéo éphémère avec vos fidèles
-                </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {pages.map((pg) => (
+                  <div key={pg.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <img src={pg.coverUrl} alt={pg.name} className="w-full h-32 object-cover" />
+                      <div className="p-4 space-y-1.5">
+                        <span className="text-[11px] font-bold text-blue-600">{pg.category}</span>
+                        <h3 className="font-bold text-sm text-[#0A1628]">{pg.name}</h3>
+                        <p className="text-xs text-slate-600 leading-relaxed">{pg.description}</p>
+                      </div>
+                    </div>
+                    <div className="px-4 pb-4 flex items-center justify-between text-xs">
+                      <span className="text-slate-500 font-medium">{pg.followers.toLocaleString("fr-FR")} abonnés</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPages((prev) =>
+                            prev.map((item) =>
+                              item.id === pg.id
+                                ? {
+                                    ...item,
+                                    followed: !item.followed,
+                                    followers: item.followers + (item.followed ? -1 : 1),
+                                  }
+                                : item
+                            )
+                          )
+                        }
+                        className={`px-3.5 py-1.5 rounded-full font-bold cursor-pointer ${
+                          pg.followed
+                            ? "bg-slate-100 text-[#0A1628]"
+                            : "bg-blue-600 text-white hover:bg-blue-700"
+                        }`}
+                      >
+                        {pg.followed ? "Suivi" : "Suivre"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
+          )}
 
-            <form onSubmit={handlePublishStory} className="space-y-4 text-xs">
-              {/* Choix Photo ou Vidéo */}
-              <div className="grid grid-cols-2 gap-2">
+          {/* ================================================================ */}
+          {/* ONGLET GROUPES                                                   */}
+          {/* ================================================================ */}
+          {activeSubTab === "groupes" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-lg font-bold text-[#0A1628]">Groupes communautaires</h2>
+                  <p className="text-xs text-slate-500">Rejoignez des espaces d&apos;échange ou créez votre groupe.</p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setStoryMediaType("image")}
-                  className={`py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer btn-press ${
-                    storyMediaType === "image"
-                      ? "bg-[#0A1628] text-white shadow"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  onClick={() => (currentUser ? setShowCreateGroupModal(true) : onOpenLogin?.())}
+                  className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <ImageIcon className="w-4 h-4 text-emerald-400" />
-                  <span>Story Photo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setStoryMediaType("video")}
-                  className={`py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer btn-press ${
-                    storyMediaType === "video"
-                      ? "bg-[#0A1628] text-white shadow"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
-                >
-                  <Video className="w-4 h-4 text-blue-400" />
-                  <span>Story Vidéo</span>
+                  <Plus className="w-4 h-4" /> Créer un groupe
                 </button>
               </div>
 
-              {/* Input fichier caché pour story */}
-              <input
-                ref={storyFileInputRef}
-                type="file"
-                accept={storyMediaType === "video" ? "video/*" : "image/*"}
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    const reader = new FileReader();
-                    reader.onload = (event) => {
-                      setStoryMediaUrl(event.target?.result as string);
-                    };
-                    reader.readAsDataURL(file);
-                  }
-                }}
-              />
+              <div className="space-y-3">
+                {groups.map((grp) => (
+                  <div key={grp.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-sm text-[#0A1628]">{grp.name}</h3>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                          {grp.privacy}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">{grp.description}</p>
+                      <p className="text-[11px] text-slate-500 font-medium">{grp.members.toLocaleString("fr-FR")} membres</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGroups((prev) =>
+                          prev.map((item) =>
+                            item.id === grp.id
+                              ? {
+                                  ...item,
+                                  joined: !item.joined,
+                                  members: item.members + (item.joined ? -1 : 1),
+                                }
+                              : item
+                          )
+                        )
+                      }
+                      className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+                        grp.joined
+                          ? "bg-slate-100 text-[#0A1628]"
+                          : "bg-blue-600 text-white hover:bg-blue-700"
+                      }`}
+                    >
+                      {grp.joined ? "Membre" : "Rejoindre"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-              {/* Bouton pour importer depuis l'appareil */}
+          {/* ================================================================ */}
+          {/* ONGLET ACTIVITÉS & ÉVÉNEMENTS                                    */}
+          {/* ================================================================ */}
+          {activeSubTab === "activites" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-lg font-bold text-[#0A1628]">Activités &amp; Cérémonies</h2>
+                  <p className="text-xs text-slate-500">Participez aux rendez-vous communautaires ou créez une activité.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => (currentUser ? setShowCreateActivityModal(true) : onOpenLogin?.())}
+                  className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Créer une activité
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {activities.map((act) => (
+                  <div key={act.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600">
+                          <Clock className="w-3.5 h-3.5" /> {act.date}
+                        </span>
+                        <h3 className="font-bold text-base text-[#0A1628]">{act.title}</h3>
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5" /> {act.location} • Organisé par {act.organizer}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActivities((prev) =>
+                            prev.map((item) =>
+                              item.id === act.id
+                                ? {
+                                    ...item,
+                                    attending: !item.attending,
+                                    participants: item.participants + (item.attending ? -1 : 1),
+                                  }
+                                : item
+                            )
+                          )
+                        }
+                        className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
+                          act.attending
+                            ? "bg-[#0A1628] text-white"
+                            : "bg-blue-600 text-white hover:bg-blue-700"
+                        }`}
+                      >
+                        {act.attending ? "Inscrit ✓" : "Je participe"}
+                      </button>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{act.description}</p>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      {act.participants} participant(s) confirmé(s)
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* COLONNE DROITE DESKTOP : DIRECTS EN COURS & ACTIVITÉS */}
+        <aside className="hidden xl:block sticky top-24 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Directs en cours</h3>
+              <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">LIVE</span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <p className="text-xs font-bold text-[#0A1628]">Togbé Mintoniu bo tozé</p>
+              <p className="text-[11px] text-slate-600">Cérémonie d&apos;Atinkindoudou • 1 420 spectateurs</p>
               <button
                 type="button"
-                onClick={() => storyFileInputRef.current?.click()}
-                className="w-full py-3 border-2 border-dashed border-slate-300 hover:border-blue-600 rounded-2xl flex items-center justify-center gap-2 text-slate-600 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                onClick={() => onOpenVideoImmersion?.("post-live-now")}
+                className="w-full py-1.5 rounded-full bg-[#0A1628] hover:bg-blue-600 text-white text-xs font-bold transition-colors cursor-pointer"
               >
-                <Upload className="w-4 h-4 text-blue-600" />
-                <span>Importer {storyMediaType === "video" ? "une vidéo" : "une photo"} depuis l'appareil</span>
+                Regarder le direct
               </button>
-
-              {/* Prévisualisation du média sélectionné */}
-              <div className="relative w-36 h-48 mx-auto rounded-2xl overflow-hidden border-2 border-blue-500 shadow-md bg-black">
-                {storyMediaType === "video" ? (
-                  <video src={storyMediaUrl} autoPlay loop muted playsInline className="w-full h-full object-cover" />
-                ) : (
-                  <img src={storyMediaUrl} alt="Aperçu" className="w-full h-full object-cover" />
-                )}
-                <span className="absolute bottom-1 left-1 right-1 text-[9px] text-center bg-black/60 text-white rounded py-0.5 font-bold">
-                  Aperçu Story
-                </span>
-              </div>
-
-              {/* Légende facultative */}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Légende ou bénédiction (facultatif)
-                </label>
-                <input
-                  type="text"
-                  value={storyCaption}
-                  onChange={(e) => setStoryCaption(e.target.value)}
-                  placeholder="Ex: Cérémonie Alafia de ce matin..."
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                />
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-500/20 transition-all cursor-pointer btn-press"
-                >
-                  Publier ma Story (Visible 24h)
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Prochaines activités</h3>
+            {activities.slice(0, 2).map((act) => (
+              <div key={act.id} className="space-y-1 pb-2.5 border-b last:border-b-0 last:pb-0 border-slate-100">
+                <p className="text-xs font-bold text-[#0A1628]">{act.title}</p>
+                <p className="text-[11px] text-blue-600 font-semibold">{act.date}</p>
+                <p className="text-[11px] text-slate-500">{act.location}</p>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("activites")}
+              className="w-full py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-semibold cursor-pointer"
+            >
+              Voir toutes les activités
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {/* ==================================================================== */}
-      {/* VISIONNEUSE PLEIN ÉCRAN DE STORY (IMAGE OU VIDÉO AVEC PROGRESSION)   */}
+      {/* LECTEUR DE STORY PLEIN ÉCRAN                                         */}
       {/* ==================================================================== */}
-      {activeStoryViewer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 animate-in fade-in duration-150">
-          <div className="relative w-full max-w-sm h-[560px] rounded-3xl overflow-hidden bg-black flex flex-col justify-between p-4 shadow-2xl border border-white/20">
-            {/* Barre de progression continue */}
-            <div className="w-full bg-white/30 h-1.5 rounded-full overflow-hidden">
-              <div
-                className="bg-blue-500 h-full transition-all duration-75"
-                style={{ width: `${storyProgress}%` }}
-              />
+      {activeStoryIndex !== null && stories[activeStoryIndex] && (
+        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+          <div className="relative w-full max-w-sm h-[82vh] bg-[#090A0F] rounded-3xl overflow-hidden border border-white/15 flex flex-col">
+            <div className="absolute top-3 inset-x-3 z-20 flex gap-1">
+              {stories.map((s, i) => (
+                <div key={s.id} className="flex-1 h-1 bg-white/25 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-blue-500 transition-all duration-100"
+                    style={{
+                      width:
+                        i < activeStoryIndex ? "100%" : i === activeStoryIndex ? `${storyProgress}%` : "0%",
+                    }}
+                  />
+                </div>
+              ))}
             </div>
 
-            {/* En-tête de la story */}
-            <div className="flex items-center justify-between text-white mt-2 z-10">
+            <div className="absolute top-7 inset-x-4 z-20 flex items-center justify-between text-white">
               <div className="flex items-center gap-2">
                 <img
-                  src={activeStoryViewer.authorPhoto}
+                  src={stories[activeStoryIndex].authorPhoto}
                   alt=""
-                  className="w-8 h-8 rounded-full border border-blue-400 object-cover"
+                  className="w-8 h-8 rounded-full object-cover border border-white/40"
                 />
                 <div>
-                  <span className="font-bold text-xs block">{activeStoryViewer.authorNom}</span>
-                  <span className="text-[10px] text-slate-300">{activeStoryViewer.timestamp}</span>
+                  <p className="text-xs font-bold">{stories[activeStoryIndex].authorNom}</p>
+                  <p className="text-[10px] text-slate-300">{stories[activeStoryIndex].timestamp}</p>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2">
-                {activeStoryViewer.mediaType === "video" && (
-                  <button
-                    onClick={() => setStoryVideoMuted(!storyVideoMuted)}
-                    className="p-1.5 rounded-full bg-white/20 text-white cursor-pointer"
-                  >
-                    {storyVideoMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                  </button>
-                )}
-                <button
-                  onClick={() => setActiveStoryViewer(null)}
-                  className="p-1.5 rounded-full bg-white/20 text-white hover:bg-white/30 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Corps du média : Image ou Vidéo */}
-            <div className="flex-1 flex items-center justify-center my-4 overflow-hidden rounded-2xl relative">
-              {activeStoryViewer.mediaType === "video" ? (
-                <video
-                  src={activeStoryViewer.mediaUrl}
-                  autoPlay
-                  playsInline
-                  loop
-                  muted={storyVideoMuted}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <img src={activeStoryViewer.mediaUrl} alt="" className="w-full h-full object-cover" />
-              )}
-
-              {/* Légende si présente */}
-              {activeStoryViewer.caption && (
-                <div className="absolute bottom-3 left-3 right-3 bg-black/60 backdrop-blur-md text-white p-2.5 rounded-xl text-xs text-center font-medium">
-                  {activeStoryViewer.caption}
-                </div>
-              )}
-            </div>
-
-            <div className="text-center text-white/70 text-[10px]">
-              Touchez pour passer à la story suivante
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* MODALE DE PARTAGE ENRICHI SUR RÉSEAUX SOCIAUX & LIEN                 */}
-      {/* ==================================================================== */}
-      <SocialShareModal
-        isOpen={shareModalData.isOpen}
-        onClose={() => setShareModalData({ ...shareModalData, isOpen: false })}
-        title={shareModalData.title}
-        imageUrl={shareModalData.imageUrl}
-        onShareSuccess={() => {
-          setPosts((prev) =>
-            prev.map((p) => {
-              if (p.id !== shareModalData.postId) return p;
-              return { ...p, sharesCount: p.sharesCount + 1 };
-            })
-          );
-        }}
-      />
-
-      {/* ==================================================================== */}
-      {/* MODALE PLEIN ÉCRAN DES VIDÉOS & LIVES TOGOUN (SANS ENTÊTE)           */}
-      {/* ==================================================================== */}
-      {videoImmersionOpen && (
-        <TogounVideoImmersionView
-          isOpen={videoImmersionOpen}
-          onClose={() => setVideoImmersionOpen(false)}
-          onOpenShareModal={(t, u) =>
-            setShareModalData({
-              isOpen: true,
-              title: t,
-              postId: "video-immersion",
-            })
-          }
-        />
-      )}
-
-      {/* MODALE DE SIGNALEMENT D'UN CONTENU */}
-      {reportModalPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-rose-300 animate-in fade-in zoom-in-95 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h4 className="font-serif font-bold text-sm text-thron-navy flex items-center gap-1.5">
-                <Flag className="w-4 h-4 text-rose-600" />
-                Signaler cette publication
-              </h4>
               <button
-                onClick={() => setReportModalPost(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                type="button"
+                onClick={() => setActiveStoryIndex(null)}
+                className="p-1.5 rounded-full bg-black/50 text-white hover:bg-black cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {!reportSent ? (
-              <div className="space-y-3 text-xs">
-                <p className="text-slate-600">
-                  Aidez la communauté à préserver la sacralité et le respect des traditions :
-                </p>
-                <div className="space-y-1.5">
-                  {[
-                    "Divulgation de secret sacré ou rituel réservé",
-                    "Manque de respect à un Hounnon ou Ancêtre",
-                    "Tentative d'arnaque ou fausse vente",
-                    "Propos haineux ou injurieux",
-                  ].map((mot, i) => (
-                    <label
-                      key={i}
-                      className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"
-                    >
-                      <input
-                        type="radio"
-                        name="reportReason"
-                        checked={reportReason === mot}
-                        onChange={() => setReportReason(mot)}
-                      />
-                      <span className="text-[11px] text-slate-700 font-medium">{mot}</span>
-                    </label>
-                  ))}
-                </div>
+            <div className="flex-1 flex items-center justify-center bg-black">
+              {stories[activeStoryIndex].mediaType === "video" ? (
+                <video
+                  src={stories[activeStoryIndex].mediaUrl}
+                  autoPlay
+                  playsInline
+                  controls
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <img
+                  src={stories[activeStoryIndex].mediaUrl}
+                  alt=""
+                  className="w-full h-full object-cover"
+                />
+              )}
+            </div>
 
-                <button
-                  onClick={() => {
-                    setReportSent(true);
-                    setTimeout(() => {
-                      setReportModalPost(null);
-                      setReportSent(false);
-                    }, 1500);
-                  }}
-                  className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow transition-colors cursor-pointer"
-                >
-                  Confirmer le signalement
-                </button>
+            {stories[activeStoryIndex].caption && (
+              <div className="p-4 bg-gradient-to-t from-black via-black/80 to-transparent text-white text-xs">
+                {stories[activeStoryIndex].caption}
               </div>
-            ) : (
-              <div className="text-center py-4 space-y-2">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                <p className="font-bold text-xs text-thron-navy">Signalement transmis aux modérateurs</p>
-              </div>
+            )}
+
+            {activeStoryIndex > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveStoryIndex(activeStoryIndex - 1)}
+                className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 text-white cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            {activeStoryIndex < stories.length - 1 && (
+              <button
+                type="button"
+                onClick={() => setActiveStoryIndex(activeStoryIndex + 1)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 text-white cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
             )}
           </div>
         </div>
       )}
 
-      {/* 10. MODALE IMMERSION VIDÉOS & DIRECTS PLEIN ÉCRAN */}
-      {videoImmersionOpen && (
-        <TogounVideoImmersionView
-          isOpen={videoImmersionOpen}
-          onClose={() => setVideoImmersionOpen(false)}
-        />
+      {/* ==================================================================== */}
+      {/* MODALE CRÉER UNE STORY                                               */}
+      {/* ==================================================================== */}
+      {showCreateStoryModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form
+            onSubmit={handlePublishStory}
+            className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-serif font-bold text-base text-[#0A1628]">Créer une Story</h3>
+              <button type="button" onClick={() => setShowCreateStoryModal(false)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <label className="block font-semibold text-slate-700">Photo ou Vidéo depuis votre appareil</label>
+              <input
+                type="file"
+                accept="image/*,video/*"
+                onChange={handleStoryFileChange}
+                className="w-full text-xs text-slate-600"
+              />
+              <label className="block font-semibold text-slate-700">Légende</label>
+              <input
+                type="text"
+                value={storyCaption}
+                onChange={(e) => setStoryCaption(e.target.value)}
+                placeholder="Ajoutez un message court..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-blue-600"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+            >
+              Publier la Story
+            </button>
+          </form>
+        </div>
       )}
+
+      {/* ==================================================================== */}
+      {/* MODALE CRÉER UNE PAGE                                                */}
+      {/* ==================================================================== */}
+      {showCreatePageModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form onSubmit={handleCreatePage} className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-serif font-bold text-base text-[#0A1628]">Créer une Page</h3>
+              <button type="button" onClick={() => setShowCreatePageModal(false)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <input
+                type="text"
+                value={newPageName}
+                onChange={(e) => setNewPageName(e.target.value)}
+                placeholder="Nom de la page (ex: Temple Alafia Porto-Novo)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+              <select
+                value={newPageCat}
+                onChange={(e) => setNewPageCat(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+              >
+                <option value="Temple & Lignée">Temple &amp; Lignée</option>
+                <option value="Musique & Chants">Musique &amp; Chants</option>
+                <option value="Association Communautaire">Association Communautaire</option>
+                <option value="Artisanat & Commerce">Artisanat &amp; Commerce</option>
+              </select>
+              <textarea
+                value={newPageDesc}
+                onChange={(e) => setNewPageDesc(e.target.value)}
+                rows={3}
+                placeholder="Description de la page..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+              Créer la Page
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODALE CRÉER UN GROUPE                                               */}
+      {/* ==================================================================== */}
+      {showCreateGroupModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateGroup} className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-serif font-bold text-base text-[#0A1628]">Créer un Groupe</h3>
+              <button type="button" onClick={() => setShowCreateGroupModal(false)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <input
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder="Nom du groupe"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+              <select
+                value={newGroupPrivacy}
+                onChange={(e) => setNewGroupPrivacy(e.target.value as "Public" | "Privé")}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+              >
+                <option value="Public">Public</option>
+                <option value="Privé">Privé</option>
+              </select>
+              <textarea
+                value={newGroupDesc}
+                onChange={(e) => setNewGroupDesc(e.target.value)}
+                rows={3}
+                placeholder="Objectif du groupe..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+              Créer le Groupe
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODALE CRÉER UNE ACTIVITÉ                                            */}
+      {/* ==================================================================== */}
+      {showCreateActivityModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateActivity} className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-serif font-bold text-base text-[#0A1628]">Créer une Activité</h3>
+              <button type="button" onClick={() => setShowCreateActivityModal(false)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <input
+                type="text"
+                value={newActTitle}
+                onChange={(e) => setNewActTitle(e.target.value)}
+                placeholder="Titre de l'activité ou cérémonie"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+              <input
+                type="text"
+                value={newActDate}
+                onChange={(e) => setNewActDate(e.target.value)}
+                placeholder="Date et heure (ex: Dimanche 14h00)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+              <input
+                type="text"
+                value={newActLoc}
+                onChange={(e) => setNewActLoc(e.target.value)}
+                placeholder="Lieu ou lien en ligne"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+              <textarea
+                value={newActDesc}
+                onChange={(e) => setNewActDesc(e.target.value)}
+                rows={3}
+                placeholder="Détails de l'activité..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+              Publier l&apos;Activité
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODALE PROFIL D'AUTEUR                                               */}
+      {/* ==================================================================== */}
+      {profilePreviewAuthor && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 border border-slate-200 text-center space-y-4">
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setProfilePreviewAuthor(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <img
+              src={profilePreviewAuthor.photo}
+              alt={profilePreviewAuthor.nom}
+              className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-blue-600"
+            />
+            <div>
+              <h3 className="font-serif font-bold text-lg text-[#0A1628]">{profilePreviewAuthor.nom}</h3>
+              <p className="text-xs font-semibold text-blue-600">{profilePreviewAuthor.grade}</p>
+              <p className="text-xs text-slate-500 mt-1">{profilePreviewAuthor.lignee}</p>
+              {profilePreviewAuthor.temple && (
+                <p className="text-[11px] text-slate-400">{profilePreviewAuthor.temple}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => toggleFollowAuthor(profilePreviewAuthor.nom)}
+              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {followedAuthors.has(profilePreviewAuthor.nom) ? (
+                <>
+                  <UserCheck className="w-4 h-4" /> Abonné
+                </>
+              ) : (
+                <>
+                  <UserPlus className="w-4 h-4" /> Suivre cet auteur
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE PARTAGE SOCIAL */}
+      <SocialShareModal
+        isOpen={shareModalData.isOpen}
+        onClose={() => setShareModalData({ ...shareModalData, isOpen: false })}
+        title={shareModalData.title}
+        onShareSuccess={() => {
+          if (shareModalData.postId) {
+            setPosts((prev) =>
+              prev.map((p) =>
+                p.id === shareModalData.postId ? { ...p, sharesCount: p.sharesCount + 1 } : p
+              )
+            );
+          }
+        }}
+      />
     </div>
   );
 };
