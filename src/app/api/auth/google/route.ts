@@ -113,7 +113,7 @@ export async function POST(request: Request) {
       const inserted = await queryNeon(
         `INSERT INTO utilisateurs
           (nom, prenom, sexe, email, telephone, role, type_compte, affiliation, photo_url, wallet_solde_fcfa, statut_validation)
-         VALUES ($1, $2, 'homme', $3, '', 'visitor', 'visiteur', 'Non-affilié', $4, 0, 'valide')
+         VALUES ($1, $2, 'homme', $3, NULL, 'visitor', 'visiteur', NULL, $4, 0, 'valide')
          RETURNING id, nom, prenom, sexe, email, telephone, role, type_compte, affiliation, grade_id, lignee_id, temple_id, wallet_solde_fcfa, photo_url`,
         [familyName, givenName, email, googlePicture]
       );
