@@ -111,11 +111,11 @@ export interface StoryItem {
 }
 
 const COLOR_GRADIENTS = [
-  "from-blue-600 via-indigo-700 to-purple-800",
+  "from-blue-600 via-blue-700 to-blue-800",
   "from-[#0A1628] via-[#1E3A8A] to-[#2563EB]",
   "from-emerald-600 to-teal-800",
   "from-[#050F26] via-[#0A2558] to-[#050F26]",
-  "from-rose-600 via-pink-600 to-purple-700",
+  "from-rose-600 via-blue-600 to-blue-700",
 ];
 
 const REACTIONS_MAP: Record<ReactionType, { label: string; emoji: string; color: string }> = {
@@ -764,7 +764,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
               if (onOpenVideoImmersion) onOpenVideoImmersion();
               else setVideoImmersionOpen(true);
             }}
-            className="px-3 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 animate-pulse"
+            className="px-3 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white text-xs font-black shadow-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 animate-pulse"
           >
             <Radio className="w-3.5 h-3.5" />
             <span>Vidéos & Lives</span>
@@ -1123,7 +1123,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                     onClick={() => videoInputRef.current?.click()}
                     className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
                   >
-                    <Video className="w-4 h-4 text-purple-600" />
+                    <Video className="w-4 h-4 text-blue-600" />
                     <span className="hidden sm:inline">Vidéo</span>
                   </button>
 
@@ -1153,7 +1153,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                     onClick={() => setShowPollCreator(!showPollCreator)}
                     className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
                   >
-                    <BarChart2 className="w-4 h-4 text-indigo-600" />
+                    <BarChart2 className="w-4 h-4 text-blue-600" />
                     <span className="hidden sm:inline">Sondage</span>
                   </button>
 
@@ -1163,7 +1163,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                     onClick={() => setShowBgSelector(!showBgSelector)}
                     className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors"
                   >
-                    <Palette className="w-4 h-4 text-pink-600" />
+                    <Palette className="w-4 h-4 text-blue-600" />
                     <span className="hidden sm:inline">Couleur</span>
                   </button>
                 </div>
@@ -1744,7 +1744,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
-                  <Video className="w-4 h-4 text-purple-400" />
+                  <Video className="w-4 h-4 text-blue-400" />
                   <span>Story Vidéo</span>
                 </button>
               </div>

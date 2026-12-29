@@ -42,6 +42,22 @@ const nextConfig = {
             key: "X-XSS-Protection",
             value: "1; mode=block",
           },
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://*.r2.dev https://*.r2.cloudflarestorage.com",
+              "media-src 'self' blob: data: https://*.r2.dev https://*.r2.cloudflarestorage.com https://commondatastorage.googleapis.com",
+              "connect-src 'self' https://*.agora.io https://*.edge.agora.io wss://*.agora.io wss://*.edge.agora.io https://*.r2.cloudflarestorage.com https://*.r2.dev",
+              "font-src 'self' data:",
+              "frame-ancestors 'self'",
+              "base-uri 'self'",
+              "form-action 'self'",
+              "upgrade-insecure-requests",
+            ].join("; "),
+          },
         ],
       },
     ];

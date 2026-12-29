@@ -7,6 +7,7 @@ import {
   SessionUser,
   UserRole,
   verifyPassword,
+  verifySameOrigin,
 } from "@/lib/auth";
 
 const ALLOWED_ROLES: Set<string> = new Set([
@@ -19,6 +20,13 @@ const ALLOWED_ROLES: Set<string> = new Set([
 
 export async function POST(request: Request) {
   try {
+    if (!verifySameOrigin(request)) {
+      return NextResponse.json(
+        { success: false, error: "Origine de requête non autorisée." },
+        { status: 403 }
+      );
+    }
+
     // 1. Protection anti force-brute (10 tentatives / 15 min par IP)
     const clientIp = getClientIp(request);
     const rate = checkRateLimit(clientIp, "auth_login", 10, 15 * 60 * 1000);

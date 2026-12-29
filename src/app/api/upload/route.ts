@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isR2Configured, getPresignedUploadUrl } from "@/lib/storage";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { getServerSession } from "@/lib/auth";
+import { getServerSession, verifySameOrigin } from "@/lib/auth";
 
 // Dossiers de destination autorisés dans le bucket
 const ALLOWED_FOLDERS = new Set([
@@ -36,6 +36,14 @@ const MIME_SIZE_LIMITS: Record<string, number> = {
 
 export async function POST(request: Request) {
   try {
+    // 0. Protection CSRF (vérification Same-Origin)
+    if (!verifySameOrigin(request)) {
+      return NextResponse.json(
+        { success: false, error: "Origine de requête non autorisée." },
+        { status: 403 }
+      );
+    }
+
     // 1. Contrôle du débit (Rate Limiting : max 20 requêtes par minute par IP)
     const clientIp = getClientIp(request);
     const rateCheck = checkRateLimit(clientIp, "upload", 20, 60 * 1000);

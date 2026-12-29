@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon, withTransaction } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { getServerSession, isValidUuid } from "@/lib/auth";
+import { getServerSession, isValidUuid, verifySameOrigin } from "@/lib/auth";
 
 // Types autorisés depuis le client (les recharges passent EXCLUSIVEMENT par webhook signé)
 const CLIENT_DEBIT_TYPES = new Set([
@@ -84,6 +84,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  // 0. Protection CSRF (vérification Same-Origin)
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json(
+      { success: false, error: "Origine de requête non autorisée." },
+      { status: 403 }
+    );
+  }
+
   // 1. Contrôle du débit (Rate Limiting)
   const clientIp = getClientIp(request);
   const rateCheck = checkRateLimit(clientIp, "wallet_tx", 20, 60 * 1000);

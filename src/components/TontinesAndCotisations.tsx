@@ -547,7 +547,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                       {c.titre}
                     </h4>
                     {c.isLibre && (
-                      <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
                         Montant Libre
                       </span>
                     )}

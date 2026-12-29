@@ -343,7 +343,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-              Découvrez la richesse théologique, les lignées séculaires et les temples vivants. Choisissez une lignée d'attache pour recevoir l'initiation, demander une consultation ou faire une offrande.
+              Consultez les lignées séculaires et les temples rattachés aux trois courants Thron. Choisissez une lignée d&apos;attache pour demander une initiation, réserver une consultation ou effectuer une offrande.
             </p>
 
             {/* LES 3 COURANTS */}

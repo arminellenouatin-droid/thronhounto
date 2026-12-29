@@ -287,17 +287,17 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
               <button
                 type="button"
                 onClick={() => setProfileType("chef_lignee")}
-                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-purple-600 bg-white hover:bg-purple-50/40 text-left transition-all group flex items-start gap-4 shadow-sm"
+                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-left transition-all group flex items-start gap-4 shadow-sm"
               >
-                <div className="w-11 h-11 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
                   <Crown className="w-6 h-6" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-sm text-thron-navy group-hover:text-purple-700">
+                    <h4 className="font-bold text-sm text-thron-navy group-hover:text-blue-700">
                       S'inscrire comme Chef de Lignée (Fondateur / Héritier)
                     </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
                       Trône & Siège
                     </span>
                   </div>
@@ -706,7 +706,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Retour
               </button>
-              <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">
                 Création de Lignée (Dignitaire)
               </span>
             </div>
@@ -743,7 +743,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   type="button"
                   onClick={() => setChefStatut("heritier")}
                   className={`py-2 text-xs font-bold rounded-xl border ${
-                    chefStatut === "heritier" ? "border-purple-600 bg-purple-50 text-purple-800" : "border-slate-200"
+                    chefStatut === "heritier" ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200"
                   }`}
                 >
                   Héritier du Trône
@@ -752,7 +752,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   type="button"
                   onClick={() => setChefStatut("fondateur")}
                   className={`py-2 text-xs font-bold rounded-xl border ${
-                    chefStatut === "fondateur" ? "border-purple-600 bg-purple-50 text-purple-800" : "border-slate-200"
+                    chefStatut === "fondateur" ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200"
                   }`}
                 >
                   Fondateur de la lignée
@@ -841,7 +841,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 px-4 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-2"
+              className="w-full py-3 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-2"
             >
               <span>Enregistrer et créer la Lignée</span>
               <Crown className="w-4 h-4 text-blue-200" />

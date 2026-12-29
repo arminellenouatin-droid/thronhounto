@@ -829,7 +829,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       <div className="pt-1">
                         <button
                           onClick={() => setActiveAgoraLive(item)}
-                          className="px-4 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white font-black text-xs shadow-xl flex items-center gap-2 cursor-pointer transition-all active:scale-95 border border-white/20 animate-pulse"
+                          className="px-4 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-black text-xs shadow-xl flex items-center gap-2 cursor-pointer transition-all active:scale-95 border border-white/20 animate-pulse"
                         >
                           <Radio className="w-4 h-4" />
                           <span>Rejoindre le Direct Agora</span>

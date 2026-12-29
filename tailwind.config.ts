@@ -41,8 +41,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        serif: ["Georgia", "Cambria", "serif"],
+        serif: ["var(--font-serif)", "Georgia", "Cambria", "serif"],
         sans: [
+          "var(--font-sans)",
           "system-ui",
           "-apple-system",
           "BlinkMacSystemFont",
@@ -53,11 +54,10 @@ const config: Config = {
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
       },
       boxShadow: {
-        sacred: "0 10px 30px -5px rgba(10, 22, 40, 0.08)",
-        gold: "0 8px 25px -4px rgba(37, 99, 235, 0.20)",
-        subtle: "0 2px 10px rgba(0, 0, 0, 0.04)",
-        card: "0 4px 20px -2px rgba(10, 22, 40, 0.05)",
-        glowBlue: "0 0 20px rgba(37, 99, 235, 0.35)",
+        sacred: "0 8px 24px -6px rgba(10, 22, 40, 0.08)",
+        gold: "0 6px 18px -4px rgba(37, 99, 235, 0.16)",
+        subtle: "0 1px 4px rgba(10, 22, 40, 0.05)",
+        card: "0 4px 16px -2px rgba(10, 22, 40, 0.06)",
       },
       transitionTimingFunction: {
         "out-custom": "cubic-bezier(0.23, 1, 0.32, 1)",

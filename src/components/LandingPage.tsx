@@ -99,7 +99,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </h1>
 
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-            Découvrez THRON HOUNTO : l'arbre généalogique spirituel tactile, le réseau social
+            THRON HOUNTO réunit l&apos;arbre généalogique spirituel tactile, le réseau social
             Togoun, le fil vidéo Tognon, la messagerie Atinsa, les tontines, cotisations et la
             marketplace réservée aux dignitaires initiés.
           </p>

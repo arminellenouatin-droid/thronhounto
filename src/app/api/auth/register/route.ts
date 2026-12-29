@@ -7,12 +7,20 @@ import {
   setSessionCookie,
   SessionUser,
   UserRole,
+  verifySameOrigin,
 } from "@/lib/auth";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
   try {
+    if (!verifySameOrigin(request)) {
+      return NextResponse.json(
+        { success: false, error: "Origine de requête non autorisée." },
+        { status: 403 }
+      );
+    }
+
     // 1. Rate limiting strict sur l'inscription (10 req / 15 min par IP)
     const clientIp = getClientIp(request);
     const rate = checkRateLimit(clientIp, "auth_register", 10, 15 * 60 * 1000);
