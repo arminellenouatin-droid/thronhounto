@@ -1,0 +1,126 @@
+import { NextResponse } from "next/server";
+import { isDatabaseConfigured, queryNeon } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { getServerSession, verifySameOrigin } from "@/lib/auth";
+
+let storiesTableEnsured = false;
+
+async function ensureStoriesTable() {
+  if (!isDatabaseConfigured || storiesTableEnsured) return;
+  try {
+    await queryNeon(`
+      CREATE TABLE IF NOT EXISTS togoun_stories (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        author_id VARCHAR(100) NOT NULL,
+        author_nom VARCHAR(180) NOT NULL,
+        author_photo TEXT,
+        media_url TEXT NOT NULL,
+        media_type VARCHAR(20) DEFAULT 'image',
+        caption TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    storiesTableEnsured = true;
+  } catch (err: any) {
+    console.error("Notice ensureStoriesTable:", err?.message || err);
+  }
+}
+
+export async function GET() {
+  if (!isDatabaseConfigured) {
+    return NextResponse.json({ success: true, stories: [] });
+  }
+  try {
+    await ensureStoriesTable();
+    const res = await queryNeon(
+      `SELECT id, author_nom, author_photo, media_url, media_type, caption, created_at
+       FROM togoun_stories
+       WHERE created_at >= NOW() - INTERVAL '48 hours'
+       ORDER BY created_at DESC
+       LIMIT 30`
+    );
+    return NextResponse.json({ success: true, stories: res.rows || [] });
+  } catch (error: any) {
+    console.error("Erreur GET /api/stories:", error?.message || error);
+    return NextResponse.json({ success: true, stories: [] });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!verifySameOrigin(request)) {
+      return NextResponse.json(
+        { success: false, error: "Origine de requête non autorisée." },
+        { status: 403 }
+      );
+    }
+
+    const clientIp = getClientIp(request);
+    const rate = checkRateLimit(clientIp, "togoun_story", 20, 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Trop de stories rapprochées. Veuillez patienter." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      );
+    }
+
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json(
+        { success: false, error: "Connexion requise pour publier une Story." },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const caption = String(body.caption || "").trim().slice(0, 300);
+    const mediaType = body.mediaType === "video" ? "video" : "image";
+    const rawMediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl.trim() : "";
+
+    const isValidUrl =
+      rawMediaUrl.startsWith("https://") ||
+      rawMediaUrl.startsWith("/") ||
+      (rawMediaUrl.startsWith("data:image/") && rawMediaUrl.length < 1_800_000);
+
+    if (!isValidUrl) {
+      return NextResponse.json(
+        { success: false, error: "Veuillez sélectionner une image ou une vidéo valide pour votre Story." },
+        { status: 400 }
+      );
+    }
+
+    if (isDatabaseConfigured) {
+      await ensureStoriesTable();
+      const inserted = await queryNeon(
+        `INSERT INTO togoun_stories
+          (author_id, author_nom, author_photo, media_url, media_type, caption)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id, created_at`,
+        [
+          session.id,
+          `${session.prenom} ${session.nom}`,
+          session.photoUrl || null,
+          rawMediaUrl,
+          mediaType,
+          caption || "Moment partagé sur Togoun thronton",
+        ]
+      );
+      return NextResponse.json(
+        {
+          success: true,
+          id: inserted.rows[0]?.id,
+          createdAt: inserted.rows[0]?.created_at,
+        },
+        { status: 201 }
+      );
+    }
+
+    return NextResponse.json({ success: true, id: `st-${Date.now()}` }, { status: 201 });
+  } catch (error: any) {
+    console.error("Erreur POST /api/stories:", error?.message || error);
+    return NextResponse.json(
+      { success: false, error: "Impossible d'enregistrer votre Story." },
+      { status: 500 }
+    );
+  }
+}

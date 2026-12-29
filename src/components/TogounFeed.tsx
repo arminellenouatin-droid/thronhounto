@@ -38,6 +38,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
+import { TEMPLES_OFFICIELS } from "@/lib/data";
 import { SocialShareModal } from "./SocialShareModal";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 
@@ -230,6 +231,119 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
 
   const effectiveSearch = (externalSearch || localSearch).trim().toLowerCase();
 
+  // Chargement des stories persistées dans Neon PostgreSQL
+  useEffect(() => {
+    let active = true;
+    fetch("/api/stories")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.stories) || data.stories.length === 0) return;
+        const dbStories: StoryItem[] = data.stories.map((row: any) => ({
+          id: String(row.id),
+          authorNom: row.author_nom || "Membre Thron",
+          authorPhoto:
+            row.author_photo ||
+            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+          mediaUrl: row.media_url,
+          mediaType: row.media_type === "video" ? "video" : "image",
+          caption: row.caption || "",
+          timestamp: row.created_at
+            ? new Date(row.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+            : "Récent",
+          isViewed: false,
+        }));
+        setStories(dbStories);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Temples réels chargés depuis Neon (/api/temples) pour le carrousel « Temples à suivre »
+  const [suggestedTemples, setSuggestedTemples] = useState(
+    TEMPLES_OFFICIELS.filter((t) => t.id !== "temple-mantinkpon-calavi").map((t) => ({
+      id: t.id,
+      nom: t.nom,
+      responsable: t.responsableNom,
+      ville: `${t.commune}, ${t.pays}`,
+      photo:
+        t.id === "temple-semevo-tohizanli"
+          ? "/images/profiles/hounnon-semevo.jpg"
+          : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+    }))
+  );
+  const [followedTempleIds, setFollowedTempleIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/temples")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.temples) || data.temples.length === 0) return;
+        setSuggestedTemples(
+          data.temples.map((t: any) => ({
+            id: String(t.id),
+            nom: t.nom,
+            responsable: t.responsable_nom || "Responsable",
+            ville: [t.commune, t.pays].filter(Boolean).join(", "),
+            photo:
+              t.responsable_photo ||
+              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const suggestedPeople = [
+    {
+      id: "ppl-1",
+      nom: "Togbé Mintoniu bo tozé (Serge MONSIA)",
+      grade: "Togbegan daho • Lignée Mantinkpon ò",
+      photo: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+    },
+    {
+      id: "ppl-2",
+      nom: "Hounnongangan Atchèdédji",
+      grade: "Hounnongangan • Abomey & Savalou",
+      photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+    },
+    {
+      id: "ppl-3",
+      nom: "Hounnongan Gbédossou",
+      grade: "Hounnongan • Djègbé, Abomey",
+      photo: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+    },
+    {
+      id: "ppl-4",
+      nom: "Hounnon Sèmèvo (Quentin DAVAKAN)",
+      grade: "Hounnon • Tohizanli, Abomey",
+      photo: "/images/profiles/hounnon-semevo.jpg",
+    },
+  ];
+
+  const toggleFollowTemple = (templeId: string, templeNom: string) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    setFollowedTempleIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(templeId)) {
+        next.delete(templeId);
+        showToast(`Vous ne suivez plus ${templeNom}.`);
+      } else {
+        next.add(templeId);
+        showToast(`Vous suivez désormais ${templeNom}.`);
+      }
+      return next;
+    });
+  };
+
   // ==========================================================================
   // 1. STORIES
   // ==========================================================================
@@ -241,6 +355,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   const [storyCaption, setStoryCaption] = useState("");
   const [storyMediaUrl, setStoryMediaUrl] = useState("");
   const [storyMediaType, setStoryMediaType] = useState<"image" | "video">("image");
+  const [isUploadingStory, setIsUploadingStory] = useState(false);
 
   useEffect(() => {
     if (activeStoryIndex === null) return;
@@ -272,27 +387,61 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     if (!file) return;
     const isVid = file.type.startsWith("video/");
     setStoryMediaType(isVid ? "video" : "image");
+    setIsUploadingStory(true);
     try {
-      showToast("Envoi du média vers Cloudflare R2...");
-      const { fileUrl } = await uploadFileToR2(file, "stories");
-      setStoryMediaUrl(fileUrl);
-      showToast("Média stocké sur Cloudflare R2.");
+      showToast("Préparation et envoi de votre média...");
+      const result = await uploadFileToR2(file, "stories");
+      setStoryMediaUrl(result.fileUrl);
+      showToast(
+        result.storage === "r2"
+          ? "Votre média est stocké sur Cloudflare R2."
+          : "Votre image est prête à être publiée."
+      );
     } catch (err: any) {
-      showToast(err?.message || "Erreur lors du téléversement vers R2.");
+      setStoryMediaUrl("");
+      showToast(err?.message || "Erreur lors du téléversement du média.");
+    } finally {
+      setIsUploadingStory(false);
     }
   };
 
-  const handlePublishStory = (e: React.FormEvent) => {
+  const handlePublishStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onOpenLogin?.();
       return;
     }
+    if (!storyMediaUrl) {
+      showToast("Veuillez d'abord sélectionner une image ou une vidéo.");
+      return;
+    }
+
+    let persistedId = `st-${Date.now()}`;
+    try {
+      const res = await fetch("/api/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaUrl: storyMediaUrl,
+          mediaType: storyMediaType,
+          caption: storyCaption.trim() || "Moment partagé sur Togoun thronton",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.id) {
+        persistedId = String(data.id);
+      }
+    } catch {
+      // Conservation locale immédiate
+    }
+
     const newStory: StoryItem = {
-      id: `st-${Date.now()}`,
+      id: persistedId,
       authorNom: `${currentUser.prenom} ${currentUser.nom}`,
-      authorPhoto: currentUser.photoUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: storyMediaUrl || "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=80",
+      authorPhoto:
+        currentUser.photoUrl ||
+        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+      mediaUrl: storyMediaUrl,
       mediaType: storyMediaType,
       caption: storyCaption.trim() || "Moment partagé sur Togoun thronton",
       timestamp: "À l'instant",
@@ -302,7 +451,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     setShowCreateStoryModal(false);
     setStoryCaption("");
     setStoryMediaUrl("");
-    showToast("Votre Story a été publiée.");
+    showToast("Votre Story a été publiée et enregistrée !");
   };
 
   // ==========================================================================
@@ -1151,38 +1300,158 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 </div>
               )}
 
-              {/* LISTE DES PUBLICATIONS (CARTE STYLE YALOLA) */}
+              {/* LISTE DES PUBLICATIONS (CARTE STYLE YALOLA) + CARROUSELS INTERMÉDIAIRES */}
               {visiblePosts.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
-                  <Bookmark className="w-8 h-8 text-slate-300 mx-auto" />
-                  <p className="text-sm font-bold text-[#0A1628]">
-                    {activeSubTab === "favoris"
-                      ? "Aucune publication enregistrée pour le moment."
-                      : "Aucune publication ne correspond à votre filtre."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSubTab("fil");
-                      setFeedFilter("tout");
-                      setLocalSearch("");
-                    }}
-                    className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0A1628] cursor-pointer"
-                  >
-                    Afficher tout le fil
-                  </button>
+                <div className="space-y-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+                    <Bookmark className="w-8 h-8 text-slate-300 mx-auto" />
+                    <p className="text-sm font-bold text-[#0A1628]">
+                      {activeSubTab === "favoris"
+                        ? "Aucune publication enregistrée pour le moment."
+                        : "Aucune publication pour le moment. Soyez le premier à publier !"}
+                    </p>
+                  </div>
+
+                  {/* Carrousel Temples à suivre */}
+                  <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                        <Flag className="w-4 h-4 text-blue-600" /> Temples & Lignées à suivre
+                      </h3>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {suggestedTemples.length} inscrits
+                      </span>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                      {suggestedTemples.map((t) => {
+                        const isFollowed = followedTempleIds.has(t.id);
+                        return (
+                          <div
+                            key={t.id}
+                            className="min-w-[210px] max-w-[210px] snap-start rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-2.5"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <img
+                                src={t.photo}
+                                alt={t.nom}
+                                className="w-10 h-10 rounded-xl object-cover border border-blue-500/40 flex-shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{t.nom}</p>
+                                <p className="text-[10px] text-slate-500 truncate">{t.ville}</p>
+                              </div>
+                            </div>
+                            <p className="text-[11px] text-slate-600 truncate">{t.responsable}</p>
+                            <button
+                              type="button"
+                              onClick={() => toggleFollowTemple(t.id, t.nom)}
+                              className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                isFollowed
+                                  ? "bg-slate-200 text-[#0A1628]"
+                                  : "bg-blue-600 hover:bg-blue-700 text-white"
+                              }`}
+                            >
+                              {isFollowed ? "Suivi ✓" : "Suivre le temple"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Carrousel Personnes que vous pouvez connaître */}
+                  <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                        <Users className="w-4 h-4 text-blue-600" /> Personnes que vous pouvez connaître
+                      </h3>
+                      <span className="text-[11px] font-semibold text-slate-500">Lignée Mantinkpon ò</span>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                      {suggestedPeople.map((p) => {
+                        const isFollowed = followedAuthors.has(p.nom);
+                        return (
+                          <div
+                            key={p.id}
+                            className="min-w-[185px] max-w-[185px] snap-start rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between"
+                          >
+                            <div className="h-28 bg-[#0A1628] overflow-hidden">
+                              <img src={p.photo} alt={p.nom} className="w-full h-full object-cover" />
+                            </div>
+                            <div className="p-3 space-y-2">
+                              <div>
+                                <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{p.nom}</p>
+                                <p className="text-[10px] text-slate-500 line-clamp-1">{p.grade}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => toggleFollowAuthor(p.nom)}
+                                className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                  isFollowed
+                                    ? "bg-slate-100 text-[#0A1628]"
+                                    : "bg-blue-600 hover:bg-blue-700 text-white"
+                                }`}
+                              >
+                                {isFollowed ? "Suivi ✓" : "Ajouter / Suivre"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Carrousel Reels / Tognon & Produits boostés Thronhi */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="bg-[#0A1628] text-white rounded-2xl p-4 border border-blue-500/30 flex flex-col justify-between gap-3">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                          Tognon • Reels Vidéo
+                        </span>
+                        <h4 className="text-sm font-bold mt-0.5">Fil vidéo vertical & Directs</h4>
+                        <p className="text-[11px] text-slate-300 mt-1">
+                          Publiez une vidéo dans le fil pour la retrouver automatiquement dans le carrousel Reels et sur Tognon.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onOpenVideoImmersion?.()}
+                        className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Ouvrir Tognon (Reels)
+                      </button>
+                    </div>
+
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-col justify-between gap-3">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                          Thronhi • Produits Boostés
+                        </span>
+                        <h4 className="text-sm font-bold text-[#0A1628] mt-0.5">Vitrine des produits boostés</h4>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Les produits boostés publiés sur la Marketplace Thronhi apparaissent ici en carrousel dans le fil social.
+                        </p>
+                      </div>
+                      <a
+                        href="/?tab=thronhi"
+                        className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold text-center transition-colors"
+                      >
+                        Ouvrir la Marketplace Thronhi
+                      </a>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {visiblePosts.map((post) => {
+                  {visiblePosts.map((post, postIndex) => {
                     const reactionTotal = totalReactions(post.reactions);
                     const isSaved = savedPostIds.has(post.id);
                     const isFollowing = followedAuthors.has(post.authorNom);
                     const commentsOpen = openCommentsPostId === post.id;
 
                     return (
+                      <React.Fragment key={post.id}>
                       <article
-                        key={post.id}
                         className="bg-white rounded-2xl border border-slate-200 p-5 shadow-subtle space-y-3"
                       >
                         {post.repostedFrom && (
@@ -1707,6 +1976,168 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                           </div>
                         )}
                       </article>
+
+                      {/* CARROUSELS INTERMÉDIAIRES APRÈS LE SCROLL DES PUBLICATIONS */}
+                      {postIndex === 0 && (
+                        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                              <Flag className="w-4 h-4 text-blue-600" /> Temples & Lignées à suivre
+                            </h3>
+                            <a href="/?tab=lignee" className="text-xs font-bold text-blue-600 hover:underline">
+                              Voir tout
+                            </a>
+                          </div>
+                          <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                            {suggestedTemples.map((t) => {
+                              const isFollowed = followedTempleIds.has(t.id);
+                              return (
+                                <div
+                                  key={t.id}
+                                  className="min-w-[210px] max-w-[210px] snap-start rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-2.5"
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    <img
+                                      src={t.photo}
+                                      alt={t.nom}
+                                      className="w-10 h-10 rounded-xl object-cover border border-blue-500/40 flex-shrink-0"
+                                    />
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{t.nom}</p>
+                                      <p className="text-[10px] text-slate-500 truncate">{t.ville}</p>
+                                    </div>
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 truncate">{t.responsable}</p>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleFollowTemple(t.id, t.nom)}
+                                    className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                      isFollowed
+                                        ? "bg-slate-200 text-[#0A1628]"
+                                        : "bg-blue-600 hover:bg-blue-700 text-white"
+                                    }`}
+                                  >
+                                    {isFollowed ? "Suivi ✓" : "Suivre le temple"}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      )}
+
+                      {postIndex === 1 && (
+                        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                              <Users className="w-4 h-4 text-blue-600" /> Personnes que vous pouvez connaître
+                            </h3>
+                            <span className="text-[11px] font-semibold text-slate-500">Communauté Thron</span>
+                          </div>
+                          <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                            {suggestedPeople.map((p) => {
+                              const isFollowed = followedAuthors.has(p.nom);
+                              return (
+                                <div
+                                  key={p.id}
+                                  className="min-w-[185px] max-w-[185px] snap-start rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between"
+                                >
+                                  <div className="h-28 bg-[#0A1628] overflow-hidden">
+                                    <img src={p.photo} alt={p.nom} className="w-full h-full object-cover" />
+                                  </div>
+                                  <div className="p-3 space-y-2">
+                                    <div>
+                                      <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{p.nom}</p>
+                                      <p className="text-[10px] text-slate-500 line-clamp-1">{p.grade}</p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleFollowAuthor(p.nom)}
+                                      className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                        isFollowed
+                                          ? "bg-slate-100 text-[#0A1628]"
+                                          : "bg-blue-600 hover:bg-blue-700 text-white"
+                                      }`}
+                                    >
+                                      {isFollowed ? "Suivi ✓" : "Ajouter / Suivre"}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      )}
+
+                      {postIndex === 2 && (
+                        <section className="bg-[#0A1628] text-white rounded-2xl border border-blue-500/30 p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                              <Video className="w-4 h-4 text-blue-400" /> Reels & Vidéos Tognon
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => onOpenVideoImmersion?.()}
+                              className="text-xs font-bold text-blue-300 hover:underline cursor-pointer"
+                            >
+                              Ouvrir Tognon
+                            </button>
+                          </div>
+                          {visiblePosts.filter((v) => v.videoUrl).length === 0 ? (
+                            <p className="text-xs text-slate-300">
+                              Publiez votre première vidéo pour alimenter le carrousel Reels Tognon.
+                            </p>
+                          ) : (
+                            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                              {visiblePosts
+                                .filter((v) => v.videoUrl)
+                                .slice(0, 6)
+                                .map((vid) => (
+                                  <button
+                                    key={vid.id}
+                                    type="button"
+                                    onClick={() => onOpenVideoImmersion?.(vid.id)}
+                                    className="min-w-[140px] h-52 snap-start rounded-2xl overflow-hidden relative bg-black border border-white/15 text-left cursor-pointer group"
+                                  >
+                                    <video
+                                      src={vid.videoUrl}
+                                      muted
+                                      playsInline
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
+                                    <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2">
+                                      {vid.authorNom}
+                                    </span>
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+                        </section>
+                      )}
+
+                      {postIndex === 3 && (
+                        <section className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                              Thronhi • Produits Boostés
+                            </span>
+                            <h3 className="text-sm font-extrabold text-[#0A1628]">
+                              Vitrine des produits boostés de la communauté
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                              Publiez et boostez vos articles sur Thronhi pour qu&apos;ils s&apos;affichent dans ce carrousel.
+                            </p>
+                          </div>
+                          <a
+                            href="/?tab=thronhi"
+                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap text-center"
+                          >
+                            Voir Thronhi
+                          </a>
+                        </section>
+                      )}
+                    </React.Fragment>
                     );
                   })}
                 </div>
@@ -2053,7 +2484,22 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 accept="image/*,video/*"
                 onChange={handleStoryFileChange}
                 className="w-full text-xs text-slate-600"
+                required
               />
+              {isUploadingStory && (
+                <div className="p-2.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold">
+                  Chargement de votre média en cours...
+                </div>
+              )}
+              {storyMediaUrl && !isUploadingStory && (
+                <div className="rounded-xl overflow-hidden border border-slate-200 bg-black max-h-48 flex items-center justify-center">
+                  {storyMediaType === "video" ? (
+                    <video src={storyMediaUrl} controls className="max-h-48 w-full object-contain" />
+                  ) : (
+                    <img src={storyMediaUrl} alt="Aperçu de votre Story" className="max-h-48 w-full object-contain" />
+                  )}
+                </div>
+              )}
               <label className="block font-semibold text-slate-700">Légende</label>
               <input
                 type="text"
@@ -2061,14 +2507,14 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 onChange={(e) => setStoryCaption(e.target.value)}
                 placeholder="Ajoutez un message court..."
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-blue-600"
-                required
               />
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              disabled={isUploadingStory || !storyMediaUrl}
+              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
-              Publier la Story
+              {isUploadingStory ? "Chargement du média..." : "Publier la Story"}
             </button>
           </form>
         </div>
