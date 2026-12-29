@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { SUBSCRIPTION_PLANS, SubscriptionPlan } from "@/lib/data";
 import { VoiceGuideButton } from "./VoiceGuideButton";
+import { useLocaleCurrency } from "@/lib/localeCurrency";
 
 interface Transaction {
   id: string;
@@ -49,17 +50,39 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
   currentGrade = "Togbegan daho",
   onBalanceUpdate,
 }) => {
-  // Solde dynamique du wallet synchronisé avec l'API serveur /api/wallet
+  // Solde dynamique du wallet synchronisé avec l'API serveur /api/wallet et /api/subscriptions
+  const { formatPrice } = useLocaleCurrency();
   const [balance, setBalance] = useState<number>(initialBalance);
+  const [isLifetimeExempt, setIsLifetimeExempt] = useState<boolean>(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<"active" | "inactive" | "lifetime_exempt">("inactive");
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/wallet")
+    fetch("/api/wallet", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data?.success && typeof data.soldeFCFA === "number") {
           setBalance(data.soldeFCFA);
           onBalanceUpdate?.(data.soldeFCFA);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/subscriptions", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success) return;
+        setIsLifetimeExempt(Boolean(data.isLifetimeExempt));
+        setSubscriptionStatus(data.status || "inactive");
+        if (data.plan === "Togounkpevi" || data.plan === "Togoundaho" || data.plan === "Assiata") {
+          setActivePlanId(data.plan);
+        }
+        if (data.isLifetimeExempt) {
+          setNextBillingDate("Exonéré à vie (0 F)");
+        } else if (data.expiresAt) {
+          setNextBillingDate(new Date(data.expiresAt).toLocaleDateString("fr-FR"));
+        } else {
+          setNextBillingDate("Aucun abonnement actif");
         }
       })
       .catch(() => {});
@@ -190,29 +213,35 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
     }
   };
 
-  // Changement de formule d'abonnement (reliée à POST /api/wallet)
+  // Changement de formule d'abonnement (relié au serveur sécurisé POST /api/subscriptions)
   const handleSelectPlan = async (plan: SubscriptionPlan) => {
+    if (isLifetimeExempt) {
+      setPaymentSuccessNotice("Votre compte fondateur est déjà exonéré d'abonnement à vie (Formule Assiata illimitée).");
+      setPlanChangeModalOpen(false);
+      setTimeout(() => setPaymentSuccessNotice(null), 5000);
+      return;
+    }
+
     const cost = billingCycle === "mensuel" ? plan.prixMoisFCFA : plan.prixAnFCFA;
     if (balance < cost) {
-      setWithdrawNotice(`Solde insuffisant (${balance.toLocaleString("fr-FR")} F CFA). Rechargez au moins ${cost.toLocaleString("fr-FR")} F CFA.`);
+      setWithdrawNotice(`Solde insuffisant (${formatPrice(balance)}). Rechargez au moins ${formatPrice(cost)}.`);
       return;
     }
 
     const ref = `SUB-${plan.id.toUpperCase()}-${Date.now()}`;
     try {
-      const res = await fetch("/api/wallet", {
+      const res = await fetch("/api/subscriptions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type: "abonnement_lignee",
-          montant: cost,
-          reference: ref,
-          description: `Abonnement ${plan.nom} (${billingCycle})`,
+          action: "subscribe",
+          planId: plan.id,
+          cycle: billingCycle,
         }),
       });
       const data = await res.json();
-      if (!res.ok && res.status !== 503) {
-        setWithdrawNotice(data.error || "Erreur lors de la souscription.");
+      if (!res.ok || !data?.success) {
+        setWithdrawNotice(data?.error || "Erreur lors de la souscription.");
         return;
       }
       const nextBal = typeof data.soldeApresFCFA === "number" ? data.soldeApresFCFA : balance - cost;
@@ -221,7 +250,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
         reference: ref,
         date: "À l'instant",
         type: "abonnement",
-        label: `Souscription Formule Lignée ${plan.nom} (${billingCycle})`,
+        label: `Souscription Formule ${plan.nom} (${billingCycle})`,
         montantBrut: cost,
         commission8pct: 0,
         montantNet: -cost,
@@ -230,10 +259,14 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
       };
       setBalance(nextBal);
       setActivePlanId(plan.id);
+      setSubscriptionStatus("active");
+      if (data.expiresAt) {
+        setNextBillingDate(new Date(data.expiresAt).toLocaleDateString("fr-FR"));
+      }
       setLedger([newTx, ...ledger]);
       onBalanceUpdate?.(nextBal);
       setPlanChangeModalOpen(false);
-      setPaymentSuccessNotice(`Formule ${plan.nom} activée pour ${ligneeName} (Réf. ${ref}).`);
+      setPaymentSuccessNotice(data.message || `Formule ${plan.nom} activée !`);
       setTimeout(() => setPaymentSuccessNotice(null), 5000);
     } catch {
       setWithdrawNotice("Erreur de communication avec le serveur.");
@@ -242,47 +275,46 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
 
   // Souscription à l'Option API privée (100 000 F CFA)
   const handleSubscribePrivateApi = async () => {
-    if (balance < 100000) {
-      setWithdrawNotice(`Solde insuffisant : 100 000 F CFA requis (actuel : ${balance.toLocaleString("fr-FR")} F).`);
+    if (!isLifetimeExempt && balance < 100000) {
+      setWithdrawNotice(`Solde insuffisant : ${formatPrice(100000)} requis (actuel : ${formatPrice(balance)}).`);
       return;
     }
 
     const ref = `API-PRIV-${Date.now()}`;
     try {
-      await fetch("/api/wallet", {
+      const res = await fetch("/api/subscriptions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "abonnement_lignee",
-          montant: 100000,
-          reference: ref,
-          description: "Option API privée de paiement Lignée Assiata",
-        }),
+        body: JSON.stringify({ action: "private_api_option" }),
       });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setWithdrawNotice(data?.error || "Impossible d'activer l'option API privée.");
+        return;
+      }
+      const newBal = typeof data.soldeApresFCFA === "number" ? data.soldeApresFCFA : balance;
+      const newTx: Transaction = {
+        id: `tx-${Date.now()}`,
+        reference: ref,
+        date: "À l'instant",
+        type: "abonnement",
+        label: "Frais d'accès API Privée de Paiement Lignée Assiata",
+        montantBrut: isLifetimeExempt ? 0 : 100000,
+        commission8pct: 0,
+        montantNet: isLifetimeExempt ? 0 : -100000,
+        soldeApres: newBal,
+        statut: "succes",
+      };
+
+      setBalance(newBal);
+      setHasPrivateApiOption(true);
+      setLedger([newTx, ...ledger]);
+      onBalanceUpdate?.(newBal);
+      setPaymentSuccessNotice(data.message || "Option API privée débloquée pour votre lignée.");
+      setTimeout(() => setPaymentSuccessNotice(null), 5000);
     } catch {
-      // fallback
+      setWithdrawNotice("Erreur de communication avec le serveur.");
     }
-
-    const newBal = balance - 100000;
-    const newTx: Transaction = {
-      id: `tx-${Date.now()}`,
-      reference: ref,
-      date: "À l'instant",
-      type: "abonnement",
-      label: "Frais d'accès API Privée de Paiement Lignée Assiata",
-      montantBrut: 100000,
-      commission8pct: 0,
-      montantNet: -100000,
-      soldeApres: newBal,
-      statut: "succes",
-    };
-
-    setBalance(newBal);
-    setHasPrivateApiOption(true);
-    setLedger([newTx, ...ledger]);
-    onBalanceUpdate?.(newBal);
-    setPaymentSuccessNotice("Option API privée débloquée pour votre lignée.");
-    setTimeout(() => setPaymentSuccessNotice(null), 5000);
   };
 
   const activePlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId) || SUBSCRIPTION_PLANS[2];
@@ -301,6 +333,47 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
         <div className="bg-blue-50 border border-blue-300 text-thron-blue p-4 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm animate-fade-in">
           <Clock className="w-5 h-5 text-thron-blue flex-shrink-0" />
           <span>{withdrawNotice}</span>
+        </div>
+      )}
+
+      {/* STATUT D'ABONNEMENT SAAS RÉEL (EXONÉRÉ À VIE VS ABONNEMENT PAYANT) */}
+      {isLifetimeExempt ? (
+        <div className="bg-[#0A1628] border border-blue-500/40 text-white p-4 rounded-2xl text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-blue-400 flex-shrink-0" />
+            <div>
+              <p className="font-extrabold text-sm">Compte Fondateur — Exonéré d&apos;abonnement à vie</p>
+              <p className="text-[11px] text-blue-200">
+                Accès illimité à la formule <strong>Assiata</strong> et à tous les outils SaaS sans facturation d&apos;abonnement.
+              </p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-blue-600 text-white font-extrabold text-[11px]">
+            Assiata • À vie (0 F)
+          </span>
+        </div>
+      ) : (
+        <div className="bg-blue-50 border border-blue-200 text-[#0A1628] p-4 rounded-2xl text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-5 h-5 text-blue-600 flex-shrink-0" />
+            <div>
+              <p className="font-extrabold text-sm">
+                {subscriptionStatus === "active"
+                  ? `Abonnement actif : Formule ${activePlanId} (valide jusqu'au ${nextBillingDate})`
+                  : "Abonnement SaaS requis pour débloquer les outils de temple & lignée"}
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Choisissez Togounkpevi ({formatPrice(5000)}/mois), Togoundaho ({formatPrice(10000)}/mois) ou Assiata ({formatPrice(20000)}/mois).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPlanChangeModalOpen(true)}
+            className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer"
+          >
+            {subscriptionStatus === "active" ? "Changer de formule" : "Souscrire maintenant"}
+          </button>
         </div>
       )}
 
