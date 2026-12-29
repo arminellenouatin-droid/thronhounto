@@ -53,50 +53,7 @@ export const AgendaAndCeremonies: React.FC<{
     setTimeout(() => setToastMsg(null), 2800);
   };
 
-  const [ceremonies, setCeremonies] = useState<Ceremony[]>([
-    {
-      id: "cer-1",
-      nom: "Grande Cérémonie d'Atinkindoudou",
-      type: "Atinkindoudou",
-      date: "Dimanche prochain",
-      heure: "09:30 - 15:00",
-      lieu: "Temple Principal Mantinkpon ò, Abomey-Calavi",
-      lignee: "Lignée Mantinkpon ò",
-      officiant: "Togbé Mintoniu bo tozé",
-      description: "Consécration des nouveaux enfants spirituels (Hounvi), purification rituelle et présentation communautaire.",
-      visibilite: "Tous les adeptes",
-      participants: 186,
-      attending: false,
-    },
-    {
-      id: "cer-2",
-      nom: "Célébration de Yesoufifo",
-      type: "Yesoufifo",
-      date: "Vendredi suivant",
-      heure: "16:00 - 22:00",
-      lieu: "Siège Ouidah / Cotonou",
-      lignee: "Lignée Mantinkpon ò",
-      officiant: "Togbé Mintoniu bo tozé",
-      description: "Grande fête traditionnelle de communion, libations et offrandes pour l'assemblée des fidèles.",
-      visibilite: "Tous les adeptes",
-      participants: 312,
-      attending: true,
-    },
-    {
-      id: "cer-3",
-      nom: "Conseil des Dignitaires & Enseignement",
-      type: "Enseignement",
-      date: "Jeudi soir",
-      heure: "20:00",
-      lieu: "Temple Alafia & Direct Agora",
-      lignee: "Lignée Mantinkpon ò",
-      officiant: "Hounnon Ayikodji MONSIA",
-      description: "Session d'enseignement et de coordination liturgique ouverte aux dignitaires rattachés.",
-      visibilite: "Initié Hounnon+",
-      participants: 64,
-      attending: false,
-    },
-  ]);
+  const [ceremonies, setCeremonies] = useState<Ceremony[]>([]);
 
   const handleToggleAttend = (id: string) => {
     if (!isLoggedIn) {

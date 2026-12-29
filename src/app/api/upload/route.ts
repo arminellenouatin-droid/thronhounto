@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isR2Configured, getPresignedUploadUrl } from "@/lib/storage";
+import { isR2Configured, getPresignedUploadUrl, uploadBufferToR2 } from "@/lib/storage";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 
@@ -30,6 +30,7 @@ const MIME_SIZE_LIMITS: Record<string, number> = {
   "audio/wav": 25 * 1024 * 1024,
   "audio/ogg": 25 * 1024 * 1024,
   "audio/m4a": 25 * 1024 * 1024,
+  "audio/webm": 25 * 1024 * 1024,
   // Documents (max 15 Mo)
   "application/pdf": 15 * 1024 * 1024,
 };
@@ -69,6 +70,73 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isR2Configured) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Le stockage Cloudflare R2 n'est pas configuré sur le serveur.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const safeOwner = session.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const reqContentType = request.headers.get("content-type") || "";
+
+    // MODE A : Téléversement direct multipart/form-data vers Cloudflare R2 côté serveur
+    if (reqContentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const file = formData.get("file");
+      const rawFolder = String(formData.get("folder") || "uploads").toLowerCase().trim();
+
+      if (!(file instanceof File)) {
+        return NextResponse.json(
+          { success: false, error: "Aucun fichier reçu." },
+          { status: 400 }
+        );
+      }
+
+      if (!ALLOWED_FOLDERS.has(rawFolder)) {
+        return NextResponse.json(
+          { success: false, error: "Dossier de destination non autorisé." },
+          { status: 400 }
+        );
+      }
+
+      const mime = file.type || "application/octet-stream";
+      const maxBytes = MIME_SIZE_LIMITS[mime];
+      if (!maxBytes) {
+        return NextResponse.json(
+          { success: false, error: "Type de fichier non autorisé." },
+          { status: 400 }
+        );
+      }
+
+      if (file.size <= 0 || file.size > maxBytes) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Taille de fichier invalide (max ${Math.round(maxBytes / (1024 * 1024))} Mo).`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const sanitizedFilename = file.name.slice(0, 100).replace(/[^a-zA-Z0-9.-]/g, "_");
+      const uniqueKey = `${rawFolder}/${safeOwner}/${Date.now()}_${sanitizedFilename}`;
+      const arrayBuffer = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+
+      const uploaded = await uploadBufferToR2(uniqueKey, buffer, mime);
+      return NextResponse.json({
+        success: true,
+        storage: "r2",
+        key: uploaded.key,
+        fileUrl: uploaded.fileUrl,
+      });
+    }
+
+    // MODE B : Génération d'une URL présignée JSON (PUT direct vers R2)
     const body = await request.json();
     const { filename, contentType, folder = "uploads", fileSize } = body;
 
@@ -79,7 +147,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validation du dossier
     const safeFolder = String(folder).toLowerCase().trim();
     if (!ALLOWED_FOLDERS.has(safeFolder)) {
       return NextResponse.json(
@@ -88,7 +155,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validation du type MIME et de la taille maximale
     const maxBytes = MIME_SIZE_LIMITS[String(contentType)];
     if (!maxBytes) {
       return NextResponse.json(
@@ -112,26 +178,12 @@ export async function POST(request: Request) {
       validatedSize = Math.floor(parsedSize);
     }
 
-    // Clé cloisonnée par propriétaire et assainie contre toute traversée de chemin
-    const safeOwner = session.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
     const sanitizedFilename = String(filename)
       .slice(0, 100)
       .replace(/[^a-zA-Z0-9.-]/g, "_");
 
     const uniqueKey = `${safeFolder}/${safeOwner}/${Date.now()}_${sanitizedFilename}`;
 
-    if (!isR2Configured) {
-      return NextResponse.json({
-        success: true,
-        mockMode: true,
-        key: uniqueKey,
-        uploadUrl: null,
-        fileUrl: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=1000&auto=format&fit=crop&q=80",
-        message: "Mode simulation actif : renseignez les variables R2 pour le stockage direct.",
-      });
-    }
-
-    // Génération de l'URL présignée Cloudflare R2 (expiration courte : 15 min)
     const { uploadUrl, fileUrl } = await getPresignedUploadUrl(
       uniqueKey,
       String(contentType),
@@ -141,6 +193,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      storage: "r2",
       key: uniqueKey,
       uploadUrl,
       fileUrl,
@@ -148,7 +201,7 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error("Erreur API Upload R2:", error?.message || error);
     return NextResponse.json(
-      { success: false, error: "Erreur interne lors de la préparation du téléversement." },
+      { success: false, error: "Erreur lors du téléversement vers Cloudflare R2." },
       { status: 500 }
     );
   }

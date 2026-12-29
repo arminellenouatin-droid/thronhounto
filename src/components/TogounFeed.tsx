@@ -37,6 +37,7 @@ import {
   ChevronRight,
   Trash2,
 } from "lucide-react";
+import { uploadFileToR2 } from "@/lib/uploadClient";
 import { SocialShareModal } from "./SocialShareModal";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 
@@ -232,38 +233,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   // ==========================================================================
   // 1. STORIES
   // ==========================================================================
-  const [stories, setStories] = useState<StoryItem[]>([
-    {
-      id: "st-1",
-      authorNom: "Togbé Mintoniu",
-      authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=900&auto=format&fit=crop&q=80",
-      mediaType: "image",
-      caption: "Prière matinale d'Alafia et ouverture du siège central.",
-      timestamp: "Il y a 2h",
-      isViewed: false,
-    },
-    {
-      id: "st-2",
-      authorNom: "Hounnon Mahugnon",
-      authorPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
-      mediaType: "video",
-      caption: "Préparation des percussions sacrées pour le culte.",
-      timestamp: "Il y a 4h",
-      isViewed: false,
-    },
-    {
-      id: "st-3",
-      authorNom: "Temple Alafia",
-      authorPhoto: "https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=400&auto=format&fit=crop&q=80",
-      mediaUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900&auto=format&fit=crop&q=80",
-      mediaType: "image",
-      caption: "Accueil des nouveaux initiés Atinkindouvi à Abomey-Calavi.",
-      timestamp: "Il y a 6h",
-      isViewed: true,
-    },
-  ]);
+  const [stories, setStories] = useState<StoryItem[]>([]);
 
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
   const [storyProgress, setStoryProgress] = useState(0);
@@ -297,16 +267,19 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     setActiveStoryIndex(idx);
   };
 
-  const handleStoryFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleStoryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const isVid = file.type.startsWith("video/");
     setStoryMediaType(isVid ? "video" : "image");
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setStoryMediaUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      showToast("Envoi du média vers Cloudflare R2...");
+      const { fileUrl } = await uploadFileToR2(file, "stories");
+      setStoryMediaUrl(fileUrl);
+      showToast("Média stocké sur Cloudflare R2.");
+    } catch (err: any) {
+      showToast(err?.message || "Erreur lors du téléversement vers R2.");
+    }
   };
 
   const handlePublishStory = (e: React.FormEvent) => {
@@ -335,110 +308,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   // ==========================================================================
   // 2. PUBLICATIONS DU FIL (DESIGN YALOLA + OUTILS FACEBOOK)
   // ==========================================================================
-  const [posts, setPosts] = useState<TogounPost[]>([
-    {
-      id: "post-live-now",
-      authorNom: "Togbé Mintoniu bo tozé",
-      authorGrade: "Togbegan daho",
-      authorPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      temple: "Temple Alafia Abomey-Calavi",
-      verified: true,
-      timestamp: "En direct • Il y a 12 min",
-      audience: "public",
-      content: "Grande cérémonie d'Atinkindoudou et prières collectives pour la concorde des familles et la prospérité des lignées.",
-      quote: "La paix d'Alafia commence par la droiture du cœur et le respect de la parole donnée.",
-      hashtags: ["Alafia", "Atinkindoudou", "AbomeyCalavi"],
-      videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
-      videoPoster: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=80",
-      isLive: true,
-      liveViewers: 1420,
-      location: "Abomey-Calavi, Bénin",
-      reactions: { like: 184, love: 92, solidarity: 45, wow: 29 },
-      comments: [
-        {
-          id: "cm-101",
-          authorNom: "Hounvi Kpodékon",
-          authorGrade: "Hounvi",
-          authorPhoto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
-          text: "Alafia ! Nous suivons la cérémonie en direct depuis Cotonou avec toute la famille.",
-          timestamp: "Il y a 5 min",
-          likes: 12,
-          replies: [],
-        },
-      ],
-      sharesCount: 48,
-      viewsCount: 2890,
-    },
-    {
-      id: "post-vid-sacred",
-      authorNom: "Hounnon Mahugnon DOSSOU",
-      authorGrade: "Hounnon",
-      authorPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      temple: "Temple Alafia Calavi",
-      verified: true,
-      timestamp: "Il y a 2h",
-      audience: "public",
-      content: "Résonance des gongs et danses rituelles lors de la sortie cérémonielle. Cliquez sur la vidéo pour l'ouvrir en plein écran sur Tognon.",
-      hashtags: ["Tognon", "TraditionThron", "Hounto"],
-      videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-traditional-african-dancers-performing-outdoors-40431-large.mp4",
-      videoPoster: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900&auto=format&fit=crop&q=80",
-      location: "Calavi, Bénin",
-      reactions: { like: 142, love: 64, solidarity: 28, wow: 19 },
-      comments: [],
-      sharesCount: 31,
-      viewsCount: 1640,
-    },
-    {
-      id: "post-poll-1",
-      authorNom: "Dah MONSIA Gbédan",
-      authorGrade: "Hounnongan daho",
-      authorPhoto: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Ouidah Historique",
-      temple: "Temple Racine Ouidah",
-      verified: true,
-      timestamp: "Il y a 5h",
-      audience: "public",
-      content: "Préparation de la rencontre inter-lignées du mois prochain. Quel créneau horaire convient le mieux aux fidèles du Bénin et de la diaspora ?",
-      hashtags: ["Consultation", "DiasporaThron", "Ouidah"],
-      poll: {
-        question: "Horaire préféré pour la retransmission en direct",
-        options: [
-          { text: "Dimanche 10h00 (heure du Bénin)", votes: 124 },
-          { text: "Dimanche 16h00 (heure du Bénin)", votes: 89 },
-          { text: "Samedi 18h00 (soirée communautaire)", votes: 51 },
-        ],
-        totalVotes: 264,
-      },
-      location: "Ouidah, Bénin",
-      reactions: { like: 95, love: 22, solidarity: 41, wow: 8 },
-      comments: [],
-      sharesCount: 19,
-      viewsCount: 1120,
-    },
-    {
-      id: "post-photo-1",
-      authorNom: "Tassinon Pélagie TOSSOU",
-      authorGrade: "Tassinon",
-      authorPhoto: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      temple: "Couvent Allada",
-      verified: true,
-      timestamp: "Hier à 18h40",
-      audience: "public",
-      content: "Préparation des offrandes de colas blanches et rouges avant la veillée communautaire. Merci à toutes les sœurs mobilisées pour l'organisation.",
-      hashtags: ["Offrandes", "Allada", "Fraternite"],
-      images: [
-        "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=900&auto=format&fit=crop&q=80",
-      ],
-      location: "Allada, Bénin",
-      reactions: { like: 118, love: 53, solidarity: 37, wow: 11 },
-      comments: [],
-      sharesCount: 14,
-      viewsCount: 980,
-    },
-  ]);
+  const [posts, setPosts] = useState<TogounPost[]>([]);
 
   // États d'interaction sur le fil
   const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
@@ -481,76 +351,19 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   // ==========================================================================
   // 3. PAGES, GROUPES & ACTIVITÉS (OUTILS RÉSEAU SOCIAL COMPLETS)
   // ==========================================================================
-  const [pages, setPages] = useState<CommunityPage[]>([
-    {
-      id: "pg-1",
-      name: "Siège Central Mantinkpon ò",
-      category: "Lignée & Temple officiel",
-      description: "Annonces cérémonielles, enseignements d'Alafia et calendrier des cultes d'Abomey-Calavi.",
-      followers: 4280,
-      coverUrl: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80",
-      followed: true,
-    },
-    {
-      id: "pg-2",
-      name: "Chœur Sacré & Cantiques Thron",
-      category: "Musique & Culture",
-      description: "Enregistrements de chants rituels, percussions et répétitions ouvertes aux initiés.",
-      followers: 1950,
-      coverUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
-      followed: false,
-    },
-  ]);
+  const [pages, setPages] = useState<CommunityPage[]>([]);
   const [showCreatePageModal, setShowCreatePageModal] = useState(false);
   const [newPageName, setNewPageName] = useState("");
   const [newPageCat, setNewPageCat] = useState("Temple & Lignée");
   const [newPageDesc, setNewPageDesc] = useState("");
 
-  const [groups, setGroups] = useState<CommunityGroup[]>([
-    {
-      id: "grp-1",
-      name: "Entraide des Hounvis — Bénin & Diaspora",
-      privacy: "Public",
-      description: "Discussions fraternelles, conseils pratiques, accueil des nouveaux visiteurs et organisation des déplacements.",
-      members: 1840,
-      joined: true,
-    },
-    {
-      id: "grp-2",
-      name: "Cercle des Hounnon & Dignitaires",
-      privacy: "Privé",
-      description: "Coordination liturgique, transmission des grades et gestion des temples rattachés.",
-      members: 312,
-      joined: false,
-    },
-  ]);
+  const [groups, setGroups] = useState<CommunityGroup[]>([]);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupPrivacy, setNewGroupPrivacy] = useState<"Public" | "Privé">("Public");
   const [newGroupDesc, setNewGroupDesc] = useState("");
 
-  const [activities, setActivities] = useState<CommunityActivity[]>([
-    {
-      id: "act-1",
-      title: "Grande Cérémonie Dominicale d'Atinkindoudou",
-      date: "Dimanche prochain • 10h00",
-      location: "Temple Alafia, Abomey-Calavi",
-      organizer: "Lignée Mantinkpon ò",
-      description: "Prière collective, offrandes de colas et bénédiction des familles présentes et connectées en direct.",
-      participants: 248,
-      attending: false,
-    },
-    {
-      id: "act-2",
-      title: "Conférence en direct : Comprendre les 3 Courants Thron",
-      date: "Samedi • 18h30 (Agora Live)",
-      location: "En ligne sur THRON HOUNTO",
-      organizer: "Conseil des Dignitaires",
-      description: "Session questions-réponses ouverte aux visiteurs Agbilinon et aux membres de la diaspora.",
-      participants: 412,
-      attending: true,
-    },
-  ]);
+  const [activities, setActivities] = useState<CommunityActivity[]>([]);
   const [showCreateActivityModal, setShowCreateActivityModal] = useState(false);
   const [newActTitle, setNewActTitle] = useState("");
   const [newActDate, setNewActDate] = useState("");
@@ -560,17 +373,20 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   // ==========================================================================
   // HANDLERS RÉSEAU SOCIAL
   // ==========================================================================
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const isVid = file.type.startsWith("video/");
     setPostMediaType(isVid ? "video" : "image");
     setPostBg(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setPostMediaUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      showToast("Téléversement vers Cloudflare R2...");
+      const { fileUrl } = await uploadFileToR2(file, "medias");
+      setPostMediaUrl(fileUrl);
+      showToast("Média prêt (stocké sur Cloudflare R2).");
+    } catch (err: any) {
+      showToast(err?.message || "Erreur lors du téléversement vers R2.");
+    }
   };
 
   const handlePublishPost = (e: React.FormEvent) => {

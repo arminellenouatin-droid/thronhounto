@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { uploadFileToR2 } from "@/lib/uploadClient";
 import {
   Search,
   ShoppingBag,
@@ -147,120 +148,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     { id: "formation", label: "Formations", icon: GraduationCap },
   ];
 
-  const [products, setProducts] = useState<ThronhiProduct[]>([
-    {
-      id: "prod-1",
-      titre: "Colas Sacrées Blanches et Rouges Consacrées (Lot de 16)",
-      type: "physique",
-      categorie: "Objets Rituels",
-      prixFCFA: 6000,
-      imageUrl: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&auto=format&fit=crop&q=80",
-      description: "Colas sélectionnées et préparées pour les libations, offrandes et prières communautaires Alafia.",
-      vendeurNom: "Hounnon Ayikodji MONSIA",
-      vendeurGrade: "Hounnon",
-      vendeurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      estCertifie: true,
-      nbProduitsVendus: 142,
-      nbClients: 115,
-      tauxAvisPositifs: 99,
-      isBoosted: true,
-      stock: 45,
-      delaiLivraison: "24h - 48h (Cotonou / Calavi ou retrait au Hounto)",
-    },
-    {
-      id: "prod-2",
-      titre: "Consultation Spirituelle & Prière de Purification (Agora Live)",
-      type: "service",
-      categorie: "Services & Rituels",
-      prixFCFA: 15000,
-      imageUrl: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800&auto=format&fit=crop&q=80",
-      description: "Séance privée d'intercession et lecture des oracles en direct via Agora Live ou au temple.",
-      vendeurNom: "Togbé Mintoniu bo tozé",
-      vendeurGrade: "Togbegan daho",
-      vendeurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      estCertifie: true,
-      nbProduitsVendus: 89,
-      nbClients: 76,
-      tauxAvisPositifs: 100,
-      isBoosted: true,
-      delaiLivraison: "45 min sur rendez-vous",
-    },
-    {
-      id: "prod-3",
-      titre: "Pagne Blanc Cérémoniel Pur Coton Thron",
-      type: "physique",
-      categorie: "Habits Cultuels",
-      prixFCFA: 18500,
-      imageUrl: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
-      description: "Pagne cérémoniel pur coton pour les rituels d'Atinkindoudou et les assemblées dominicales.",
-      vendeurNom: "Hounnon Mahugnon DOSSOU",
-      vendeurGrade: "Hounnon",
-      vendeurPhoto: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      estCertifie: true,
-      nbProduitsVendus: 84,
-      nbClients: 69,
-      tauxAvisPositifs: 98,
-      stock: 20,
-      delaiLivraison: "Livraison locale 48h",
-    },
-    {
-      id: "prod-4",
-      titre: "Manuel des Rituels d'Atinkindoudou (PDF Téléchargeable)",
-      type: "document",
-      categorie: "Documents & Grimoires",
-      prixFCFA: 5000,
-      imageUrl: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=800&auto=format&fit=crop&q=80",
-      description: "Guide méthodologique des prières et invocations matinales sous le courant Thron kpeto deka alafia.",
-      vendeurNom: "Hounnon Ayikodji MONSIA",
-      vendeurGrade: "Hounnon",
-      vendeurPhoto: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      estCertifie: true,
-      nbProduitsVendus: 210,
-      nbClients: 195,
-      tauxAvisPositifs: 99,
-      delaiLivraison: "Téléchargement immédiat",
-    },
-    {
-      id: "prod-5",
-      titre: "Cantiques et Éloges Thron (Album MP3 Haute Définition)",
-      type: "audio",
-      categorie: "Audios & Chants",
-      prixFCFA: 3000,
-      imageUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
-      description: "12 morceaux enregistrés lors des cérémonies Yesoufifo en qualité studio 320 kbps.",
-      vendeurNom: "Chœur Sacré Temple Alafia",
-      vendeurGrade: "Groupe Initié",
-      vendeurPhoto: "https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      estCertifie: true,
-      nbProduitsVendus: 340,
-      nbClients: 310,
-      tauxAvisPositifs: 97,
-      delaiLivraison: "Téléchargement immédiat",
-    },
-    {
-      id: "prod-6",
-      titre: "Initiation aux Fondements d'Alafia (Formation Vidéo 6 Modules)",
-      type: "formation",
-      categorie: "Formations Initiatiques",
-      prixFCFA: 25000,
-      imageUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800&auto=format&fit=crop&q=80",
-      description: "Parcours de formation en 6 modules vidéo préparant les Hounvis aux étapes d'élévation.",
-      vendeurNom: "Togbé Mintoniu bo tozé",
-      vendeurGrade: "Togbegan daho",
-      vendeurPhoto: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
-      lignee: "Lignée Mantinkpon ò",
-      estCertifie: true,
-      nbProduitsVendus: 56,
-      nbClients: 52,
-      tauxAvisPositifs: 100,
-      delaiLivraison: "Accès immédiat",
-    },
-  ]);
+  const [products, setProducts] = useState<ThronhiProduct[]>([]);
 
   const addToCart = (product: ThronhiProduct) => {
     setCart((prev) => {
@@ -333,14 +221,17 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     showToast(`Commande ${ref} validée ! Fonds protégés en séquestre.`);
   };
 
-  const handleProductImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProductImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setNewImageUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      showToast("Envoi de l'image produit vers Cloudflare R2...");
+      const { fileUrl } = await uploadFileToR2(file, "uploads");
+      setNewImageUrl(fileUrl);
+      showToast("Image produit stockée sur Cloudflare R2.");
+    } catch (err: any) {
+      showToast(err?.message || "Erreur lors du téléversement vers R2.");
+    }
   };
 
   const handleCreateProduct = (e: React.FormEvent) => {

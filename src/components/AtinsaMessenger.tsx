@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { uploadFileToR2 } from "@/lib/uploadClient";
 import {
   Send,
   Mic,
@@ -47,98 +48,51 @@ export const AtinsaMessenger: React.FC<{ isMemberOfLignee?: boolean }> = ({
   const [conversations, setConversations] = useState<Conversation[]>([
     {
       id: "c-1",
-      name: "Togbé Mintoniu bo tozé",
+      name: "Togbé Mintoniu bo tozé (Serge MONSIA)",
       avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
       grade: "Togbegan daho",
       isOnline: true,
-      lastMessage: "Que la paix d'Alafia repose sur votre maison.",
-      time: "10:45",
-      unread: 2,
+      lastMessage: "Démarrer une discussion",
+      time: "",
+      unread: 0,
     },
     {
       id: "c-2",
-      name: "Assemblée Hounto Mantinkpon ò",
-      avatar: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
-      isGroup: true,
-      lastMessage: "Rappel : Réunion de tontine communautaire demain 18h.",
-      time: "Hier",
-      unread: 1,
+      name: "Hounnongangan Atchèdédji",
+      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+      grade: "Hounnongangan",
+      isOnline: true,
+      lastMessage: "Démarrer une discussion",
+      time: "",
+      unread: 0,
     },
     {
       id: "c-3",
-      name: "Hounnon Mahugnon DOSSOU",
-      avatar: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=400&auto=format&fit=crop&q=80",
+      name: "Hounnongan Gbédossou",
+      avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80",
+      grade: "Hounnongan",
+      isOnline: true,
+      lastMessage: "Démarrer une discussion",
+      time: "",
+      unread: 0,
+    },
+    {
+      id: "c-4",
+      name: "Hounnon Sèmèvo (Quentin DAVAKAN)",
+      avatar: "/images/profiles/hounnon-semevo.jpg",
       grade: "Hounnon",
-      isOnline: false,
-      lastMessage: "Bien reçu, je serai présent pour la cérémonie.",
-      time: "Lundi",
+      isOnline: true,
+      lastMessage: "Démarrer une discussion",
+      time: "",
       unread: 0,
     },
   ]);
 
   const [messagesByConv, setMessagesByConv] = useState<Record<string, Message[]>>({
-    "c-1": [
-      {
-        id: "m-1",
-        sender: "other",
-        text: "Bonjour. Avez-vous préparé la liste des aspirants pour la cérémonie d'Atinkindoudou ?",
-        timestamp: "10:40",
-        status: "read",
-      },
-      {
-        id: "m-2",
-        sender: "me",
-        text: "Oui Maître Togbé. 14 nouveaux Hounvi sont prêts et ont confirmé leur présence.",
-        timestamp: "10:42",
-        status: "read",
-      },
-      {
-        id: "m-3",
-        sender: "other",
-        audioDuration: "0:24",
-        timestamp: "10:44",
-        status: "read",
-      },
-      {
-        id: "m-4",
-        sender: "other",
-        text: "Que la paix d'Alafia repose sur votre maison.",
-        timestamp: "10:45",
-        status: "read",
-      },
-    ],
-    "c-2": [
-      {
-        id: "m-201",
-        sender: "other",
-        text: "Bienvenue dans le groupe de coordination du Hounto Mantinkpon ò.",
-        timestamp: "Hier, 14:10",
-        status: "read",
-      },
-      {
-        id: "m-202",
-        sender: "other",
-        text: "Rappel : Réunion de tontine communautaire demain 18h.",
-        timestamp: "Hier, 18:00",
-        status: "read",
-      },
-    ],
-    "c-3": [
-      {
-        id: "m-301",
-        sender: "me",
-        text: "Bonjour Hounnon, confirmez-vous votre présence dimanche matin ?",
-        timestamp: "Lundi, 09:15",
-        status: "read",
-      },
-      {
-        id: "m-302",
-        sender: "other",
-        text: "Bien reçu, je serai présent pour la cérémonie.",
-        timestamp: "Lundi, 09:30",
-        status: "read",
-      },
-    ],
+    "c-1": [],
+    "c-2": [],
+    "c-3": [],
+    "c-4": [],
   });
 
   const [activeConvId, setActiveConvId] = useState<string>("c-1");
@@ -198,26 +152,27 @@ export const AtinsaMessenger: React.FC<{ isMemberOfLignee?: boolean }> = ({
     setInputMessage("");
   };
 
-  const handleAttachFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        const nowTime = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-        appendMessage(
-          {
-            id: `m-${Date.now()}`,
-            sender: "me",
-            imageUrl: reader.result,
-            timestamp: nowTime,
-            status: "delivered",
-          },
-          "Photo envoyée"
-        );
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      showToast("Envoi de la pièce jointe vers Cloudflare R2...");
+      const { fileUrl } = await uploadFileToR2(file, "uploads");
+      const nowTime = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      appendMessage(
+        {
+          id: `m-${Date.now()}`,
+          sender: "me",
+          imageUrl: fileUrl,
+          timestamp: nowTime,
+          status: "delivered",
+        },
+        "Pièce jointe envoyée"
+      );
+      showToast("Fichier stocké sur Cloudflare R2.");
+    } catch (err: any) {
+      showToast(err?.message || "Erreur lors du téléversement vers R2.");
+    }
   };
 
   const handleToggleVoiceNote = () => {

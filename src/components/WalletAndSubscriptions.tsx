@@ -95,45 +95,8 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
   const [withdrawPhone, setWithdrawPhone] = useState("+229 97 12 34 56");
   const [withdrawNotice, setWithdrawNotice] = useState<string | null>(null);
 
-  // Grand livre (Ledger immuable)
-  const [ledger, setLedger] = useState<Transaction[]>([
-    {
-      id: "tx-1",
-      reference: "KKIA-PAY-984210",
-      date: "15 Oct 2026, 14:20",
-      type: "recharge",
-      label: "Approvisionnement Wallet via MTN Mobile Money",
-      montantBrut: 50000,
-      commission8pct: 0,
-      montantNet: 50000,
-      soldeApres: 65000,
-      statut: "succes",
-    },
-    {
-      id: "tx-2",
-      reference: "SUB-ASSIATA-001",
-      date: "15 Oct 2026, 14:25",
-      type: "abonnement",
-      label: "Prélèvement Abonnement Lignée Assiata (Mensuel)",
-      montantBrut: 20000,
-      commission8pct: 0,
-      montantNet: -20000,
-      soldeApres: 45000,
-      statut: "succes",
-    },
-    {
-      id: "tx-3",
-      reference: "MKT-VENTE-772",
-      date: "14 Oct 2026, 18:30",
-      type: "vente",
-      label: "Vente Marketplace : Pagne Blanc Cérémoniel Thron",
-      montantBrut: 18500,
-      commission8pct: 1480, // 8%
-      montantNet: 17020,
-      soldeApres: 45000,
-      statut: "succes",
-    },
-  ]);
+  // Grand livre (Ledger immuable — alimenté par les transactions réelles /api/wallet)
+  const [ledger, setLedger] = useState<Transaction[]>([]);
 
   // Exécution du Rechargement Kkiapay
   const handleExecuteKkiapayRecharge = (e: React.FormEvent) => {

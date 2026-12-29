@@ -91,54 +91,8 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<"tontines" | "cotisations" | "dons">("tontines");
 
-  // Liste des tontines
-  const [tontines, setTontines] = useState<Tontine[]>([
-    {
-      id: "t-1",
-      nom: "Tontine de Solidarité du Trône Alafia",
-      typeEntite: "lignee",
-      nomEntite: "Lignée Mantinkpon ò",
-      organisateur: "Togbé Mintoniu bo tozé",
-      grade: "Togbegan daho",
-      quotePart: 25000,
-      montantTotalARamasser: 300000,
-      periodicite: "mensuelle",
-      nbParticipantsAttendus: 12,
-      nbParticipantsInscrits: 9,
-      dateDemarrage: "1er Novembre 2026",
-      statut: "ouverte",
-      categoriesEligibles: ["Hounnon", "Hounvi", "Assi", "Dignitaires"],
-      bureau: {
-        president: "Togbé Mintoniu bo tozé (Togbegan daho)",
-        secretaire: "Dah MONSIA Gbèdan",
-        tresorier: "Hounnon Mahugnon DOSSOU",
-      },
-      reglementDocumentNom: "Statuts_Tontine_Alafia_Signe.pdf",
-    },
-    {
-      id: "t-2",
-      nom: "Épargne Rotative du Temple Calavi (Réservée membres)",
-      typeEntite: "temple",
-      nomEntite: "Temple Alafia Abomey-Calavi",
-      templeAffilie: "Temple Alafia Abomey-Calavi",
-      organisateur: "Hounonsi Pelagie TOSSOU",
-      grade: "Hounonsi",
-      quotePart: 10000,
-      montantTotalARamasser: 100000,
-      periodicite: "mensuelle",
-      nbParticipantsAttendus: 10,
-      nbParticipantsInscrits: 10,
-      dateDemarrage: "15 Octobre 2026",
-      statut: "en_cours",
-      categoriesEligibles: ["Membres affiliés au Temple Calavi"],
-      bureau: {
-        president: "Hounonsi Pelagie TOSSOU",
-        secretaire: "Sohou Marcellin",
-        tresorier: "Kpodékon Justine",
-      },
-      reglementDocumentNom: "Reglement_Interieur_Calavi_2026.pdf",
-    },
-  ]);
+  // Liste des tontines (vide par défaut, alimentée par les créations réelles)
+  const [tontines, setTontines] = useState<Tontine[]>([]);
 
   // Modal création tontine
   const [createTontineOpen, setCreateTontineOpen] = useState(false);
@@ -238,39 +192,10 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
     }, 4000);
   };
 
-  // Liste des Cotisations
-  const [cotisations, setCotisations] = useState<Cotisation[]>([
-    {
-      id: "c-1",
-      titre: "Entretien du Temple & Toiture Sacrée (Cotisation Fixe)",
-      templeOuLignee: "Temple Alafia Abomey-Calavi",
-      isLibre: false,
-      montantFixe: 5000,
-      echeance: "31 Octobre 2026",
-      statut: "a_payer",
-    },
-    {
-      id: "c-2",
-      titre: "Préparation de la Cérémonie d'Atinkindoudou (Cotisation Libre)",
-      templeOuLignee: "Lignée Mantinkpon ò",
-      isLibre: true,
-      echeance: "15 Novembre 2026",
-      statut: "a_payer",
-    },
-    {
-      id: "c-3",
-      titre: "Rénovation du Trône Ancestral",
-      templeOuLignee: "Lignée Mantinkpon ò",
-      isLibre: false,
-      montantFixe: 10000,
-      echeance: "15 Octobre 2026",
-      statut: "paye",
-    },
-  ]);
+  // Liste des Cotisations (vide par défaut, alimentée par les créations réelles)
+  const [cotisations, setCotisations] = useState<Cotisation[]>([]);
 
-  const [customCotisationAmount, setCustomCotisationAmount] = useState<Record<string, number>>({
-    "c-2": 3500,
-  });
+  const [customCotisationAmount, setCustomCotisationAmount] = useState<Record<string, number>>({});
 
   const handlePayCotisation = async (cotisationId: string, montant: number) => {
     if (userWalletBalance < montant) {
@@ -312,17 +237,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
   const [donType, setDonType] = useState<"ponctuel" | "recurrent">("ponctuel");
   const [donDestinataire, setDonDestinataire] = useState<string>("Lignée Mantinkpon ò");
   const [donIntention, setDonIntention] = useState("Pour la bénédiction et la paix (Alafia) du foyer");
-  const [donsHistorique, setDonsHistorique] = useState<DonEffectue[]>([
-    {
-      id: "don-1",
-      referenceRecu: "REC-THRON-2026-9041",
-      montant: 10000,
-      typeDon: "ponctuel",
-      destinataire: "Lignée Mantinkpon ò",
-      intention: "Offrande de grâce pour la naissance",
-      date: "12 Octobre 2026",
-    },
-  ]);
+  const [donsHistorique, setDonsHistorique] = useState<DonEffectue[]>([]);
   const [selectedReceipt, setSelectedReceipt] = useState<DonEffectue | null>(null);
 
   const handleSendDon = async (e: React.FormEvent) => {

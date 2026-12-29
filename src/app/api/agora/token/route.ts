@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession } from "@/lib/auth";
+import {
+  AGORA_ROLE_PUBLISHER,
+  AGORA_ROLE_SUBSCRIBER,
+  buildAgoraRtcToken,
+} from "@/lib/agoraRtcSigner";
 
 export async function GET(request: Request) {
   try {
@@ -53,14 +58,30 @@ export async function GET(request: Request) {
       );
     }
 
+    // Génération dynamique d'un jeton Agora RTC signé avec AGORA_APP_CERTIFICATE (valide 1h, n'expire jamais au bout de 24h)
+    let dynamicToken: string | null = null;
+    if (appId && appCertificate) {
+      dynamicToken = buildAgoraRtcToken({
+        appId,
+        appCertificate,
+        channelName,
+        uid,
+        role: requestedRole === "host" ? AGORA_ROLE_PUBLISHER : AGORA_ROLE_SUBSCRIBER,
+        expireSeconds: 3600,
+      });
+    } else if (tempToken) {
+      dynamicToken = tempToken;
+    }
+
     return NextResponse.json({
       success: true,
       appId,
       channelName,
       uid,
       role: requestedRole,
-      token: tempToken || null,
-      configured: Boolean(appId && (tempToken || appCertificate)),
+      token: dynamicToken,
+      tokenMode: appCertificate ? "dynamic_certificate" : tempToken ? "temp_token" : "none",
+      configured: Boolean(appId && (appCertificate || tempToken)),
     });
   } catch (error: any) {
     console.error("Erreur génération token Agora:", error?.message || error);

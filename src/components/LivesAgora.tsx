@@ -30,32 +30,10 @@ interface LiveComment {
 }
 
 export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
-  const [viewerCount, setViewerCount] = useState(342);
-  const [heartsCount, setHeartsCount] = useState(1850);
+  const [viewerCount, setViewerCount] = useState(1);
+  const [heartsCount, setHeartsCount] = useState(0);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; left: number }[]>([]);
-  const [comments, setComments] = useState<LiveComment[]>([
-    {
-      id: "1",
-      user: "Mahugnon DOSSOU",
-      grade: "Hounnon",
-      avatar: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=400&auto=format&fit=crop&q=80",
-      text: "Alafia à toute l'assemblée sacrée 🙏",
-    },
-    {
-      id: "2",
-      user: "Pelagie TOSSOU",
-      grade: "Tassinon",
-      avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80",
-      text: "Que la bénédiction du Trône repose sur nous !",
-    },
-    {
-      id: "3",
-      user: "Koffi AGBOSSOU",
-      grade: "Hounnon do alidji",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80",
-      text: "Enseignement très profond sur le respect des ancêtres.",
-    },
-  ]);
+  const [comments, setComments] = useState<LiveComment[]>([]);
 
   const [inputComment, setInputComment] = useState("");
   const [isMicMuted, setIsMicMuted] = useState(false);

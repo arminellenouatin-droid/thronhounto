@@ -12,15 +12,47 @@ export const isR2Configured = Boolean(
   accountId && accessKeyId && secretAccessKey && bucketName
 );
 
-// Initialisation du client S3 compatible Cloudflare R2
+// Initialisation du client S3 compatible Cloudflare R2 (path-style obligatoire pour R2)
 export const r2Client = new S3Client({
   region: "auto",
   endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+  forcePathStyle: true,
   credentials: {
     accessKeyId,
     secretAccessKey,
   },
 });
+
+export function buildPublicFileUrl(key: string): string {
+  return publicUrl
+    ? `${publicUrl.replace(/\/$/, "")}/${key}`
+    : `https://${accountId}.r2.cloudflarestorage.com/${bucketName}/${key}`;
+}
+
+/**
+ * Téléverse directement un Buffer côté serveur vers le bucket Cloudflare R2
+ */
+export async function uploadBufferToR2(
+  key: string,
+  body: Buffer,
+  contentType: string
+): Promise<{ key: string; fileUrl: string }> {
+  if (!isR2Configured) {
+    throw new Error("Cloudflare R2 n'est pas configuré.");
+  }
+
+  await r2Client.send(
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      ContentLength: body.length,
+    })
+  );
+
+  return { key, fileUrl: buildPublicFileUrl(key) };
+}
 
 /**
  * Génère une URL présignée pour permettre à l'utilisateur d'uploader un fichier directement vers R2

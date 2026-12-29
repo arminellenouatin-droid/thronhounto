@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { uploadFileToR2 } from "@/lib/uploadClient";
 import {
   BookOpen,
   Download,
@@ -114,92 +115,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     "Conseils des Hounnon",
   ];
 
-  const [medias, setMedias] = useState<NouyinItem[]>([
-    {
-      id: "media-1",
-      titre: "Élévation Spirituelle & Paroles d'Alafia (Récitation)",
-      type: "audio",
-      categorie: "Cantiques & Louanges Sacrées",
-      dureeMinutes: 6,
-      intervenant: "Togbé Mintoniu bo tozé",
-      editeurLignee: "Lignée Mantinkpon ò",
-      imageUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
-      mediaUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-      nbEcoutesVues: 3420,
-      nbTelechargements: 480,
-      tempsEcouteHeures: 142,
-      likesCount: 890,
-      commentsCount: 2,
-      sharesCount: 54,
-      userLiked: false,
-      description: "Récitation des invocations matinales en fongbe avec résonance de gong et clochettes.",
-      prixMinuteFCFA: 15,
-      prixTelechargementFCFA: 1000,
-    },
-    {
-      id: "media-2",
-      titre: "Origines et Histoire des Courants Thron",
-      type: "audio",
-      categorie: "Enseignements des Fondateurs",
-      dureeMinutes: 7,
-      intervenant: "Feu Mantinkpon ò MONSIA",
-      editeurLignee: "Lignée Mantinkpon ò",
-      imageUrl: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=800&auto=format&fit=crop&q=80",
-      mediaUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-      nbEcoutesVues: 5890,
-      nbTelechargements: 920,
-      tempsEcouteHeures: 380,
-      likesCount: 1420,
-      commentsCount: 1,
-      sharesCount: 98,
-      userLiked: false,
-      description: "Archive historique présentant l'implantation du trône et les trois courants de référence.",
-      prixMinuteFCFA: 15,
-      prixTelechargementFCFA: 1000,
-    },
-    {
-      id: "media-4",
-      titre: "Grande Cérémonie d'Atinkindoudou et Libations",
-      type: "video",
-      categorie: "Rituels & Cérémonies Yesoufifo",
-      dureeMinutes: 12,
-      intervenant: "Togbé Mintoniu bo tozé",
-      editeurLignee: "Lignée Mantinkpon ò",
-      imageUrl: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
-      mediaUrl: "https://assets.mixkit.co/videos/preview/mixkit-african-musicians-playing-traditional-drums-40432-large.mp4",
-      nbEcoutesVues: 4120,
-      nbTelechargements: 310,
-      tempsVisionnageHeures: 260,
-      likesCount: 1150,
-      commentsCount: 1,
-      sharesCount: 82,
-      userLiked: false,
-      description: "Captation vidéo des offrandes communautaires et des percussions au Hounto principal.",
-      prixMinuteFCFA: 35,
-      prixTelechargementFCFA: 2000,
-    },
-    {
-      id: "media-5",
-      titre: "Exhortation sur la Droiture et la Concorde",
-      type: "video",
-      categorie: "Conseils des Hounnon",
-      dureeMinutes: 9,
-      intervenant: "Hounnon Ayikodji MONSIA",
-      editeurLignee: "Lignée Mantinkpon ò",
-      imageUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800&auto=format&fit=crop&q=80",
-      mediaUrl: "https://assets.mixkit.co/videos/preview/mixkit-traditional-african-dancers-performing-outdoors-40431-large.mp4",
-      nbEcoutesVues: 2650,
-      nbTelechargements: 195,
-      tempsVisionnageHeures: 148,
-      likesCount: 730,
-      commentsCount: 0,
-      sharesCount: 39,
-      userLiked: false,
-      description: "Conseils pratiques pour la vie quotidienne, le commerce honnête et la paix dans le foyer.",
-      prixMinuteFCFA: 35,
-      prixTelechargementFCFA: 2000,
-    },
-  ]);
+  const [medias, setMedias] = useState<NouyinItem[]>([]);
 
   const [shareModalData, setShareModalData] = useState<{
     isOpen: boolean;
@@ -212,18 +128,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
   const [commentInput, setCommentInput] = useState("");
   const [mediaComments, setMediaComments] = useState<
     Record<string, { id: string; author: string; text: string; time: string }[]>
-  >({
-    "media-1": [
-      { id: "cm-1", author: "Hounvi Mahougnon", text: "Ces récitations apportent une paix profonde.", time: "Il y a 2h" },
-      { id: "cm-2", author: "Agbilinon Dossou", text: "Merci à la lignée pour cet enregistrement.", time: "Il y a 5h" },
-    ],
-    "media-2": [
-      { id: "cm-3", author: "Hounnon Kpodékon", text: "Archive précieuse à écouter attentivement.", time: "Hier" },
-    ],
-    "media-4": [
-      { id: "cm-4", author: "Sodji Alafia", text: "Excellente qualité d'image et de son.", time: "Il y a 1 jour" },
-    ],
-  });
+  >({});
 
   // Synchronisation lecture/pause réelle
   useEffect(() => {
@@ -305,11 +210,18 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     showToast(`Téléchargement lancé (${cost.toLocaleString("fr-FR")} FCFA — 75% éditeur / 25% plateforme).`);
   };
 
-  const handleMediaFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMediaFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setNewType(file.type.startsWith("video/") ? "video" : "audio");
-    setNewFileUrl(URL.createObjectURL(file));
+    try {
+      showToast("Téléversement du média vers Cloudflare R2...");
+      const { fileUrl } = await uploadFileToR2(file, "medias");
+      setNewFileUrl(fileUrl);
+      showToast("Média stocké sur Cloudflare R2.");
+    } catch (err: any) {
+      showToast(err?.message || "Erreur lors du téléversement vers R2.");
+    }
   };
 
   const handleCreateMedia = (e: React.FormEvent) => {

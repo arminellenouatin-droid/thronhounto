@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { uploadFileToR2 } from "@/lib/uploadClient";
 import {
   User,
   X,
@@ -85,17 +86,16 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
   const [editBio, setEditBio] = useState("Gardien des traditions Alafia, dévoué au rayonnement du Trône et à la concorde de la Lignée.");
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Upload photo fichier
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Upload photo fichier vers Cloudflare R2
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const url = event.target?.result as string;
-        setEditPhotoUrl(url);
-        onUpdateProfile({ photoUrl: url });
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const { fileUrl } = await uploadFileToR2(file, "avatars");
+      setEditPhotoUrl(fileUrl);
+      onUpdateProfile({ photoUrl: fileUrl });
+    } catch (err: any) {
+      alert(err?.message || "Erreur lors du téléversement de la photo vers Cloudflare R2.");
     }
   };
 
