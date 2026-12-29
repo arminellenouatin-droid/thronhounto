@@ -58,7 +58,110 @@ export const SUPPORTED_LANGUAGES = [
   { code: "GUN", label: "Gùngbè" },
 ];
 
-const STORAGE_KEY = "thron_locale_manual_v1";
+const TRANSLATIONS: Record<string, Record<string, string>> = {
+  FR: {
+    "nav.togoun": "Togoun",
+    "nav.tognon": "Tognon",
+    "nav.thronhi": "Thronhi",
+    "nav.nouyin": "Nouyin",
+    "nav.lignee": "Lignée",
+    "nav.outils": "Outils",
+    "auth.login": "Connexion",
+    "auth.register": "S'inscrire",
+    "header.subtitle": "communauté mondiale de thron",
+    "header.search": "Rechercher publications, produits Thronhi, médias Nouyin...",
+    "market.catalog": "Catalogue",
+    "market.sell": "Vendre",
+    "market.orders": "Commandes",
+    "market.rules": "Règles",
+    "market.cart": "Panier",
+    "common.validate": "Valider",
+    "common.auto": "Mode automatique",
+    "common.manual": "Mode manuel",
+  },
+  EN: {
+    "nav.togoun": "Feed",
+    "nav.tognon": "Videos",
+    "nav.thronhi": "Market",
+    "nav.nouyin": "Media",
+    "nav.lignee": "Lineage",
+    "nav.outils": "Tools",
+    "auth.login": "Sign in",
+    "auth.register": "Sign up",
+    "header.subtitle": "worldwide thron community",
+    "header.search": "Search posts, Thronhi products, Nouyin media...",
+    "market.catalog": "Catalog",
+    "market.sell": "Sell",
+    "market.orders": "Orders",
+    "market.rules": "Rules",
+    "market.cart": "Cart",
+    "common.validate": "Apply",
+    "common.auto": "Auto mode",
+    "common.manual": "Manual mode",
+  },
+  FON: {
+    "nav.togoun": "Togoun",
+    "nav.tognon": "Tognon",
+    "nav.thronhi": "Axì Thronhi",
+    "nav.nouyin": "Nouyin",
+    "nav.lignee": "Hɛnnu",
+    "nav.outils": "Azɔ̌wanú",
+    "auth.login": "Byɔ́ mɛ",
+    "auth.register": "Wlán nyǐkɔ",
+    "header.subtitle": "gbɛ̀ ɔ́ bí sín thron kplékplé",
+    "header.search": "Ba wɛn, nǔxɔtɛn Thronhi, han Nouyin...",
+    "market.catalog": "Nǔxɔ́ lɛ",
+    "market.sell": "Sà nǔ",
+    "market.orders": "Nǔxɔ́xɔ́",
+    "market.rules": "Sɛ́n lɛ",
+    "market.cart": "Agbǎ",
+    "common.validate": "Sɔ́ gbe",
+    "common.auto": "Éɖésúnɔ",
+    "common.manual": "Alɔtɔn",
+  },
+  YOR: {
+    "nav.togoun": "Togoun",
+    "nav.tognon": "Fídíò",
+    "nav.thronhi": "Ọjà Thronhi",
+    "nav.nouyin": "Nouyin",
+    "nav.lignee": "Ìdílé",
+    "nav.outils": "Irìnṣẹ́",
+    "auth.login": "Wọlé",
+    "auth.register": "Forúkọsílẹ̀",
+    "header.subtitle": "àwùjọ thron àgbáyé",
+    "header.search": "Wá ìfìwéránṣẹ́, ọjà Thronhi, orin Nouyin...",
+    "market.catalog": "Àkójọ ọjà",
+    "market.sell": "Tà",
+    "market.orders": "Ìbéèrè",
+    "market.rules": "Òfin",
+    "market.cart": "Agbọ̀n",
+    "common.validate": "Fọwọ́sí",
+    "common.auto": "Aládàáṣe",
+    "common.manual": "Àṣàyàn",
+  },
+  GUN: {
+    "nav.togoun": "Togoun",
+    "nav.tognon": "Tognon",
+    "nav.thronhi": "Axì Thronhi",
+    "nav.nouyin": "Nouyin",
+    "nav.lignee": "Whɛndo",
+    "nav.outils": "Azɔ́nwanú",
+    "auth.login": "Biɔ́ mɛ",
+    "auth.register": "Kàn nyǐkɔ",
+    "header.subtitle": "gbɛ̀ lɛ́ɛpo sín thron kplékplé",
+    "header.search": "Dín wɛn, nǔsà Thronhi, han Nouyin...",
+    "market.catalog": "Nǔxɔ́ lɛ",
+    "market.sell": "Sà nǔ",
+    "market.orders": "Nǔxɔ́xɔ́",
+    "market.rules": "Osɛ́n lɛ",
+    "market.cart": "Agbǎ",
+    "common.validate": "Yigbe",
+    "common.auto": "Éɖésúnɔ",
+    "common.manual": "Alɔtɔn",
+  },
+};
+
+const STORAGE_KEY = "thron_locale_manual_v2";
 
 interface LocaleCurrencyContextValue {
   country: CountryProfile;
@@ -68,9 +171,11 @@ interface LocaleCurrencyContextValue {
   setManualCountry: (countryCode: string) => void;
   setManualCurrency: (currencyCode: string) => void;
   setManualLanguage: (langCode: string) => void;
+  setManualPreferences: (currencyCode: string, langCode: string) => void;
   resetToAuto: () => void;
   convertFromXof: (amountXof: number) => number;
   formatPrice: (amountXof: number) => string;
+  t: (key: string, fallback?: string) => string;
 }
 
 const DEFAULT_COUNTRY = SUPPORTED_COUNTRIES[0]; // BJ
@@ -84,9 +189,11 @@ const LocaleCurrencyContext = createContext<LocaleCurrencyContextValue>({
   setManualCountry: () => {},
   setManualCurrency: () => {},
   setManualLanguage: () => {},
+  setManualPreferences: () => {},
   resetToAuto: () => {},
   convertFromXof: (v) => v,
   formatPrice: (v) => `${Math.round(v).toLocaleString("fr-FR")} F CFA`,
+  t: (key, fallback) => TRANSLATIONS.FR[key] || fallback || key,
 });
 
 function findCountry(code: string): CountryProfile {
@@ -99,16 +206,19 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
   const [language, setLanguage] = useState<string>("FR");
   const [isManual, setIsManual] = useState<boolean>(false);
 
-  const detectAutomatically = () => {
-    fetch("/api/geo")
+  // Détecter toujours le pays automatiquement ; appliquer devise/langue auto UNIQUEMENT si mode manuel inactif
+  const detectAutomatically = (applyCurrencyAndLang: boolean) => {
+    fetch("/api/geo", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data?.success || !data.countryCode) return;
         const found = findCountry(data.countryCode);
         setCountryCode(found.code);
-        setCurrencyCode(found.defaultCurrency);
-        setLanguage(found.defaultLanguage || data.detectedLanguage || "FR");
-        setIsManual(false);
+        if (applyCurrencyAndLang) {
+          setCurrencyCode(found.defaultCurrency);
+          setLanguage(found.defaultLanguage || data.detectedLanguage || "FR");
+          setIsManual(false);
+        }
       })
       .catch(() => {
         // Fallback silencieux sur Bénin / XOF / FR
@@ -116,34 +226,42 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
   };
 
   useEffect(() => {
+    let manualLoaded = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed?.manual) {
-          if (parsed.countryCode) setCountryCode(parsed.countryCode);
           if (parsed.currencyCode && SUPPORTED_CURRENCIES[parsed.currencyCode]) {
             setCurrencyCode(parsed.currencyCode);
           }
-          if (parsed.language) setLanguage(parsed.language);
+          if (parsed.language) {
+            setLanguage(parsed.language);
+          }
           setIsManual(true);
-          return; // Le choix manuel prend strictement le dessus sur la détection auto
+          manualLoaded = true;
         }
       }
     } catch {
       // ignore storage errors
     }
-    detectAutomatically();
+    // Le pays est toujours détecté automatiquement, mais le choix manuel devise/langue reste prioritaire
+    detectAutomatically(!manualLoaded);
   }, []);
 
-  const persistManual = (nextCountry: string, nextCurrency: string, nextLang: string) => {
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = language === "EN" ? "en" : "fr";
+    }
+  }, [language]);
+
+  const persistManual = (nextCurrency: string, nextLang: string) => {
     setIsManual(true);
     try {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
           manual: true,
-          countryCode: nextCountry,
           currencyCode: nextCurrency,
           language: nextLang,
         })
@@ -153,23 +271,27 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
     }
   };
 
-  const setManualCountry = (code: string) => {
-    const found = findCountry(code);
-    setCountryCode(found.code);
-    setCurrencyCode(found.defaultCurrency);
-    setLanguage(found.defaultLanguage);
-    persistManual(found.code, found.defaultCurrency, found.defaultLanguage);
+  const setManualCountry = (_code: string) => {
+    // Le pays est détecté automatiquement et ne peut pas être modifié manuellement
   };
 
   const setManualCurrency = (code: string) => {
     if (!SUPPORTED_CURRENCIES[code]) return;
     setCurrencyCode(code);
-    persistManual(countryCode, code, language);
+    persistManual(code, language);
   };
 
   const setManualLanguage = (langCode: string) => {
     setLanguage(langCode);
-    persistManual(countryCode, currencyCode, langCode);
+    persistManual(currencyCode, langCode);
+  };
+
+  const setManualPreferences = (nextCurrency: string, nextLang: string) => {
+    const validCur = SUPPORTED_CURRENCIES[nextCurrency] ? nextCurrency : currencyCode;
+    const validLang = nextLang || language;
+    setCurrencyCode(validCur);
+    setLanguage(validLang);
+    persistManual(validCur, validLang);
   };
 
   const resetToAuto = () => {
@@ -179,7 +301,7 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
       // ignore
     }
     setIsManual(false);
-    detectAutomatically();
+    detectAutomatically(true);
   };
 
   const country = useMemo(() => findCountry(countryCode), [countryCode]);
@@ -206,6 +328,10 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
       return `${formatted} ${currency.symbol}`;
     };
 
+    const t = (key: string, fallback?: string) => {
+      return TRANSLATIONS[language]?.[key] || TRANSLATIONS.FR[key] || fallback || key;
+    };
+
     return {
       country,
       currency,
@@ -214,9 +340,11 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
       setManualCountry,
       setManualCurrency,
       setManualLanguage,
+      setManualPreferences,
       resetToAuto,
       convertFromXof,
       formatPrice,
+      t,
     };
   }, [country, currency, language, isManual]);
 

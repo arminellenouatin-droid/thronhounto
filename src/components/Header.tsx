@@ -132,12 +132,13 @@ export const Header: React.FC<HeaderProps> = ({
     currency,
     language,
     isManual,
-    setManualCountry,
-    setManualCurrency,
-    setManualLanguage,
+    setManualPreferences,
     resetToAuto,
     formatPrice,
+    t,
   } = useLocaleCurrency();
+  const [draftCurrency, setDraftCurrency] = useState<string>(currency.code);
+  const [draftLanguage, setDraftLanguage] = useState<string>(language);
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#0A1628]/95 backdrop-blur-xl text-white shadow-card border-b border-slate-800/80">
@@ -175,8 +176,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="text-slate-500">•</span>
                 <span className="truncate text-slate-300/90 font-light">
                   {isLoggedIn
-                    ? "communauté mondiale de thron"
-                    : "communauté mondiale • trônes & lignées"}
+                    ? t("header.subtitle", "communauté mondiale de thron")
+                    : t("header.subtitle", "communauté mondiale • trônes & lignées")}
                 </span>
               </div>
             </div>
@@ -190,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange?.(e.target.value)}
-                placeholder="Rechercher publications, produits Thronhi, médias Nouyin..."
+                placeholder={t("header.search", "Rechercher publications, produits Thronhi, médias Nouyin...")}
                 className="w-full bg-white/10 text-white placeholder-slate-400 pl-9 pr-4 py-1.5 rounded-full text-xs border border-white/15 focus:outline-none focus:border-blue-500 focus:bg-white/15 transition-all"
               />
             </div>
@@ -275,7 +276,7 @@ export const Header: React.FC<HeaderProps> = ({
                   title="Se connecter"
                 >
                   <LogIn className="w-3.5 h-3.5 text-blue-400" />
-                  <span className="hidden sm:inline">Connexion</span>
+                  <span className="hidden sm:inline">{t("auth.login", "Connexion")}</span>
                 </button>
                 <button
                   type="button"
@@ -284,7 +285,7 @@ export const Header: React.FC<HeaderProps> = ({
                   title="Créer un compte"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-white" />
-                  <span className="hidden sm:inline">S&apos;inscrire</span>
+                  <span className="hidden sm:inline">{t("auth.register", "S'inscrire")}</span>
                 </button>
               </div>
             )}
@@ -293,9 +294,16 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setLangMenuOpen(!langMenuOpen)}
+                onClick={() => {
+                  const next = !langMenuOpen;
+                  if (next) {
+                    setDraftCurrency(currency.code);
+                    setDraftLanguage(language);
+                  }
+                  setLangMenuOpen(next);
+                }}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs border border-white/20 transition-all btn-press cursor-pointer"
-                aria-label="Changer de pays, devise ou langue"
+                aria-label="Changer de devise ou de langue"
                 title={`${country.name} • ${currency.code} • ${language} (${isManual ? "Manuel" : "Auto"})`}
               >
                 <span className="text-base leading-none">{country.flag}</span>
@@ -308,10 +316,10 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 block">
-                        Pays, Devise & Langue
+                        Devise &amp; Langue
                       </span>
                       <span className="text-[11px] text-slate-300">
-                        {country.flag} {country.name} ({isManual ? "Mode manuel" : "Détection auto"})
+                        {country.flag} {country.name} • {isManual ? t("common.manual", "Mode manuel") : t("common.auto", "Mode automatique")}
                       </span>
                     </div>
                     {isManual && (
@@ -328,28 +336,12 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </div>
 
-                  {/* Choix manuel du Pays */}
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                      Pays
-                    </label>
-                    <select
-                      value={country.code}
-                      onChange={(e) => {
-                        setManualCountry(e.target.value);
-                        if (onLanguageChange) {
-                          const found = SUPPORTED_COUNTRIES.find((c) => c.code === e.target.value);
-                          if (found) onLanguageChange(found.defaultLanguage);
-                        }
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs cursor-pointer"
-                    >
-                      {SUPPORTED_COUNTRIES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.flag} {c.name} ({c.defaultCurrency})
-                        </option>
-                      ))}
-                    </select>
+                  {/* Pays détecté automatiquement (lecture seule, non modifiable) */}
+                  <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+                    <span className="text-[11px] text-slate-400">Pays détecté</span>
+                    <span className="text-xs font-bold text-white">
+                      {country.flag} {country.name}
+                    </span>
                   </div>
 
                   {/* Choix manuel de la Devise */}
@@ -358,9 +350,9 @@ export const Header: React.FC<HeaderProps> = ({
                       Devise d&apos;affichage des prix
                     </label>
                     <select
-                      value={currency.code}
-                      onChange={(e) => setManualCurrency(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs cursor-pointer"
+                      value={draftCurrency}
+                      onChange={(e) => setDraftCurrency(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs cursor-pointer"
                     >
                       {Object.values(SUPPORTED_CURRENCIES).map((cur) => (
                         <option key={cur.code} value={cur.code}>
@@ -380,12 +372,9 @@ export const Header: React.FC<HeaderProps> = ({
                         <button
                           key={l.code}
                           type="button"
-                          onClick={() => {
-                            setManualLanguage(l.code);
-                            if (onLanguageChange) onLanguageChange(l.code);
-                          }}
+                          onClick={() => setDraftLanguage(l.code)}
                           className={`px-2.5 py-1.5 rounded-lg text-left text-[11px] font-semibold transition-colors cursor-pointer ${
-                            language === l.code
+                            draftLanguage === l.code
                               ? "bg-blue-600 text-white"
                               : "bg-slate-900 text-slate-300 hover:bg-slate-800"
                           }`}
@@ -394,6 +383,33 @@ export const Header: React.FC<HeaderProps> = ({
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Bouton Valider (applique le mode manuel prioritaire et ferme le menu) */}
+                  <div className="pt-1 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualPreferences(draftCurrency, draftLanguage);
+                        if (onLanguageChange) onLanguageChange(draftLanguage);
+                        setLangMenuOpen(false);
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      {t("common.validate", "Valider")}
+                    </button>
+                    {isManual && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetToAuto();
+                          setLangMenuOpen(false);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        Auto
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

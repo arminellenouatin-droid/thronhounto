@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Users, PlaySquare, ShoppingBag, BookOpen, GitFork, Wrench } from "lucide-react";
+import { useLocaleCurrency } from "@/lib/localeCurrency";
 
 export type NavTab = "togoun" | "tognon" | "thronhi" | "nouyin" | "lignee" | "outils";
 
@@ -16,40 +17,41 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onChangeTab,
   isMemberOfLignee = true,
 }) => {
+  const { t } = useLocaleCurrency();
   const tabs = [
     {
       id: "togoun" as NavTab,
-      label: "Togoun",
+      label: t("nav.togoun", "Togoun"),
       subtitle: "thronton",
       icon: Users,
     },
     {
       id: "tognon" as NavTab,
-      label: "Tognon",
+      label: t("nav.tognon", "Tognon"),
       subtitle: "Vidéos",
       icon: PlaySquare,
     },
     {
       id: "thronhi" as NavTab,
-      label: "Thronhi",
+      label: t("nav.thronhi", "Thronhi"),
       subtitle: "Boutique",
       icon: ShoppingBag,
     },
     {
       id: "nouyin" as NavTab,
-      label: "Nouyin",
+      label: t("nav.nouyin", "Nouyin"),
       subtitle: "thronton",
       icon: BookOpen,
     },
     {
       id: "lignee" as NavTab,
-      label: "Lignée",
+      label: t("nav.lignee", "Lignée"),
       subtitle: isMemberOfLignee ? "Arbre" : "Alliance",
       icon: GitFork,
     },
     {
       id: "outils" as NavTab,
-      label: "Outils",
+      label: t("nav.outils", "Outils"),
       subtitle: "Hub",
       icon: Wrench,
     },

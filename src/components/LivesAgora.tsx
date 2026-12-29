@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { getAgoraRTC } from "@/lib/agora";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { useLocaleCurrency } from "@/lib/localeCurrency";
 
 interface LiveComment {
   id: string;
@@ -93,6 +94,7 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
   initialLive,
   onBalanceUpdate,
 }) => {
+  const { formatPrice } = useLocaleCurrency();
   const isHostMode = mode ? mode === "host" : !initialLive;
   const hostDisplayName = isHostMode
     ? currentUser
@@ -969,12 +971,12 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
                 >
                   <span className="text-2xl">{gift.icon}</span>
                   <span className="text-[10px] font-bold text-white line-clamp-1">{gift.name}</span>
-                  <span className="text-[10px] font-mono font-bold text-blue-400">{gift.price} F</span>
+                  <span className="text-[10px] font-mono font-bold text-blue-400">{formatPrice(gift.price)}</span>
                 </button>
               ))}
             </div>
             <p className="text-[10px] text-slate-400 text-center">
-              Solde Wallet : <strong className="text-white">{(currentUser?.walletBalance ?? 0).toLocaleString("fr-FR")} FCFA</strong>
+              Solde Wallet : <strong className="text-white">{formatPrice(currentUser?.walletBalance ?? 0)}</strong>
             </p>
           </div>
         )}

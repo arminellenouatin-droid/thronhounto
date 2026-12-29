@@ -32,6 +32,10 @@ import {
   Grid3X3,
   MessageSquare,
   User,
+  Camera,
+  SwitchCamera,
+  Square,
+  RotateCcw,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
@@ -144,8 +148,9 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     setProfileTab("videos");
   };
 
-  // Upload d'une nouvelle vidéo dans Tognon (stockée directement sur Cloudflare R2)
+  // Upload OU Enregistrement caméra + micro en direct dans Tognon (+)
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [captureTab, setCaptureTab] = useState<"upload" | "camera">("upload");
   const [uploadCaption, setUploadCaption] = useState("");
   const [uploadSong, setUploadSong] = useState("Son original • THRON HOUNTO");
   const [uploadVideoUrl, setUploadVideoUrl] = useState("");
@@ -153,6 +158,145 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isPublishingVideo, setIsPublishingVideo] = useState(false);
   const [uploadVideoProgress, setUploadVideoProgress] = useState<number | null>(null);
+
+  // Enregistrement caméra + micro en direct (MediaRecorder)
+  const [camFacingMode, setCamFacingMode] = useState<"user" | "environment">("user");
+  const [isRecordingCam, setIsRecordingCam] = useState(false);
+  const [camRecordSeconds, setCamRecordSeconds] = useState(0);
+  const [recordedCamBlob, setRecordedCamBlob] = useState<Blob | null>(null);
+  const [recordedCamPreviewUrl, setRecordedCamPreviewUrl] = useState<string | null>(null);
+  const [camError, setCamError] = useState<string | null>(null);
+  const camPreviewRef = useRef<HTMLVideoElement | null>(null);
+  const camStreamRef = useRef<MediaStream | null>(null);
+  const camRecorderRef = useRef<MediaRecorder | null>(null);
+  const camChunksRef = useRef<BlobPart[]>([]);
+  const camTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopCameraResources = useCallback(() => {
+    if (camTimerRef.current) {
+      clearInterval(camTimerRef.current);
+      camTimerRef.current = null;
+    }
+    if (camRecorderRef.current && camRecorderRef.current.state !== "inactive") {
+      camRecorderRef.current.onstop = null;
+      camRecorderRef.current.stop();
+    }
+    if (camStreamRef.current) {
+      camStreamRef.current.getTracks().forEach((t) => t.stop());
+      camStreamRef.current = null;
+    }
+    setIsRecordingCam(false);
+  }, []);
+
+  // Démarrer l'aperçu caméra + micro quand on ouvre l'onglet "Filmer"
+  useEffect(() => {
+    if (!showUploadModal || captureTab !== "camera" || recordedCamPreviewUrl) {
+      stopCameraResources();
+      return;
+    }
+    let active = true;
+    setCamError(null);
+    async function initCam() {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        if (active) setCamError("Votre navigateur ne supporte pas l'accès caméra.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: camFacingMode },
+          audio: true,
+        });
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        camStreamRef.current = stream;
+        if (camPreviewRef.current) {
+          camPreviewRef.current.srcObject = stream;
+          camPreviewRef.current.play().catch(() => {});
+        }
+      } catch {
+        if (active) setCamError("Veuillez autoriser l'accès à votre caméra et votre microphone.");
+      }
+    }
+    initCam();
+    return () => {
+      active = false;
+      stopCameraResources();
+    };
+  }, [showUploadModal, captureTab, camFacingMode, recordedCamPreviewUrl, stopCameraResources]);
+
+  const startCamRecording = () => {
+    if (!camStreamRef.current) {
+      showToast("Caméra non prête. Vérifiez vos permissions.");
+      return;
+    }
+    camChunksRef.current = [];
+    const mimeType =
+      typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+        ? "video/webm;codecs=vp8,opus"
+        : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("video/mp4")
+        ? "video/mp4"
+        : "video/webm";
+    const recorder = new MediaRecorder(camStreamRef.current, { mimeType });
+    camRecorderRef.current = recorder;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) camChunksRef.current.push(ev.data);
+    };
+    recorder.onstop = () => {
+      if (camTimerRef.current) {
+        clearInterval(camTimerRef.current);
+        camTimerRef.current = null;
+      }
+      const cleanMime = mimeType.split(";")[0];
+      const blob = new Blob(camChunksRef.current, { type: cleanMime });
+      const url = URL.createObjectURL(blob);
+      setRecordedCamBlob(blob);
+      setRecordedCamPreviewUrl(url);
+      setIsRecordingCam(false);
+      if (camStreamRef.current) {
+        camStreamRef.current.getTracks().forEach((t) => t.stop());
+        camStreamRef.current = null;
+      }
+    };
+
+    recorder.start();
+    setCamRecordSeconds(0);
+    setIsRecordingCam(true);
+    camTimerRef.current = setInterval(() => {
+      setCamRecordSeconds((s) => s + 1);
+    }, 1000);
+  };
+
+  const stopCamRecording = () => {
+    if (camRecorderRef.current && camRecorderRef.current.state !== "inactive") {
+      camRecorderRef.current.stop();
+    }
+  };
+
+  const uploadRecordedCamVideoToR2 = async () => {
+    if (!recordedCamBlob || isUploadingVideo) return;
+    setIsUploadingVideo(true);
+    setUploadVideoProgress(1);
+    try {
+      const ext = recordedCamBlob.type.includes("mp4") ? "mp4" : "webm";
+      const file = new File([recordedCamBlob], `tognon_cam_${Date.now()}.${ext}`, {
+        type: recordedCamBlob.type || "video/webm",
+      });
+      const sizeMo = (file.size / (1024 * 1024)).toFixed(1);
+      setUploadFileInfo(`Vidéo caméra (${sizeMo} Mo)`);
+      const { fileUrl } = await uploadFileToR2(file, "medias", (pct) => setUploadVideoProgress(pct));
+      setUploadVideoUrl(fileUrl);
+      setUploadVideoProgress(100);
+      showToast("Vidéo caméra téléversée (100 %) — Cliquez sur « Publier sur Tognon » !");
+    } catch (err: any) {
+      setUploadVideoProgress(null);
+      showToast(err?.message || "Erreur lors du téléversement de la vidéo caméra.");
+    } finally {
+      setIsUploadingVideo(false);
+    }
+  };
 
   // Pagination (scroll infini) et mise à jour automatique style LinkedIn
   const [hasMoreVideos, setHasMoreVideos] = useState(false);
@@ -1422,39 +1566,153 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
       {/* MODALE TÉLÉVERSER UNE VIDÉO SUR TOGNON                               */}
       {/* ==================================================================== */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <form
             onSubmit={handlePublishTognonVideo}
-            className="bg-white text-[#090A0F] rounded-2xl max-w-md w-full p-6 border border-slate-200 space-y-4"
+            className="bg-white text-[#090A0F] rounded-2xl max-w-md w-full p-5 border border-slate-200 space-y-3.5 my-auto"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="font-serif font-bold text-base text-[#0A1628]">Publier une vidéo sur Tognon</h3>
-              <button type="button" onClick={() => setShowUploadModal(false)} className="p-1 text-slate-400 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  stopCameraResources();
+                  setShowUploadModal(false);
+                }}
+                className="p-1 text-slate-400 cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* 2 OPTIONS : TÉLÉVERSER OU FILMER DIRECTEMENT AVEC CAMÉRA & MICRO */}
+            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setCaptureTab("upload")}
+                className={`py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  captureTab === "upload" ? "bg-[#0A1628] text-white" : "text-slate-600 hover:text-[#0A1628]"
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Téléverser</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCaptureTab("camera")}
+                className={`py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  captureTab === "camera" ? "bg-blue-600 text-white" : "text-slate-600 hover:text-[#0A1628]"
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Filmer (Caméra)</span>
+              </button>
+            </div>
+
             <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Fichier vidéo (MP4 / WebM / MOV — max 500 Mo)</label>
-                <input type="file" accept="video/*" onChange={handleVideoFileSelect} className="w-full text-xs" />
-                {uploadFileInfo && (
-                  <p className="text-[11px] text-slate-500 mt-1 truncate">{uploadFileInfo}</p>
-                )}
-                <div className="mt-2">
-                  <UploadProgressBar progress={uploadVideoProgress} label="Téléversement de la vidéo" />
-                </div>
-                {uploadVideoUrl && (
-                  <div className="mt-2 rounded-xl overflow-hidden bg-black border border-slate-200">
-                    <video
-                      src={uploadVideoUrl}
-                      controls
-                      muted
-                      playsInline
-                      className="w-full max-h-44 object-contain"
-                    />
+              {captureTab === "upload" ? (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Fichier vidéo (MP4 / WebM / MOV — max 500 Mo)</label>
+                  <input type="file" accept="video/*" onChange={handleVideoFileSelect} className="w-full text-xs" />
+                  {uploadFileInfo && (
+                    <p className="text-[11px] text-slate-500 mt-1 truncate">{uploadFileInfo}</p>
+                  )}
+                  <div className="mt-2">
+                    <UploadProgressBar progress={uploadVideoProgress} label="Téléversement de la vidéo" />
                   </div>
-                )}
-              </div>
+                  {uploadVideoUrl && (
+                    <div className="mt-2 rounded-xl overflow-hidden bg-black border border-slate-200">
+                      <video
+                        src={uploadVideoUrl}
+                        controls
+                        muted
+                        playsInline
+                        className="w-full max-h-44 object-contain"
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {camError ? (
+                    <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-600">
+                      {camError}
+                    </div>
+                  ) : recordedCamPreviewUrl ? (
+                    <div className="space-y-2">
+                      <div className="rounded-xl overflow-hidden bg-black border border-slate-200">
+                        <video src={recordedCamPreviewUrl} controls playsInline className="w-full max-h-52 object-contain" />
+                      </div>
+                      <UploadProgressBar progress={uploadVideoProgress} label="Téléversement vidéo caméra" />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            URL.revokeObjectURL(recordedCamPreviewUrl);
+                            setRecordedCamPreviewUrl(null);
+                            setRecordedCamBlob(null);
+                            setUploadVideoUrl("");
+                            setUploadVideoProgress(null);
+                          }}
+                          className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" /> Refaire
+                        </button>
+                        {!uploadVideoUrl && (
+                          <button
+                            type="button"
+                            disabled={isUploadingVideo}
+                            onClick={uploadRecordedCamVideoToR2}
+                            className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                          >
+                            {isUploadingVideo ? `Envoi ${uploadVideoProgress ?? 0}%...` : "Valider cette vidéo"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative rounded-xl overflow-hidden bg-black border border-slate-200">
+                      <video ref={camPreviewRef} muted playsInline autoPlay className="w-full h-56 object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setCamFacingMode((m) => (m === "user" ? "environment" : "user"))}
+                        className="absolute top-2 right-2 p-2 rounded-full bg-black/60 text-white cursor-pointer"
+                        title="Changer de caméra"
+                      >
+                        <SwitchCamera className="w-4 h-4" />
+                      </button>
+                      {isRecordingCam && (
+                        <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                          <span>
+                            {Math.floor(camRecordSeconds / 60)}:{camRecordSeconds % 60 < 10 ? "0" : ""}
+                            {camRecordSeconds % 60}
+                          </span>
+                        </div>
+                      )}
+                      <div className="absolute bottom-3 inset-x-0 flex justify-center">
+                        {isRecordingCam ? (
+                          <button
+                            type="button"
+                            onClick={stopCamRecording}
+                            className="px-4 py-2 rounded-full bg-white text-[#090A0F] font-extrabold text-xs flex items-center gap-1.5 shadow-xl cursor-pointer"
+                          >
+                            <Square className="w-3.5 h-3.5 fill-current text-blue-600" /> Arrêter
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={startCamRecording}
+                            className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xl cursor-pointer"
+                          >
+                            <Camera className="w-4 h-4" /> Démarrer l&apos;enregistrement
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Description &amp; #hashtags (facultatif)</label>
                 <textarea

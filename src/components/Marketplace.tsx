@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { UploadProgressBar } from "./UploadProgressBar";
+import { useLocaleCurrency } from "@/lib/localeCurrency";
 
 export type ProductType =
   | "physique"
@@ -102,6 +103,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   controlledTab,
   onTabChange,
 }) => {
+  const { formatPrice } = useLocaleCurrency();
   const [internalTab, setInternalTab] = useState<"catalogue" | "vendeur" | "commandes" | "sanctions">("catalogue");
   const activeTab = controlledTab ?? internalTab;
   const setActiveTab = (tab: "catalogue" | "vendeur" | "commandes" | "sanctions") => {
@@ -565,7 +567,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                     <div>
                       <span className="text-[10px] text-slate-500 block">Prix</span>
                       <span className="text-sm font-extrabold text-[#0A1628]">
-                        {p.prixFCFA.toLocaleString("fr-FR")} FCFA
+                        {formatPrice(p.prixFCFA)}
                       </span>
                     </div>
                     <button
@@ -649,7 +651,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             </div>
             <div className="flex items-center justify-between pt-1">
               <span>
-                Total estimé : <strong className="text-[#0A1628]">{boostCost.toLocaleString("fr-FR")} FCFA</strong>
+                Total estimé : <strong className="text-[#0A1628]">{formatPrice(boostCost)}</strong>
               </span>
               <button
                 type="button"
@@ -757,7 +759,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             </div>
             <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <span className="text-lg font-extrabold text-[#0A1628]">
-                {selectedProduct.prixFCFA.toLocaleString("fr-FR")} FCFA
+                {formatPrice(selectedProduct.prixFCFA)}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -810,7 +812,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-[#0A1628] truncate">{item.product.titre}</p>
                       <p className="text-xs font-extrabold text-blue-700 mt-0.5">
-                        {(item.product.prixFCFA * item.qty).toLocaleString("fr-FR")} FCFA
+                        {formatPrice(item.product.prixFCFA * item.qty)}
                       </p>
                       <div className="flex items-center gap-2 mt-1.5">
                         <button
@@ -845,7 +847,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             <div className="border-t border-slate-200 pt-4 space-y-3 text-xs">
               <div className="flex justify-between">
                 <span className="text-slate-600">Total TTC (séquestre inclus)</span>
-                <strong className="text-base text-[#0A1628]">{cartTotal.toLocaleString("fr-FR")} FCFA</strong>
+                <strong className="text-base text-[#0A1628]">{formatPrice(cartTotal)}</strong>
               </div>
               <p className="text-[11px] text-slate-500">
                 Commission plateforme (8%) : {cartCommission.toLocaleString("fr-FR")} FCFA prélevée côté vendeur.
