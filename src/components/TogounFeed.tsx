@@ -239,6 +239,8 @@ interface TogounFeedProps {
   onOpenRegister?: () => void;
   externalSearch?: string;
   openFavoritesSignal?: number;
+  controlledSubTab?: "fil" | "pages" | "groupes" | "activites" | "favoris";
+  onSubTabChange?: (tab: "fil" | "pages" | "groupes" | "activites" | "favoris") => void;
 }
 
 export const TogounFeed: React.FC<TogounFeedProps> = ({
@@ -249,8 +251,15 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   onOpenRegister,
   externalSearch = "",
   openFavoritesSignal = 0,
+  controlledSubTab,
+  onSubTabChange,
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<"fil" | "pages" | "groupes" | "activites" | "favoris">("fil");
+  const [internalSubTab, setInternalSubTab] = useState<"fil" | "pages" | "groupes" | "activites" | "favoris">("fil");
+  const activeSubTab = controlledSubTab ?? internalSubTab;
+  const setActiveSubTab = (tab: "fil" | "pages" | "groupes" | "activites" | "favoris") => {
+    setInternalSubTab(tab);
+    onSubTabChange?.(tab);
+  };
   const [feedFilter, setFeedFilter] = useState<"tout" | "videos_lives" | "lignee">("tout");
   const [localSearch, setLocalSearch] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1096,38 +1105,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     Object.values(r).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="w-full max-w-[1260px] mx-auto px-3 sm:px-4 pb-3 pt-0 xl:pt-3 font-sans">
-      {/* DEUXIÈME LIGNE D'EN-TÊTE STICKY SUR MOBILE/TABLETTE (Fil, Pages, Groupes, Activités, Favoris) */}
-      <div className="xl:hidden sticky top-[54px] sm:top-[60px] z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2 mb-3 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {[
-            { id: "fil" as const, label: "Fil" },
-            { id: "pages" as const, label: `Pages (${pages.length})` },
-            { id: "groupes" as const, label: `Groupes (${groups.length})` },
-            { id: "activites" as const, label: `Activités (${activities.length})` },
-            { id: "favoris" as const, label: `Favoris (${savedPostIds.size})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setActiveSubTab(t.id);
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                activeSubTab === t.id
-                  ? "bg-[#0A1628] text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <div className="w-full max-w-[1260px] mx-auto px-3 sm:px-4 py-3 font-sans">
       {/* TOAST DE CONFIRMATION */}
       {toastMsg && (
         <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#0A1628] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-blue-500/40 flex items-center gap-2 animate-fade-in">
@@ -1696,7 +1674,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 <div className="space-y-4">
                   {/* Pilule temps réel style LinkedIn : nouvelles publications disponibles */}
                   {pendingNewPosts.length > 0 && (
-                    <div className="sticky top-[106px] xl:top-20 z-30 flex justify-center pointer-events-none">
+                    <div className="sticky top-[116px] xl:top-20 z-30 flex justify-center pointer-events-none">
                       <button
                         type="button"
                         onClick={() => {

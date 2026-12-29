@@ -187,6 +187,7 @@ export default function Home() {
   const [cartCount, setCartCount] = useState<number>(0);
   const [openCartSignal, setOpenCartSignal] = useState<number>(0);
   const [openFavoritesSignal, setOpenFavoritesSignal] = useState<number>(0);
+  const [togounSubTab, setTogounSubTab] = useState<"fil" | "pages" | "groupes" | "activites" | "favoris">("fil");
 
   // Synchronisation complète des permaliens (?tab=...&view=...&tool=...)
   useEffect(() => {
@@ -420,6 +421,7 @@ export default function Home() {
               }}
               onOpenFavorites={() => {
                 handleTabChange("togoun");
+                setTogounSubTab("favoris");
                 setOpenFavoritesSignal((c) => c + 1);
               }}
               onOpenCart={() => {
@@ -438,6 +440,9 @@ export default function Home() {
               walletBalance={currentUser?.walletBalance ?? 0}
               userPhoto={currentUser?.photoUrl}
               userName={currentUser ? `${currentUser.prenom} ${currentUser.nom}` : undefined}
+              showTogounSubNav={activeTab === "togoun"}
+              togounSubTab={togounSubTab}
+              onTogounSubTabChange={setTogounSubTab}
             />
           )}
 
@@ -455,6 +460,8 @@ export default function Home() {
                 onOpenRegister={() => setRegisterOpen(true)}
                 externalSearch={globalSearch}
                 openFavoritesSignal={openFavoritesSignal}
+                controlledSubTab={togounSubTab}
+                onSubTabChange={setTogounSubTab}
               />
             )}
 

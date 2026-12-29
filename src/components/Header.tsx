@@ -16,6 +16,10 @@ import {
   EyeOff,
   LogIn,
   UserPlus,
+  Home,
+  Compass,
+  Users,
+  Calendar,
 } from "lucide-react";
 import {
   SUPPORTED_COUNTRIES,
@@ -46,6 +50,9 @@ interface HeaderProps {
   unreadCount?: number;
   userPhoto?: string;
   userName?: string;
+  showTogounSubNav?: boolean;
+  togounSubTab?: "fil" | "pages" | "groupes" | "activites" | "favoris";
+  onTogounSubTabChange?: (tab: "fil" | "pages" | "groupes" | "activites" | "favoris") => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -70,6 +77,9 @@ export const Header: React.FC<HeaderProps> = ({
   unreadCount = 0,
   userPhoto,
   userName,
+  showTogounSubNav = false,
+  togounSubTab = "fil",
+  onTogounSubTabChange,
 }) => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
@@ -385,6 +395,71 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="sr-only">{isLoggedIn ? "Profil" : "Connexion"}</span>
           </button>
         </div>
+
+        {/* 2ᵉ LIGNE D'EN-TÊTE MOBILE/TABLETTE (TOGOUN) : ICÔNES + PROFIL, FIXÉE DANS LE HEADER */}
+        {showTogounSubNav && onTogounSubTabChange && (
+          <nav
+            aria-label="Navigation Togoun"
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
+          >
+            {[
+              { id: "fil" as const, label: "Fil d'actualité", icon: Home },
+              { id: "pages" as const, label: "Pages & Temples", icon: Compass },
+              { id: "groupes" as const, label: "Groupes", icon: Users },
+              { id: "activites" as const, label: "Activités", icon: Calendar },
+              { id: "favoris" as const, label: "Favoris", icon: Bookmark },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = togounSubTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onTogounSubTabChange(item.id);
+                    if (typeof window !== "undefined") {
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                  }}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`relative flex-1 flex items-center justify-center py-2 rounded-lg transition-colors cursor-pointer ${
+                    isActive
+                      ? "text-blue-400 bg-white/10"
+                      : "text-slate-300 hover:text-white hover:bg-white/5"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {isActive && (
+                    <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-blue-500" />
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Bouton Profil / Connexion */}
+            <button
+              type="button"
+              onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
+              title={isLoggedIn ? "Mon Profil" : "Se connecter"}
+              aria-label={isLoggedIn ? "Mon Profil" : "Se connecter"}
+              className="flex-1 flex items-center justify-center py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+            >
+              <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-blue-500/80 bg-blue-700 flex items-center justify-center">
+                {isLoggedIn && userPhoto ? (
+                  <img
+                    src={userPhoto}
+                    alt={userName || "Profil"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="w-4 h-4 text-white" />
+                )}
+              </div>
+            </button>
+          </nav>
+        )}
       </div>
     </header>
   );

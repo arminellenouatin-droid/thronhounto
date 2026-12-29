@@ -29,6 +29,7 @@ import {
   BadgeCheck,
   Plus,
   ArrowUp,
+  Grid3X3,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
@@ -111,6 +112,29 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
 
   // Live Agora actif
   const [activeLiveAgora, setActiveLiveAgora] = useState<TognonItem | null>(null);
+
+  // Page profil style TikTok (Suivis, Abonnés, J'aime, Bio, Onglets Vidéos / Favoris / Likés)
+  const [profileAuthor, setProfileAuthor] = useState<{
+    authorNom: string;
+    authorHandle: string;
+    authorGrade: string;
+    authorPhoto: string;
+    lignee: string;
+    temple?: string;
+  } | null>(null);
+  const [profileTab, setProfileTab] = useState<"videos" | "favoris" | "likes">("videos");
+
+  const openCreatorProfile = (item: TognonItem) => {
+    setProfileAuthor({
+      authorNom: item.authorNom,
+      authorHandle: item.authorHandle,
+      authorGrade: item.authorGrade,
+      authorPhoto: item.authorPhoto,
+      lignee: item.lignee,
+      temple: item.temple,
+    });
+    setProfileTab("videos");
+  };
 
   // Upload d'une nouvelle vidéo dans Tognon (stockée directement sur Cloudflare R2)
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -295,7 +319,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     const activeItem = filteredItems[activeIndex];
     Object.entries(videoRefs.current).forEach(([id, vid]) => {
       if (!vid) return;
-      if (activeItem && id === activeItem.id && !pausedMap[id] && !activeLiveAgora) {
+      if (activeItem && id === activeItem.id && !pausedMap[id] && !activeLiveAgora && !profileAuthor) {
         vid.muted = isMuted;
         vid.play().catch(() => {
           vid.muted = true;
@@ -305,7 +329,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
         vid.pause();
       }
     });
-  }, [activeIndex, filteredItems, isMuted, pausedMap, activeLiveAgora]);
+  }, [activeIndex, filteredItems, isMuted, pausedMap, activeLiveAgora, profileAuthor]);
 
   // Déclenchement automatique du scroll infini quand on approche de la fin du fil vidéo
   useEffect(() => {
@@ -921,11 +945,15 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                         </button>
                       )}
 
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-sm text-white">{item.authorNom}</span>
+                      <button
+                        type="button"
+                        onClick={() => openCreatorProfile(item)}
+                        className="flex items-center gap-1.5 hover:opacity-90 cursor-pointer text-left"
+                      >
+                        <span className="font-bold text-sm text-white hover:underline">{item.authorNom}</span>
                         <BadgeCheck className="w-4 h-4 text-blue-400" />
                         <span className="text-xs text-slate-300">{item.authorHandle}</span>
-                      </div>
+                      </button>
 
                       <p className="text-xs sm:text-[13px] text-white/95 leading-relaxed line-clamp-3">
                         {item.caption}
@@ -943,11 +971,18 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       className="lg:hidden absolute right-3 bottom-6 z-20 flex flex-col items-center gap-4"
                     >
                       <div className="relative">
-                        <img
-                          src={item.authorPhoto}
-                          alt={item.authorNom}
-                          className="w-11 h-11 rounded-full object-cover border-2 border-white"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => openCreatorProfile(item)}
+                          aria-label={`Voir le profil de ${item.authorNom}`}
+                          className="block rounded-full cursor-pointer"
+                        >
+                          <img
+                            src={item.authorPhoto}
+                            alt={item.authorNom}
+                            className="w-11 h-11 rounded-full object-cover border-2 border-white hover:border-blue-400 transition-colors"
+                          />
+                        </button>
                         <button
                           type="button"
                           onClick={() => toggleFollow(item.authorNom)}
@@ -1003,11 +1038,18 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                   {/* RAIL D'ACTIONS DESKTOP STYLE TIKTOK.COM (À DROITE DU LECTEUR) */}
                   <div className="hidden lg:flex flex-col items-center justify-end h-[calc(100vh-32px)] pb-6 gap-4">
                     <div className="relative mb-2">
-                      <img
-                        src={item.authorPhoto}
-                        alt={item.authorNom}
-                        className="w-12 h-12 rounded-full object-cover border-2 border-white"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => openCreatorProfile(item)}
+                        aria-label={`Voir le profil de ${item.authorNom}`}
+                        className="block rounded-full cursor-pointer"
+                      >
+                        <img
+                          src={item.authorPhoto}
+                          alt={item.authorNom}
+                          className="w-12 h-12 rounded-full object-cover border-2 border-white hover:border-blue-400 transition-colors"
+                        />
+                      </button>
                       <button
                         type="button"
                         onClick={() => toggleFollow(item.authorNom)}
@@ -1221,6 +1263,246 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
           </form>
         </div>
       )}
+
+      {/* ==================================================================== */}
+      {/* PAGE PROFIL CRÉATEUR STYLE TIKTOK (SUIVIS, ABONNÉS, J'AIME, BIO, GRILLE) */}
+      {/* ==================================================================== */}
+      {profileAuthor && (() => {
+        const authorVideos = items.filter((v) => v.authorNom === profileAuthor.authorNom);
+        const isProfileFollowed = followedAuthors.has(profileAuthor.authorNom);
+        const isOwnProfile = Boolean(
+          currentUser &&
+            `${currentUser.prenom} ${currentUser.nom}`.trim().toLowerCase() ===
+              profileAuthor.authorNom.trim().toLowerCase()
+        );
+        const totalAuthorLikes = authorVideos.reduce((acc, v) => acc + (v.likes || 0), 0);
+        const followersCount = isProfileFollowed ? 1 : 0;
+        const followingCount = isOwnProfile ? followedAuthors.size : 0;
+        const savedVideos = items.filter((v) => bookmarkedIds.has(v.id));
+        const likedVideos = items.filter((v) => likedIds.has(v.id));
+        const tabVideos =
+          profileTab === "videos"
+            ? authorVideos
+            : profileTab === "favoris"
+            ? savedVideos
+            : likedVideos;
+
+        return (
+          <div className="fixed inset-0 z-[62] bg-[#090A0F] text-white overflow-y-auto">
+            {/* En-tête sticky du profil TikTok */}
+            <div className="sticky top-0 z-20 bg-[#090A0F]/95 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between max-w-3xl mx-auto">
+              <button
+                type="button"
+                onClick={() => setProfileAuthor(null)}
+                className="p-2 rounded-full hover:bg-white/10 text-white cursor-pointer"
+                aria-label="Retour aux vidéos"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-bold text-sm truncate">{profileAuthor.authorNom}</span>
+                <BadgeCheck className="w-4 h-4 text-blue-400 flex-shrink-0" />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenShareModal) {
+                    onOpenShareModal(
+                      `Profil Tognon — ${profileAuthor.authorNom}`,
+                      typeof window !== "undefined" ? `${window.location.origin}/?tab=tognon` : "https://www.thron.site/?tab=tognon"
+                    );
+                  } else {
+                    showToast("Lien du profil copié.");
+                  }
+                }}
+                className="p-2 rounded-full hover:bg-white/10 text-white cursor-pointer"
+                aria-label="Partager le profil"
+              >
+                <Share2 className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="max-w-3xl mx-auto px-4 pt-6 pb-12 space-y-5">
+              {/* Avatar, Nom, Handle */}
+              <div className="flex flex-col items-center text-center space-y-3">
+                <div className="w-24 h-24 rounded-full p-0.5 bg-blue-600 shadow-lg shadow-blue-900/40">
+                  <img
+                    src={profileAuthor.authorPhoto}
+                    alt={profileAuthor.authorNom}
+                    className="w-full h-full rounded-full object-cover border-2 border-[#090A0F]"
+                  />
+                </div>
+                <div>
+                  <h2 className="text-lg font-extrabold text-white flex items-center justify-center gap-1.5">
+                    <span>{profileAuthor.authorNom}</span>
+                    <BadgeCheck className="w-4 h-4 text-blue-400" />
+                  </h2>
+                  <p className="text-xs text-slate-400 font-medium">{profileAuthor.authorHandle}</p>
+                </div>
+
+                {/* Compteurs TikTok : Suivis | Abonnés | J'aime */}
+                <div className="flex items-center justify-center gap-7 pt-1">
+                  <div className="text-center">
+                    <p className="text-base font-extrabold text-white">{followingCount}</p>
+                    <p className="text-[11px] text-slate-400">Suivis</p>
+                  </div>
+                  <div className="h-5 w-px bg-slate-800" />
+                  <div className="text-center">
+                    <p className="text-base font-extrabold text-white">{followersCount}</p>
+                    <p className="text-[11px] text-slate-400">Abonnés</p>
+                  </div>
+                  <div className="h-5 w-px bg-slate-800" />
+                  <div className="text-center">
+                    <p className="text-base font-extrabold text-white">{totalAuthorLikes}</p>
+                    <p className="text-[11px] text-slate-400">J&apos;aime</p>
+                  </div>
+                </div>
+
+                {/* Boutons d'action */}
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  {isOwnProfile ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileAuthor(null);
+                        setShowUploadModal(true);
+                      }}
+                      className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Publier une vidéo</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => toggleFollow(profileAuthor.authorNom)}
+                      className={`px-8 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        isProfileFollowed
+                          ? "bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+                          : "bg-blue-600 hover:bg-blue-700 text-white"
+                      }`}
+                    >
+                      {isProfileFollowed ? "Suivi ✓" : "Suivre"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenShareModal) {
+                        onOpenShareModal(
+                          `Profil Tognon — ${profileAuthor.authorNom}`,
+                          typeof window !== "undefined" ? `${window.location.origin}/?tab=tognon` : "https://www.thron.site/?tab=tognon"
+                        );
+                      } else {
+                        showToast("Lien du profil copié.");
+                      }
+                    }}
+                    className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white cursor-pointer"
+                    aria-label="Partager"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Bio */}
+                <div className="max-w-md text-xs text-slate-300 space-y-1 pt-1">
+                  <p className="font-semibold text-blue-400">
+                    {profileAuthor.authorGrade} • {profileAuthor.lignee}
+                  </p>
+                  {profileAuthor.temple && (
+                    <p className="text-slate-400">{profileAuthor.temple}</p>
+                  )}
+                  <p className="text-slate-300/90">
+                    Créateur officiel sur Tognon • Communauté mondiale THRON HOUNTO.
+                  </p>
+                </div>
+              </div>
+
+              {/* Onglets TikTok : Vidéos | Favoris | Likés */}
+              <div className="border-b border-slate-800 flex items-center">
+                {[
+                  { id: "videos" as const, label: `Vidéos (${authorVideos.length})`, icon: Grid3X3 },
+                  { id: "favoris" as const, label: `Favoris (${savedVideos.length})`, icon: Bookmark },
+                  { id: "likes" as const, label: `Likés (${likedVideos.length})`, icon: Heart },
+                ].map((t) => {
+                  const Icon = t.icon;
+                  const active = profileTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setProfileTab(t.id)}
+                      className={`relative flex-1 py-3 flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                        active ? "text-white" : "text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{t.label}</span>
+                      {active && (
+                        <span className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-blue-500" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Grille 3 colonnes 9:16 style TikTok */}
+              {tabVideos.length === 0 ? (
+                <div className="py-16 text-center space-y-2">
+                  <p className="text-sm font-bold text-slate-300">
+                    {profileTab === "videos"
+                      ? "Aucune vidéo publiée pour le moment"
+                      : profileTab === "favoris"
+                      ? "Aucune vidéo enregistrée en favoris"
+                      : "Aucune vidéo aimée pour le moment"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Les vidéos apparaîtront ici en grille verticale 9:16.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+                  {tabVideos.map((vid) => (
+                    <button
+                      key={vid.id}
+                      type="button"
+                      onClick={() => {
+                        setProfileAuthor(null);
+                        setNavTab("pour_toi");
+                        const idx = items.findIndex((x) => x.id === vid.id);
+                        if (idx >= 0) {
+                          setTimeout(() => scrollToIndex(idx), 50);
+                        }
+                      }}
+                      className="relative aspect-[9/16] rounded-lg overflow-hidden bg-slate-900 border border-slate-800 group cursor-pointer text-left"
+                    >
+                      <video
+                        src={vid.videoUrl}
+                        poster={vid.posterUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                      <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between text-[11px] font-bold text-white">
+                        <span className="inline-flex items-center gap-1">
+                          <Play className="w-3 h-3 fill-current" />
+                          {vid.viewsCount}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-slate-200">
+                          <Heart className="w-3 h-3" />
+                          {vid.likes}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ==================================================================== */}
       {/* STUDIO LIVE AGORA PLEIN ÉCRAN                                        */}
