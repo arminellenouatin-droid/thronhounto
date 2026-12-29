@@ -176,7 +176,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               onClick={handleCopyLink}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
                 copied
-                  ? "bg-emerald-600 text-white"
+                  ? "bg-blue-600 text-white"
                   : "bg-thron-navy hover:bg-thron-blue text-white"
               }`}
             >

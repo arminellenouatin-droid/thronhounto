@@ -430,9 +430,9 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                         t.statut === "ouverte"
-                          ? "bg-emerald-100 text-emerald-800"
+                          ? "bg-blue-100 text-blue-800"
                           : t.statut === "bloquee"
-                          ? "bg-rose-100 text-rose-800"
+                          ? "bg-blue-100 text-blue-800"
                           : "bg-blue-100 text-thron-blue"
                       }`}
                     >
@@ -461,7 +461,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Montant total à ramasser :</span>
-                      <strong className="text-emerald-700">
+                      <strong className="text-blue-700">
                         {t.montantTotalARamasser.toLocaleString("fr-FR")} F CFA
                       </strong>
                     </div>
@@ -552,7 +552,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                       </span>
                     )}
                     {c.statut === "paye" ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
                         Réglé
                       </span>
                     ) : (
@@ -586,7 +586,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                       {c.statut === "a_payer" && (
                         <button
                           onClick={() => handlePayCotisation(c.id, customCotisationAmount[c.id] || 2000)}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer"
                         >
                           Contribuer
                         </button>
@@ -600,7 +600,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                       {c.statut === "a_payer" && (
                         <button
                           onClick={() => handlePayCotisation(c.id, c.montantFixe || 0)}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer"
                         >
                           Payer
                         </button>
@@ -621,7 +621,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
         <div className="space-y-6">
           <div className="bg-white rounded-3xl p-6 border border-thron-border shadow-sm space-y-4">
             <div className="text-center max-w-md mx-auto">
-              <HeartHandshake className="w-10 h-10 text-rose-600 mx-auto mb-2" />
+              <HeartHandshake className="w-10 h-10 text-blue-600 mx-auto mb-2" />
               <h3 className="font-serif text-xl font-bold text-thron-navy">
                 Faire un Don ou Offrande Sacrée
               </h3>
@@ -677,7 +677,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                       type="button"
                       onClick={() => setDonAmount(amt)}
                       className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                        donAmount === amt ? "bg-rose-600 text-white border-rose-600" : "bg-slate-50 text-slate-700 border-slate-200"
+                        donAmount === amt ? "bg-blue-600 text-white border-blue-600" : "bg-slate-50 text-slate-700 border-slate-200"
                       }`}
                     >
                       {amt.toLocaleString("fr-FR")} F
@@ -705,7 +705,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors cursor-pointer"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors cursor-pointer"
               >
                 Confirmer l'Offrande ({donAmount.toLocaleString("fr-FR")} F CFA)
               </button>
@@ -717,7 +717,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
             <div className="bg-gradient-to-br from-blue-50/60 to-slate-50/60 rounded-3xl p-6 border-2 border-blue-500/30 shadow-md text-xs space-y-4 animate-in fade-in">
               <div className="flex items-center justify-between pb-3 border-b border-blue-200">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  <CheckCircle2 className="w-5 h-5 text-blue-600" />
                   <span className="font-serif font-bold text-base text-thron-navy">Reçu Officiel d'Offrande Spirituelle</span>
                 </div>
                 <span className="font-mono text-[11px] font-bold text-blue-900 bg-blue-200 px-2.5 py-0.5 rounded-full">
@@ -732,7 +732,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-500 block">Montant apporté :</span>
-                  <strong className="text-emerald-700 font-serif text-sm">{selectedReceipt.montant.toLocaleString("fr-FR")} F CFA</strong>
+                  <strong className="text-blue-700 font-serif text-sm">{selectedReceipt.montant.toLocaleString("fr-FR")} F CFA</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block">Nature de l'offrande :</span>
@@ -898,7 +898,7 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
                   <label className="block font-bold text-slate-700 mb-1">
                     Montant total à ramasser (Calculé)
                   </label>
-                  <div className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-black text-emerald-700">
+                  <div className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-black text-blue-700">
                     {(newTontinePart * newTontineExpectedCount).toLocaleString("fr-FR")} F CFA
                   </div>
                 </div>
@@ -1009,9 +1009,9 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
               </div>
 
               {creationNotificationMsg && (
-                <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl text-xs font-bold space-y-1 animate-in fade-in">
+                <div className="p-3.5 bg-blue-50 border border-blue-300 text-blue-800 rounded-xl text-xs font-bold space-y-1 animate-in fade-in">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
                     <span>{creationNotificationMsg}</span>
                   </div>
                 </div>

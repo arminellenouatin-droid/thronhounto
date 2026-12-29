@@ -48,8 +48,24 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
   currentGrade = "Togbegan daho",
   onBalanceUpdate,
 }) => {
-  // Solde dynamique du wallet
+  // Solde dynamique du wallet synchronisé avec l'API serveur /api/wallet
   const [balance, setBalance] = useState<number>(initialBalance);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/wallet")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && typeof data.soldeFCFA === "number") {
+          setBalance(data.soldeFCFA);
+          onBalanceUpdate?.(data.soldeFCFA);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Formule active de la lignée
   const [activePlanId, setActivePlanId] = useState<"Togounkpevi" | "Togoundaho" | "Assiata">("Assiata");
@@ -264,8 +280,8 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 space-y-6">
       {/* NOTIFICATIONS DE SUCCÈS TEMPORAIRES */}
       {paymentSuccessNotice && (
-        <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 p-4 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm animate-fade-in">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+        <div className="bg-blue-50 border border-blue-300 text-blue-800 p-4 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm animate-fade-in">
+          <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0" />
           <span>{paymentSuccessNotice}</span>
         </div>
       )}
@@ -287,7 +303,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-400 animate-pulse"></span>
               <span className="text-[11px] font-bold text-blue-500 uppercase tracking-widest">
                 Portefeuille Électronique Sacré • Section 8.9
               </span>
@@ -320,7 +336,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
         {/* Bilan Rapide des Garanties Financières */}
         <div className="mt-8 pt-4 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-blue-200">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-blue-400" />
             <span>Grand livre à double entrée (Idempotent)</span>
           </div>
           <div className="flex items-center gap-2">
@@ -359,7 +375,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
             >
               Changer de Formule
             </button>
-            <span className="px-3 py-1 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-full border border-emerald-300">
+            <span className="px-3 py-1 bg-blue-100 text-blue-800 font-bold text-xs rounded-full border border-blue-300">
               ● Statut Actif
             </span>
           </div>
@@ -397,7 +413,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
                   onChange={(e) => setAutoRenew(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
               </label>
             </div>
           </div>
@@ -421,9 +437,9 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
             </p>
 
             {hasPrivateApiOption ? (
-              <div className="p-3 bg-white rounded-xl border border-emerald-300 text-xs space-y-2">
-                <div className="text-emerald-700 font-bold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <div className="p-3 bg-white rounded-xl border border-blue-300 text-xs space-y-2">
+                <div className="text-blue-700 font-bold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-blue-600" />
                   <span>Option API Activée</span>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-600">
@@ -484,7 +500,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
               <span>Commission plateforme (8%) :</span>
               <strong>- 800 F CFA</strong>
             </div>
-            <div className="flex justify-between pt-2 border-t border-slate-200 text-emerald-700 font-bold">
+            <div className="flex justify-between pt-2 border-t border-slate-200 text-blue-700 font-bold">
               <span>Crédit net versé au vendeur :</span>
               <span>9 200 F CFA</span>
             </div>
@@ -500,7 +516,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
               <span>Commission plateforme (8%) :</span>
               <strong>- 400 F CFA</strong>
             </div>
-            <div className="flex justify-between pt-2 border-t border-slate-200 text-emerald-700 font-bold">
+            <div className="flex justify-between pt-2 border-t border-slate-200 text-blue-700 font-bold">
               <span>Net crédité au Hounto :</span>
               <span>4 600 F CFA</span>
             </div>
@@ -553,14 +569,14 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
                   <td className="py-3 px-3 text-right text-blue-600 font-medium">
                     {tx.commission8pct > 0 ? `-${tx.commission8pct.toLocaleString("fr-FR")} F` : "—"}
                   </td>
-                  <td className={`py-3 px-3 text-right font-bold ${tx.montantNet > 0 ? "text-emerald-600" : "text-slate-800"}`}>
+                  <td className={`py-3 px-3 text-right font-bold ${tx.montantNet > 0 ? "text-blue-600" : "text-slate-800"}`}>
                     {tx.montantNet > 0 ? `+${tx.montantNet.toLocaleString("fr-FR")}` : tx.montantNet.toLocaleString("fr-FR")} F
                   </td>
                   <td className="py-3 px-3 text-right font-bold text-thron-navy">
                     {tx.soldeApres.toLocaleString("fr-FR")} F
                   </td>
                   <td className="py-3 px-3 text-center">
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
                       {tx.statut === "succes" ? "Validé" : "En cours"}
                     </span>
                   </td>
@@ -648,7 +664,7 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
               <button
                 type="submit"
                 disabled={isProcessingKkiapay}
-                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors flex items-center justify-center gap-2"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors flex items-center justify-center gap-2"
               >
                 {isProcessingKkiapay ? (
                   <>

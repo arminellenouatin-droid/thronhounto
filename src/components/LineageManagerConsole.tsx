@@ -481,7 +481,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                 if (onOpenLiveAgora) onOpenLiveAgora();
                 else setActiveTab("lives");
               }}
-              className="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-all shadow flex items-center gap-1.5 cursor-pointer animate-pulse"
+              className="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-all shadow flex items-center gap-1.5 cursor-pointer animate-pulse"
             >
               <Radio className="w-4 h-4" /> Studio Live Agora
             </button>
@@ -526,7 +526,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
               activeTab === "lives" ? "bg-blue-600 text-white shadow" : "bg-white/10 hover:bg-white/20 text-white"
             }`}
           >
-            <Radio className="w-3.5 h-3.5 text-rose-300" />
+            <Radio className="w-3.5 h-3.5 text-blue-300" />
             <span>Directs & Lives Agora</span>
           </button>
 
@@ -582,7 +582,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-semibold block">Portée Réseau Social Togoun</span>
               <span className="text-2xl font-black text-thron-navy block mt-1">48 500</span>
-              <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
+              <span className="text-[10px] text-blue-600 font-bold flex items-center gap-1">
                 <TrendingUp className="w-3 h-3" /> +24% ce mois
               </span>
             </div>
@@ -595,8 +595,8 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
 
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-semibold block">Fonds Tontines & Dîmes</span>
-              <span className="text-2xl font-black text-emerald-700 block mt-1">780 000 F</span>
-              <span className="text-[10px] text-emerald-600 font-bold">2 tontines actives</span>
+              <span className="text-2xl font-black text-blue-700 block mt-1">780 000 F</span>
+              <span className="text-[10px] text-blue-600 font-bold">2 tontines actives</span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
@@ -750,8 +750,8 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
               </div>
 
               {mediaPublishSuccess && (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <div className="p-3 bg-blue-50 border border-blue-300 text-blue-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>Contenu publié avec succès dans la Bibliothèque Nouyin de la Lignée !</span>
                 </div>
               )}
@@ -790,7 +790,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
 
                     <button
                       onClick={() => handleDeleteMedia(m.id)}
-                      className="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                      className="p-2 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                       title="Supprimer le média"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -885,8 +885,8 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
               </div>
 
               {tontineCreateSuccess && (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <div className="p-3 bg-blue-50 border border-blue-300 text-blue-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>Opération financière lancée avec succès ! Les fidèles de la lignée peuvent y souscrire.</span>
                 </div>
               )}
@@ -909,7 +909,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                       </span>
                       <h5 className="font-bold text-sm text-thron-navy mt-1">{t.nom}</h5>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
                       En cours
                     </span>
                   </div>
@@ -921,7 +921,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                     </div>
                     <div>
                       <span className="text-slate-500 block">Total Collecté :</span>
-                      <strong className="text-emerald-700">{t.totalCollecte.toLocaleString()} F CFA</strong>
+                      <strong className="text-blue-700">{t.totalCollecte.toLocaleString()} F CFA</strong>
                     </div>
                     <div>
                       <span className="text-slate-500 block">Participants :</span>
@@ -962,7 +962,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
           <div className="bg-white rounded-3xl p-6 border border-thron-border shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Radio className="w-5 h-5 text-rose-600 animate-pulse" />
+                <Radio className="w-5 h-5 text-blue-600 animate-pulse" />
                 <div>
                   <h3 className="font-serif font-bold text-base text-thron-navy">
                     Studio de Diffusion Agora • Directs Sacrés de Lignée
@@ -978,7 +978,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                   setLiveLaunchedNotice(true);
                   if (onOpenLiveAgora) onOpenLiveAgora();
                 }}
-                className="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md flex items-center gap-2 cursor-pointer active:scale-95 animate-pulse"
+                className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md flex items-center gap-2 cursor-pointer active:scale-95 animate-pulse"
               >
                 <Radio className="w-4 h-4" />
                 <span>Démarrer un Direct Live Immédiat</span>
@@ -986,8 +986,8 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
             </div>
 
             {liveLaunchedNotice && (
-              <div className="p-3 bg-rose-50 border border-rose-300 text-rose-900 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
-                <Radio className="w-4 h-4 text-rose-600 flex-shrink-0 animate-pulse" />
+              <div className="p-3 bg-blue-50 border border-blue-300 text-blue-900 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                <Radio className="w-4 h-4 text-blue-600 flex-shrink-0 animate-pulse" />
                 <span>Session Agora initialisée ! Votre diffusion en direct est active et signalée par le badge rouge sur Togoun.</span>
               </div>
             )}
@@ -1053,7 +1053,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                     <span className="px-2.5 py-1 bg-slate-100 rounded-full font-bold text-slate-700">
                       👥 {pl.spectateursMax} spectateurs max
                     </span>
-                    <span className="px-2.5 py-1 bg-emerald-100 rounded-full font-bold text-emerald-800">
+                    <span className="px-2.5 py-1 bg-blue-100 rounded-full font-bold text-blue-800">
                       💰 {pl.donsRecus} de dons
                     </span>
                   </div>
@@ -1128,7 +1128,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                   className="w-full accent-blue-600"
                 />
                 <div className="flex justify-between text-[11px] text-slate-500 font-semibold">
-                  <span>Portée estimée : <strong className="text-emerald-700">{(boostBudget * 10).toLocaleString()} personnes</strong></span>
+                  <span>Portée estimée : <strong className="text-blue-700">{(boostBudget * 10).toLocaleString()} personnes</strong></span>
                   <span>Solde disponible : <strong>{walletBalance.toLocaleString()} FCFA</strong></span>
                 </div>
               </div>
@@ -1147,8 +1147,8 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
               </div>
 
               {boostActivated && (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <div className="p-3 bg-blue-50 border border-blue-300 text-blue-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>Campagne activée ! Votre publication est sponsorisée auprès de {(boostBudget * 10).toLocaleString()} fidèles.</span>
                 </div>
               )}
@@ -1226,8 +1226,8 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
             </div>
 
             {ceremonySuccess && (
-              <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <div className="p-3 bg-blue-50 border border-blue-300 text-blue-800 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
                 <span>Cérémonie inscrite à l'Agenda Sacré et notifiée à tous les membres de la lignée !</span>
               </div>
             )}
@@ -1271,7 +1271,7 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
 
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-slate-600">Prix public : <strong>{p.prix.toLocaleString()} F CFA</strong></span>
-                    <span className="text-emerald-700 font-bold">Gain : +{p.gainParVente.toLocaleString()} F CFA / vente</span>
+                    <span className="text-blue-700 font-bold">Gain : +{p.gainParVente.toLocaleString()} F CFA / vente</span>
                   </div>
 
                   <button
@@ -1343,7 +1343,7 @@ Partagez-le sur WhatsApp ou Togoun pour toucher 25% sur chaque commande.`);
               </div>
 
               {prodAddedSuccess && (
-                <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold animate-in fade-in">
+                <div className="p-2 bg-blue-100 text-blue-800 rounded-lg text-xs font-bold animate-in fade-in">
                   Article ajouté au comptoir de vente de la lignée !
                 </div>
               )}
@@ -1361,7 +1361,7 @@ Partagez-le sur WhatsApp ou Togoun pour toucher 25% sur chaque commande.`);
                   </div>
                   <div className="text-right">
                     <span className="text-sm font-black text-slate-900 block">{lp.prix.toLocaleString()} F CFA</span>
-                    <span className="text-[10px] text-emerald-600 font-bold">100% revenus Lignée</span>
+                    <span className="text-[10px] text-blue-600 font-bold">100% revenus Lignée</span>
                   </div>
                 </div>
               ))}
@@ -1437,8 +1437,8 @@ Partagez-le sur WhatsApp ou Togoun pour toucher 25% sur chaque commande.`);
               </div>
 
               {branchCreatedSuccess && (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <div className="p-3 bg-blue-50 border border-blue-300 text-blue-800 rounded-xl font-bold flex items-center gap-2 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>Branche spirituelle rattachée avec succès et synchronisée dans l'Arbre Généalogique tactile !</span>
                 </div>
               )}
@@ -1598,7 +1598,7 @@ Partagez-le sur WhatsApp ou Togoun pour toucher 25% sur chaque commande.`);
               </div>
 
               {groupCreatedSuccess && (
-                <div className="p-2 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold animate-in fade-in">
+                <div className="p-2 bg-blue-100 text-blue-800 rounded-lg text-xs font-bold animate-in fade-in">
                   Groupe créé avec succès dans l'espace de la lignée !
                 </div>
               )}

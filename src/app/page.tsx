@@ -229,6 +229,23 @@ export default function Home() {
   // État utilisateur connecté : null au chargement (mode visiteur par défaut sans utilisateur pré-connecté)
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
+  // Fermeture des modales à la touche Échap (WCAG 2.2)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setLoginOpen(false);
+      setRegisterOpen(false);
+      setNotificationsOpen(false);
+      setProfileOpen(false);
+      setLiveAgoraOpen(false);
+      setAtinsaMessengerOpen(false);
+      setConsultationModalOpen(false);
+      setDonationModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // Restauration sécurisée d'une session serveur existante (cookie HttpOnly)
   useEffect(() => {
     let active = true;
@@ -611,6 +628,8 @@ export default function Home() {
                   onBalanceUpdate={handleBalanceUpdate}
                   onNavigateToTree={() => setActiveTab("lignee")}
                   onNavigateToTogoun={() => setActiveTab("togoun")}
+                  isLoggedIn={currentUser !== null}
+                  onOpenLogin={() => setLoginOpen(true)}
                 />
               </div>
             )}
@@ -743,8 +762,17 @@ export default function Home() {
           isOpen={profileOpen}
           onClose={() => setProfileOpen(false)}
           currentUser={currentUser}
-          onUpdateProfile={(updated) => {
+          onUpdateProfile={async (updated) => {
             setCurrentUser((prev) => (prev ? { ...prev, ...updated } : null));
+            try {
+              await fetch("/api/profile", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updated),
+              });
+            } catch {
+              // ignore network fallback
+            }
           }}
           onSwitchRole={(newRole) => {
             handleSwitchRole(newRole);

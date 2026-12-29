@@ -192,7 +192,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
       type: "physique",
       categorie: "Habits Cultuels",
       prixFCFA: 18500,
-      imageUrl: "https://images.unsplash.com/photo-1607344645866-009c320c5ab8?w=800&auto=format&fit=crop&q=80",
+      imageUrl: "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
       description: "Pagne cérémoniel pur coton pour les rituels d'Atinkindoudou et les assemblées dominicales.",
       vendeurNom: "Hounnon Mahugnon DOSSOU",
       vendeurGrade: "Hounnon",

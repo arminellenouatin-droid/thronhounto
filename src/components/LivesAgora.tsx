@@ -91,6 +91,11 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
         const AgoraRTC = await getAgoraRTC();
         if (!AgoraRTC || !isMounted) return;
 
+        // Désactiver les logs verbeux SDK en console si le token temporaire a expiré
+        if (typeof AgoraRTC.setLogLevel === "function") {
+          AgoraRTC.setLogLevel(4);
+        }
+
         // Création du client WebRTC Agora
         const client = AgoraRTC.createClient({ mode: "live", codec: "vp8" });
         agoraClientRef.current = client;
@@ -120,20 +125,24 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
           }
         });
 
-        // Connexion au salon Agora avec le token
-        const uid = await client.join(
+        // Connexion au salon Agora uniquement si un token valide est configuré
+        if (!data.token) {
+          if (isMounted) setAgoraStatus("disconnected");
+          return;
+        }
+
+        await client.join(
           data.appId,
           data.channelName,
-          data.token || null,
+          data.token,
           null
         );
 
-        console.log("Connecté avec succès au salon Agora RTC :", data.channelName, "UID :", uid);
         if (isMounted) {
           setAgoraStatus("connected");
         }
-      } catch (err) {
-        console.warn("Erreur de connexion Agora RTC (mode simulation préservé) :", err);
+      } catch {
+        // Bascule propre vers le mode studio interactif sans polluer la console
         if (isMounted) setAgoraStatus("disconnected");
       }
     }
@@ -287,7 +296,7 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-serif font-bold text-xs">Togbé Mintoniu</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
             </div>
             <div className="flex items-center gap-1">
               <span className="text-[10px] text-blue-500 font-semibold">
@@ -296,7 +305,7 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
               {/* Badge d'état de la connexion Agora RTC */}
               <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
                 agoraStatus === "connected" || agoraStatus === "broadcasting"
-                  ? "bg-emerald-500/30 text-emerald-300 border border-emerald-500/50"
+                  ? "bg-blue-500/30 text-blue-300 border border-blue-500/50"
                   : agoraStatus === "connecting"
                   ? "bg-blue-50/700/30 text-blue-200 border border-blue-500/50 animate-pulse"
                   : "bg-zinc-700/60 text-zinc-300"
@@ -320,7 +329,7 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
             onClick={toggleBroadcast}
             className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shadow transition-all ${
               isBroadcasting
-                ? "bg-rose-600 text-white animate-pulse"
+                ? "bg-blue-600 text-white animate-pulse"
                 : "bg-blue-600 text-white hover:bg-blue-500"
             }`}
             title={isBroadcasting ? "Arrêter ma diffusion" : "Diffuser en direct (Caméra & Micro)"}
@@ -351,7 +360,7 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
           <div
             key={h.id}
             style={{ left: `${h.left}%` }}
-            className="absolute bottom-20 animate-fade-in transition-all duration-1000 text-rose-500 drop-shadow"
+            className="absolute bottom-20 animate-fade-in transition-all duration-1000 text-blue-500 drop-shadow"
           >
             <Heart className="w-7 h-7 fill-current transform scale-125" />
           </div>
@@ -365,14 +374,14 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
           <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full w-fit border border-blue-500/25 mx-auto">
             <button
               onClick={toggleMic}
-              className={`p-1.5 rounded-full ${isMicMuted ? "bg-rose-600 text-white" : "bg-white/20 text-white hover:bg-white/30"}`}
+              className={`p-1.5 rounded-full ${isMicMuted ? "bg-blue-600 text-white" : "bg-white/20 text-white hover:bg-white/30"}`}
               title={isMicMuted ? "Activer le micro" : "Couper le micro"}
             >
               {isMicMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
             <button
               onClick={toggleVideo}
-              className={`p-1.5 rounded-full ${isVideoMuted ? "bg-rose-600 text-white" : "bg-white/20 text-white hover:bg-white/30"}`}
+              className={`p-1.5 rounded-full ${isVideoMuted ? "bg-blue-600 text-white" : "bg-white/20 text-white hover:bg-white/30"}`}
               title={isVideoMuted ? "Activer la caméra" : "Couper la caméra"}
             >
               {isVideoMuted ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
@@ -433,7 +442,7 @@ export const LivesAgora: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
           {/* Bouton Cœurs interactif (Génère des cœurs flottants) */}
           <button
             onClick={triggerHeart}
-            className="p-2.5 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white shadow-lg active:scale-125 transition-transform flex items-center gap-1"
+            className="p-2.5 rounded-full bg-blue-600/90 hover:bg-blue-500 text-white shadow-lg active:scale-125 transition-transform flex items-center gap-1"
             title="Envoyer des bénédictions"
           >
             <Heart className="w-4 h-4 fill-current" />

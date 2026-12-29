@@ -57,7 +57,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
             <span className="text-2xl font-black text-white block mt-0.5">
               3 020 000 <span className="text-xs text-blue-500 font-normal">F CFA</span>
             </span>
-            <span className="text-[10px] text-emerald-400 font-semibold flex items-center justify-end gap-1 mt-1">
+            <span className="text-[10px] text-blue-400 font-semibold flex items-center justify-end gap-1 mt-1">
               <TrendingUp className="w-3 h-3" /> +18.4% ce mois
             </span>
           </div>
@@ -108,7 +108,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-medium block">Fidèles Inscrits</span>
               <span className="text-2xl sm:text-3xl font-black text-thron-navy block mt-1">148 520</span>
-              <span className="text-[11px] text-emerald-600 font-bold mt-1 inline-block">Objectif 100k+ atteint</span>
+              <span className="text-[11px] text-blue-600 font-bold mt-1 inline-block">Objectif 100k+ atteint</span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-thron-border shadow-sm">
@@ -125,8 +125,8 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
 
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-medium block">Abonnements SaaS Lignées</span>
-              <span className="text-2xl sm:text-3xl font-black text-emerald-700 block mt-1">38 / 42</span>
-              <span className="text-[11px] text-emerald-600 font-bold mt-1 inline-block">90.5% Actifs</span>
+              <span className="text-2xl sm:text-3xl font-black text-blue-700 block mt-1">38 / 42</span>
+              <span className="text-[11px] text-blue-600 font-bold mt-1 inline-block">90.5% Actifs</span>
             </div>
           </div>
 
@@ -189,7 +189,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
 
             <div className="bg-white rounded-2xl p-5 border border-thron-border shadow-sm space-y-2">
               <span className="text-xs text-slate-500 font-semibold">Commission Tontines & Cotisations (8%)</span>
-              <span className="text-2xl font-black text-emerald-700 block">960 000 F CFA</span>
+              <span className="text-2xl font-black text-blue-700 block">960 000 F CFA</span>
               <p className="text-[11px] text-slate-500">Collectée lors de la redistribution des 12 000 000 F CFA d'épargne solidaire.</p>
             </div>
 
@@ -220,24 +220,24 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
                     <td className="py-3 px-4 font-bold text-thron-navy">Vente Drap Sacré Alafia</td>
                     <td className="py-3 px-4">Hounnon Mahugnon</td>
                     <td className="py-3 px-4">50 000 F CFA</td>
-                    <td className="py-3 px-4 font-bold text-emerald-600">+4 000 F CFA (8%)</td>
-                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Encaissé</span></td>
+                    <td className="py-3 px-4 font-bold text-blue-600">+4 000 F CFA (8%)</td>
+                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">Encaissé</span></td>
                   </tr>
                   <tr>
                     <td className="py-3 px-4 font-mono text-[11px]">TX-98399</td>
                     <td className="py-3 px-4 font-bold text-thron-navy">Cycle Tontine Alafia</td>
                     <td className="py-3 px-4">Lignée Mantinkpon ò</td>
                     <td className="py-3 px-4">300 000 F CFA</td>
-                    <td className="py-3 px-4 font-bold text-emerald-600">+24 000 F CFA (8%)</td>
-                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Encaissé</span></td>
+                    <td className="py-3 px-4 font-bold text-blue-600">+24 000 F CFA (8%)</td>
+                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">Encaissé</span></td>
                   </tr>
                   <tr>
                     <td className="py-3 px-4 font-mono text-[11px]">TX-98370</td>
                     <td className="py-3 px-4 font-bold text-thron-navy">Abonnement Annuel Assiata</td>
                     <td className="py-3 px-4">Temple Calavi</td>
                     <td className="py-3 px-4">100 000 F CFA</td>
-                    <td className="py-3 px-4 font-bold text-emerald-600">+100 000 F CFA (100%)</td>
-                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Actif</span></td>
+                    <td className="py-3 px-4 font-bold text-blue-600">+100 000 F CFA (100%)</td>
+                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">Actif</span></td>
                   </tr>
                 </tbody>
               </table>
@@ -263,7 +263,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
                 <span className="text-[10px] text-slate-400 mt-0.5 block">1 450 fidèles • 12 temples affiliés</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-xl font-bold text-xs">Formule Assiata</span>
+                <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-xl font-bold text-xs">Formule Assiata</span>
                 <span className="text-slate-400 text-xs">Valide jusqu'au 31/12/2026</span>
               </div>
             </div>
@@ -276,7 +276,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
                 <span className="text-[10px] text-slate-400 mt-0.5 block">890 fidèles • 6 temples affiliés</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-xl font-bold text-xs">Formule Togoundaho</span>
+                <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-xl font-bold text-xs">Formule Togoundaho</span>
                 <span className="text-slate-400 text-xs">Valide jusqu'au 15/10/2026</span>
               </div>
             </div>
@@ -351,8 +351,8 @@ export const SellerDashboard: React.FC = () => {
       <div className="bg-gradient-to-r from-[#0A1628] via-[#0D1E3A] to-[#0A1628] text-white rounded-3xl p-6 sm:p-8 shadow-sacred border border-blue-500/25 relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
-              <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-bold">
+              <ShoppingBag className="w-3.5 h-3.5 text-blue-400" />
               COMPTOIR VENDEUR VÉRIFIÉ (GRADE HOUNNON+)
             </div>
             <h2 className="font-serif text-2xl sm:text-3xl font-black text-white">
@@ -382,12 +382,12 @@ export const SellerDashboard: React.FC = () => {
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
           <span className="text-xs text-slate-500 font-semibold block">Articles en Ligne</span>
           <span className="text-2xl font-black text-thron-navy block mt-1">18</span>
-          <span className="text-[10px] text-emerald-600 font-bold">Tous certifiés conformes</span>
+          <span className="text-[10px] text-blue-600 font-bold">Tous certifiés conformes</span>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
           <span className="text-xs text-slate-500 font-semibold block">Commandes Livrées</span>
-          <span className="text-2xl font-black text-emerald-700 block mt-1">34</span>
+          <span className="text-2xl font-black text-blue-700 block mt-1">34</span>
           <span className="text-[10px] text-slate-500">Fonds versés au Wallet</span>
         </div>
 
@@ -411,7 +411,7 @@ export const SellerDashboard: React.FC = () => {
             <h3 className="font-serif font-bold text-base text-thron-navy">Commandes Récentes & Séquestre</h3>
             <p className="text-xs text-slate-500">Les fonds restent bloqués jusqu'à la confirmation de réception par l'acheteur</p>
           </div>
-          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+          <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full">
             Protection Acheteur / Vendeur
           </span>
         </div>
@@ -437,7 +437,7 @@ export const SellerDashboard: React.FC = () => {
                     <Lock className="w-3 h-3" /> Séquestre : {cmd.statut}
                   </span>
                 ) : (
-                  <span className="px-2.5 py-1 bg-emerald-100 text-emerald-900 rounded-lg font-bold text-[10px] flex items-center gap-1">
+                  <span className="px-2.5 py-1 bg-blue-100 text-blue-900 rounded-lg font-bold text-[10px] flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> Fonds débloqués (+{(cmd.prix * 0.92).toLocaleString("fr-FR")} F)
                   </span>
                 )}
@@ -541,7 +541,7 @@ export const VisitorCommunityView: React.FC<VisitorCommunityViewProps> = ({
 
           {/* Stat 3 : Nombre de Hounnongan */}
           <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-emerald-700 block">312</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-700 block">312</span>
             <span className="text-[11px] font-bold text-slate-600 block mt-1">Hounnongan</span>
             <span className="text-[9px] text-slate-400">Grands Dignitaires</span>
           </div>

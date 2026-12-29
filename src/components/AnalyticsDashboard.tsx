@@ -38,7 +38,7 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
             <Users className="w-4 h-4 text-thron-blue" />
           </div>
           <span className="font-serif text-2xl font-black text-thron-navy">1 450</span>
-          <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 mt-1">
+          <span className="text-[10px] text-blue-600 font-bold flex items-center gap-1 mt-1">
             <TrendingUp className="w-3 h-3" /> +14% ce mois
           </span>
         </div>
@@ -55,10 +55,10 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-semibold">Cotisations Encaissées</span>
-            <Wallet className="w-4 h-4 text-emerald-600" />
+            <Wallet className="w-4 h-4 text-blue-600" />
           </div>
           <span className="font-serif text-2xl font-black text-thron-navy">1 240 000 F</span>
-          <span className="text-[10px] text-emerald-600 font-bold block mt-1">Taux de recouvrement : 92%</span>
+          <span className="text-[10px] text-blue-600 font-bold block mt-1">Taux de recouvrement : 92%</span>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
@@ -105,7 +105,7 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
                 <span>95 (17%)</span>
               </div>
               <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-rose-500 rounded-full w-[17%]"></div>
+                <div className="h-full bg-blue-500 rounded-full w-[17%]"></div>
               </div>
             </div>
           </div>

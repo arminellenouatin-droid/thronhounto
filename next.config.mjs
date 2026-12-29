@@ -50,7 +50,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://*.r2.dev https://*.r2.cloudflarestorage.com",
               "media-src 'self' blob: data: https://*.r2.dev https://*.r2.cloudflarestorage.com https://commondatastorage.googleapis.com https://assets.mixkit.co https://www.soundhelix.com",
-              "connect-src 'self' https://*.agora.io https://*.edge.agora.io wss://*.agora.io wss://*.edge.agora.io https://*.r2.cloudflarestorage.com https://*.r2.dev",
+              "connect-src 'self' https://*.agora.io https://*.edge.agora.io wss://*.agora.io wss://*.edge.agora.io https://*.sd-rtn.com wss://*.sd-rtn.com https://*.edge.sd-rtn.com wss://*.edge.sd-rtn.com https://*.agoraio.cn wss://*.agoraio.cn https://*.r2.cloudflarestorage.com https://*.r2.dev",
               "font-src 'self' data:",
               "frame-ancestors 'self'",
               "base-uri 'self'",

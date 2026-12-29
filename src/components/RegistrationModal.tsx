@@ -219,7 +219,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-700 text-xs flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -666,7 +666,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
                 {/* Consentement géolocalisation */}
                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
                   <div className="text-[11px] text-slate-600">
                     <p className="font-semibold">Géolocalisation du Hounto / Temple</p>
                     <p className="text-slate-500">{coords} — {templeAddress}</p>

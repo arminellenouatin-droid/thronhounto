@@ -532,7 +532,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                     setSelectedLineageForDetail(null);
                     if (onOpenDonationModal) onOpenDonationModal();
                   }}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow btn-press"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow btn-press"
                 >
                   <Heart className="w-4 h-4" /> Faire un don au temple
                 </button>
@@ -713,7 +713,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <button
             onClick={onOpenDonationModal}
-            className="flex-1 sm:flex-initial px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer btn-press"
+            className="flex-1 sm:flex-initial px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer btn-press"
           >
             <Heart className="w-4 h-4" /> Faire un don
           </button>
@@ -777,8 +777,8 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
 
                     {/* ÉTIQUETTE DU STATUT REQUIS : passée, à venir, en cours */}
                     {act.statut === "en_cours" && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-extrabold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
                         En cours
                       </span>
                     )}
@@ -874,7 +874,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
               <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-blue-400">
                 <CreditCard className="w-5 h-5" />
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-[10px] font-bold">
                 Cotisation Libre & Fixe
               </span>
             </div>

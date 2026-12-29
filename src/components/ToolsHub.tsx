@@ -37,19 +37,23 @@ interface ToolsHubProps {
   currentUserLignee?: string;
   currentUserTemple?: string;
   onAnnounceToTogoun?: (announcement: string) => void;
+  isLoggedIn?: boolean;
+  onOpenLogin?: () => void;
 }
 
 export const ToolsHub: React.FC<ToolsHubProps> = ({
   onNavigateToTree,
   onNavigateToTogoun,
-  walletBalance = 45000,
+  walletBalance = 0,
   onBalanceUpdate,
   initialToolView = null,
-  currentUserRole = "lineage_admin",
-  currentUserGrade = "Hounnon",
-  currentUserLignee = "Mantinkpon ò",
-  currentUserTemple = "Temple Alafia Abomey-Calavi",
+  currentUserRole = "visitor",
+  currentUserGrade = "Agbilinon",
+  currentUserLignee = "Communauté Thron",
+  currentUserTemple = "",
   onAnnounceToTogoun,
+  isLoggedIn = false,
+  onOpenLogin,
 }) => {
   // Vue active dans les outils (null = menu principal de la boîte à outils)
   const [activeToolView, setActiveToolView] = useState<string | null>(initialToolView);
@@ -64,64 +68,91 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
   const tools = [
     {
       id: "wallet",
-      title: "Portefeuille & Abonnements (Lot 2)",
-      desc: "Solde FCFA, recharges Kkiapay, grand livre immuable et formules de lignée (Assiata)",
+      title: "Portefeuille & Abonnements",
+      desc: "Solde FCFA, recharges Kkiapay, grand livre immuable et formules de lignée",
       icon: Wallet,
       color: "from-blue-600 to-blue-800",
-      badge: `${walletBalance.toLocaleString("fr-FR")} F CFA`,
+      badge: isLoggedIn ? `${walletBalance.toLocaleString("fr-FR")} F CFA` : "Connexion requise",
     },
     {
       id: "marketplace",
-      title: "Marketplace Spirituelle (Lot 6)",
-      desc: "Produits et services sacrés certifiés de la communauté Thron (Vendeurs Hounnon+)",
+      title: "Marketplace Thronhi",
+      desc: "Produits et services communautaires avec paiement sécurisé en séquestre",
       icon: ShoppingBag,
       color: "from-[#0A1628] to-blue-900",
       badge: "8% comm.",
     },
     {
       id: "tontines",
-      title: "Tontines & Cotisations (Lot 5)",
-      desc: "Épargne solidaire, tontines de temples et cotisations avec prélèvement automatique",
+      title: "Tontines, Cotisations & Dons",
+      desc: "Épargne solidaire, tontines de temples, cotisations et dons communautaires",
       icon: Coins,
-      color: "from-emerald-500 to-teal-700",
+      color: "from-[#0A1628] to-[#1E40AF]",
       badge: "Séquestre",
     },
     {
       id: "lives",
-      title: "Lives Agora & Formations (Lot 7)",
-      desc: "Diffusions audio et vidéo en direct style TikTok pour les comptes abonnés",
+      title: "Lives Agora & Directs",
+      desc: "Diffusions audio et vidéo en direct pour les cérémonies et formations",
       icon: Radio,
-      color: "from-rose-600 to-red-700",
+      color: "from-blue-700 to-[#0A1628]",
       badge: "En direct",
     },
     {
       id: "agenda",
-      title: "Agenda, Yesoufifo & Rituels (Lot 8)",
-      desc: "Calendrier cultuel officiel : Atinkindoudou (baptêmes), Yesoufifo et programmes",
+      title: "Agenda, Yesoufifo & Rituels",
+      desc: "Calendrier cultuel : Atinkindoudou, Yesoufifo, rituels et planification",
       icon: BookOpen,
       color: "from-blue-600 to-blue-800",
       badge: "Calendrier",
     },
     {
       id: "bibliotheque",
-      title: "Bibliothèque Sacrée & Zindo (Lot 8)",
-      desc: "Documents et cantiques d'enseignements exclusifs (Formules Togoundaho & Assiata)",
+      title: "Nouyin thronton (Médias)",
+      desc: "Audios MP3, chants, vidéos et enseignements des lignées",
       icon: Sparkles,
-      color: "from-sky-600 to-blue-800",
-      badge: "Assiata",
+      color: "from-[#0A1628] to-slate-800",
+      badge: "Médiathèque",
     },
     {
       id: "analytics",
-      title: "Analytics & Audience (Lot 8)",
-      desc: "Tableaux de bord des membres de l'arbre, cotisations, finances et audience",
+      title: "Statistiques & Audience",
+      desc: "Suivi des membres de la lignée, cotisations, finances et audience",
       icon: BarChart3,
-      color: "from-blue-600 to-slate-800",
+      color: "from-blue-700 to-slate-900",
       badge: "Lignée",
     },
   ];
 
   // Si un sous-outil est ouvert, on affiche la vue dédiée
   if (activeToolView) {
+    const requiresAuth = ["wallet", "tontines", "analytics"].includes(activeToolView);
+    if (requiresAuth && !isLoggedIn) {
+      return (
+        <div className="max-w-xl mx-auto px-4 py-8 space-y-4">
+          <button
+            type="button"
+            onClick={() => setActiveToolView(null)}
+            className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" /> Retour à la Boîte à Outils
+          </button>
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4">
+            <h3 className="font-serif text-xl font-bold text-[#0A1628]">Connexion requise</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Cet espace contient des données financières et personnelles protégées. Connectez-vous pour accéder à votre portefeuille, vos tontines, cotisations ou statistiques.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+            >
+              Se connecter
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between">

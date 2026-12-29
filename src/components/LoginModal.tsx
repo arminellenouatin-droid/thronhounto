@@ -118,7 +118,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
         {/* MESSAGE D'ERREUR */}
         {errorMsg && (
-          <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-700 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -298,7 +298,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </form>
             ) : (
               <div className="text-center py-4 space-y-3">
-                <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto border border-emerald-200">
+                <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto border border-blue-200">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <h4 className="font-bold text-sm text-thron-navy">Instructions envoyées</h4>
