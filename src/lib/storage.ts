@@ -1,11 +1,16 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-const accountId = process.env.R2_ACCOUNT_ID || "";
-const accessKeyId = process.env.R2_ACCESS_KEY_ID || "";
-const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY || "";
-const bucketName = process.env.R2_BUCKET_NAME || "thronhounto";
-const publicUrl = process.env.R2_PUBLIC_URL || "";
+const accountId = (process.env.R2_ACCOUNT_ID || "").trim();
+const accessKeyId = (process.env.R2_ACCESS_KEY_ID || "").trim();
+const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY || "").trim();
+const rawBucketName = (process.env.R2_BUCKET_NAME || "").trim();
+// Un nom de bucket R2/S3 valide fait entre 3 et 63 caractères (jamais une clé hex 64 caractères)
+const bucketName =
+  rawBucketName && rawBucketName.length >= 3 && rawBucketName.length <= 63 && /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(rawBucketName)
+    ? rawBucketName
+    : "thronhounto";
+const publicUrl = (process.env.R2_PUBLIC_URL || "").trim();
 
 // Détection de la configuration R2
 export const isR2Configured = Boolean(
