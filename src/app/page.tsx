@@ -500,6 +500,7 @@ export default function Home() {
               userName={currentUser ? `${currentUser.prenom} ${currentUser.nom}` : undefined}
               userTitle={currentUser ? currentUser.titreSpirituel || `${currentUser.prenom} ${currentUser.nom}` : undefined}
               activeTab={activeTab}
+              onChangeTab={handleTabChange}
               showTogounSubNav={activeTab === "togoun"}
               togounSubTab={togounSubTab}
               onTogounSubTabChange={setTogounSubTab}

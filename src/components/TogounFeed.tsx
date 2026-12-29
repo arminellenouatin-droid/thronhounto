@@ -2327,8 +2327,8 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         )}
                       </article>
 
-                      {/* CARROUSELS INTERMÉDIAIRES APRÈS LE SCROLL DES PUBLICATIONS */}
-                      {postIndex === 0 && (
+                      {/* CARROUSELS INTERMÉDIAIRES ORCHESTRÉS TOUTES LES 6 PUBLICATIONS (ENTRE 5 ET 10 POSTS) */}
+                      {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 0)) && (
                         <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                           <div className="flex items-center justify-between">
                             <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
@@ -2376,11 +2376,12 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         </section>
                       )}
 
-                      {postIndex === 1 && (
+                      {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 1) ||
+                        (visiblePosts.length < 6 && postIndex === visiblePosts.length - 1)) && (
                         <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                           <div className="flex items-center justify-between">
                             <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
-                              <Users className="w-4 h-4 text-blue-600" /> Personnes que vous pouvez connaître
+                              <Users className="w-4 h-4 text-blue-600" /> Amis &amp; Comptes que vous pouvez connaître
                             </h3>
                             <span className="text-[11px] font-semibold text-slate-500">Communauté Thron</span>
                           </div>
@@ -2419,7 +2420,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         </section>
                       )}
 
-                      {postIndex === 2 && (
+                      {((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 2) && (
                         <section className="bg-[#0A1628] text-white rounded-2xl border border-blue-500/30 p-4 space-y-3">
                           <div className="flex items-center justify-between">
                             <h3 className="text-sm font-extrabold flex items-center gap-1.5">
@@ -2466,7 +2467,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         </section>
                       )}
 
-                      {postIndex === 3 && (
+                      {((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 3) && (
                         <section className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">

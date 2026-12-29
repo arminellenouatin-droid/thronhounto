@@ -33,6 +33,10 @@ import {
   LayoutDashboard,
   Coins,
   Radio,
+  PlaySquare,
+  ShoppingBag,
+  GitFork,
+  Wrench,
 } from "lucide-react";
 import {
   SUPPORTED_COUNTRIES,
@@ -68,6 +72,7 @@ interface HeaderProps {
   userName?: string;
   userTitle?: string;
   activeTab?: "togoun" | "tognon" | "thronhi" | "nouyin" | "lignee" | "outils";
+  onChangeTab?: (tab: "togoun" | "tognon" | "thronhi" | "nouyin" | "lignee" | "outils") => void;
   showTogounSubNav?: boolean;
   togounSubTab?: "fil" | "pages" | "groupes" | "activites" | "favoris";
   onTogounSubTabChange?: (tab: "fil" | "pages" | "groupes" | "activites" | "favoris") => void;
@@ -108,6 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
   userName,
   userTitle,
   activeTab = "togoun",
+  onChangeTab,
   showTogounSubNav = false,
   togounSubTab = "fil",
   onTogounSubTabChange,
@@ -417,8 +423,44 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* LIGNE DES 6 ICÔNES OFFICIELLES — AFFICHÉE SUR DESKTOP/TABLETTE (sm+) POUR ALLÉGER LE MOBILE */}
-        <div className="hidden sm:flex mt-2 pt-2 border-t border-slate-800 items-center justify-end gap-5">
+        {/* 2ᵉ LIGNE DESKTOP/TABLETTE (sm+) : NAVIGATION PRINCIPALE À GAUCHE (md+) + 6 ICÔNES D'ACTION & PROFIL À DROITE */}
+        <div className="hidden sm:flex mt-2 pt-2 border-t border-slate-800 items-center justify-between gap-4">
+          {/* Navigation principale Desktop (remplace la barre de bas de page sur ordinateur) */}
+          {onChangeTab && (
+            <nav aria-label="Navigation principale ordinateur" className="hidden md:flex items-center gap-1">
+              {[
+                { id: "togoun" as const, label: t("nav.togoun", "Togoun"), icon: Users },
+                { id: "tognon" as const, label: t("nav.tognon", "Tognon"), icon: PlaySquare },
+                { id: "thronhi" as const, label: t("nav.thronhi", "Thronhi"), icon: ShoppingBag },
+                { id: "nouyin" as const, label: t("nav.nouyin", "Nouyin"), icon: BookOpen },
+                { id: "lignee" as const, label: t("nav.lignee", "Lignée"), icon: GitFork },
+                { id: "outils" as const, label: t("nav.outils", "Outils"), icon: Wrench },
+              ].map((navItem) => {
+                const NavIcon = navItem.icon;
+                const isActive = activeTab === navItem.id;
+                return (
+                  <button
+                    key={navItem.id}
+                    type="button"
+                    onClick={() => onChangeTab(navItem.id)}
+                    className={`relative px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-blue-600/20 text-blue-300"
+                        : "text-slate-300 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    <NavIcon className={`w-4 h-4 ${isActive ? "text-blue-400" : ""}`} />
+                    <span>{navItem.label}</span>
+                    {isActive && (
+                      <span className="absolute -bottom-2 left-2 right-2 h-0.5 rounded-full bg-blue-500" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
+          <div className="flex items-center gap-4 ml-auto">
           {/* 1. Message Atinsa */}
           <button
             onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}
@@ -507,6 +549,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             <span className="sr-only">{isLoggedIn ? "Profil" : "Connexion"}</span>
           </button>
+          </div>
         </div>
 
         {/* 2ᵉ LIGNE D'EN-TÊTE MOBILE/TABLETTE CONTEXTUELLE (TOGOUN, THRONHI, NOUYIN, LIGNÉE) */}
