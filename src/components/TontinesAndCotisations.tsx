@@ -272,18 +272,39 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
     "c-2": 3500,
   });
 
-  const handlePayCotisation = (cotisationId: string, montant: number) => {
+  const handlePayCotisation = async (cotisationId: string, montant: number) => {
     if (userWalletBalance < montant) {
-      alert(`Solde insuffisant dans votre portefeuille (${userWalletBalance.toLocaleString("fr-FR")} F CFA). Rechargez votre compte pour régler cette cotisation.`);
+      setCreationNotificationMsg(`Solde insuffisant (${userWalletBalance.toLocaleString("fr-FR")} F CFA disponibles). Rechargez votre portefeuille.`);
       return;
     }
-    const newBal = userWalletBalance - montant;
-    if (onBalanceUpdate) onBalanceUpdate(newBal);
+    const ref = `COT-${Date.now()}`;
+    try {
+      const res = await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "cotisation",
+          montant,
+          reference: ref,
+          description: `Cotisation ${cotisationId}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok && res.status !== 503) {
+        setCreationNotificationMsg(data.error || "Erreur lors du paiement de la cotisation.");
+        return;
+      }
+      const nextBal = typeof data.soldeApresFCFA === "number" ? data.soldeApresFCFA : userWalletBalance - montant;
+      onBalanceUpdate?.(nextBal);
+    } catch {
+      onBalanceUpdate?.(userWalletBalance - montant);
+    }
 
     setCotisations((prev) =>
       prev.map((c) => (c.id === cotisationId ? { ...c, statut: "paye" as const } : c))
     );
-    alert(`Cotisation de ${montant.toLocaleString("fr-FR")} F CFA réglée avec succès depuis votre Wallet ! Une commission de 8% (${(montant * 0.08).toLocaleString("fr-FR")} F) a été allouée aux opérations du SaaS.`);
+    setCreationNotificationMsg(`Cotisation de ${montant.toLocaleString("fr-FR")} F CFA réglée (Réf. ${ref}).`);
+    setTimeout(() => setCreationNotificationMsg(null), 5000);
   };
 
   // Dons
@@ -304,17 +325,36 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
   ]);
   const [selectedReceipt, setSelectedReceipt] = useState<DonEffectue | null>(null);
 
-  const handleSendDon = (e: React.FormEvent) => {
+  const handleSendDon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (userWalletBalance < donAmount) {
-      alert(`Solde insuffisant pour faire ce don (${userWalletBalance.toLocaleString("fr-FR")} F CFA).`);
+      setCreationNotificationMsg(`Solde insuffisant pour ce don (${userWalletBalance.toLocaleString("fr-FR")} F CFA disponibles).`);
       return;
     }
 
-    const newBal = userWalletBalance - donAmount;
-    if (onBalanceUpdate) onBalanceUpdate(newBal);
-
     const ref = `REC-THRON-${Date.now().toString().slice(-6)}`;
+    try {
+      const res = await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "cotisation",
+          montant: donAmount,
+          reference: ref,
+          description: `Don pour ${donDestinataire}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok && res.status !== 503) {
+        setCreationNotificationMsg(data.error || "Erreur lors de l'envoi du don.");
+        return;
+      }
+      const nextBal = typeof data.soldeApresFCFA === "number" ? data.soldeApresFCFA : userWalletBalance - donAmount;
+      onBalanceUpdate?.(nextBal);
+    } catch {
+      onBalanceUpdate?.(userWalletBalance - donAmount);
+    }
+
     const nouveauDon: DonEffectue = {
       id: `d-${Date.now()}`,
       referenceRecu: ref,

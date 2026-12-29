@@ -27,8 +27,16 @@ interface Ceremony {
   attending?: boolean;
 }
 
-export const AgendaAndCeremonies: React.FC<{ onJoinLive?: () => void }> = ({
+export const AgendaAndCeremonies: React.FC<{
+  onJoinLive?: () => void;
+  isLoggedIn?: boolean;
+  isMemberOfLignee?: boolean;
+  onOpenLogin?: () => void;
+}> = ({
   onJoinLive,
+  isLoggedIn = false,
+  isMemberOfLignee = false,
+  onOpenLogin,
 }) => {
   const [filterType, setFilterType] = useState<string>("Tous");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -91,6 +99,10 @@ export const AgendaAndCeremonies: React.FC<{ onJoinLive?: () => void }> = ({
   ]);
 
   const handleToggleAttend = (id: string) => {
+    if (!isLoggedIn) {
+      onOpenLogin?.();
+      return;
+    }
     setCeremonies((prev) =>
       prev.map((c) => {
         if (c.id !== id) return c;
@@ -126,9 +138,10 @@ export const AgendaAndCeremonies: React.FC<{ onJoinLive?: () => void }> = ({
     showToast(`Cérémonie « ${created.nom} » ajoutée à l'agenda.`);
   };
 
-  const visibleCeremonies = ceremonies.filter(
-    (c) => filterType === "Tous" || c.type === filterType
-  );
+  const visibleCeremonies = ceremonies.filter((c) => {
+    if (!isMemberOfLignee && c.visibilite !== "Tous les adeptes") return false;
+    return filterType === "Tous" || c.type === filterType;
+  });
 
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-5 font-sans">
@@ -152,7 +165,7 @@ export const AgendaAndCeremonies: React.FC<{ onJoinLive?: () => void }> = ({
 
         <button
           type="button"
-          onClick={() => setShowCreateModal(true)}
+          onClick={() => (isLoggedIn ? setShowCreateModal(true) : onOpenLogin?.())}
           className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Planifier une cérémonie

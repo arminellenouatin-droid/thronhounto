@@ -174,86 +174,133 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
     }, 1500);
   };
 
-  // Exécution de la demande de Retrait
-  const handleExecuteWithdrawal = (e: React.FormEvent) => {
+  // Exécution de la demande de Retrait (reliée à POST /api/wallet)
+  const handleExecuteWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (withdrawAmount < 2000) {
-      alert("Le montant minimum de retrait est de 2 000 F CFA.");
+      setWithdrawNotice("Le montant minimum de retrait est de 2 000 F CFA.");
       return;
     }
     if (withdrawAmount > balance) {
-      alert("Solde insuffisant dans votre Wallet.");
+      setWithdrawNotice("Solde insuffisant dans votre Portefeuille.");
       return;
     }
 
-    const newBal = balance - withdrawAmount;
-    const ref = `RET-${Date.now().toString().slice(-6)}`;
-
-    const newTx: Transaction = {
-      id: `tx-${Date.now()}`,
-      reference: ref,
-      date: "À l'instant",
-      type: "retrait",
-      label: `Demande de retrait vers ${momoOperator} (${withdrawPhone})`,
-      montantBrut: withdrawAmount,
-      commission8pct: 0,
-      montantNet: -withdrawAmount,
-      soldeApres: newBal,
-      statut: "succes",
-    };
-
-    setBalance(newBal);
-    setLedger([newTx, ...ledger]);
-    if (onBalanceUpdate) onBalanceUpdate(newBal);
-
-    setWithdrawModalOpen(false);
-    setWithdrawNotice(`Demande de retrait de ${withdrawAmount.toLocaleString("fr-FR")} F CFA enregistrée. Traitement sous 24h par le système comptable.`);
-    setTimeout(() => setWithdrawNotice(null), 5000);
+    const ref = `RET-${Date.now()}`;
+    try {
+      const res = await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "retrait",
+          montant: withdrawAmount,
+          reference: ref,
+          description: `Retrait vers ${momoOperator} (${withdrawPhone})`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok && res.status !== 503) {
+        setWithdrawNotice(data.error || "Erreur lors du retrait.");
+        return;
+      }
+      const nextBal = typeof data.soldeApresFCFA === "number" ? data.soldeApresFCFA : balance - withdrawAmount;
+      const newTx: Transaction = {
+        id: `tx-${Date.now()}`,
+        reference: ref,
+        date: "À l'instant",
+        type: "retrait",
+        label: `Demande de retrait vers ${momoOperator} (${withdrawPhone})`,
+        montantBrut: withdrawAmount,
+        commission8pct: 0,
+        montantNet: -withdrawAmount,
+        soldeApres: nextBal,
+        statut: "succes",
+      };
+      setBalance(nextBal);
+      setLedger([newTx, ...ledger]);
+      onBalanceUpdate?.(nextBal);
+      setWithdrawModalOpen(false);
+      setWithdrawNotice(`Retrait de ${withdrawAmount.toLocaleString("fr-FR")} F CFA enregistré (Réf. ${ref}).`);
+      setTimeout(() => setWithdrawNotice(null), 5000);
+    } catch {
+      setWithdrawNotice("Impossible de joindre le serveur de paiement.");
+    }
   };
 
-  // Changement de formule d'abonnement
-  const handleSelectPlan = (plan: SubscriptionPlan) => {
+  // Changement de formule d'abonnement (reliée à POST /api/wallet)
+  const handleSelectPlan = async (plan: SubscriptionPlan) => {
     const cost = billingCycle === "mensuel" ? plan.prixMoisFCFA : plan.prixAnFCFA;
     if (balance < cost) {
-      alert(`Solde insuffisant dans votre Wallet (${balance.toLocaleString("fr-FR")} F CFA disponible). Veuillez recharger au moins ${cost.toLocaleString("fr-FR")} F CFA.`);
+      setWithdrawNotice(`Solde insuffisant (${balance.toLocaleString("fr-FR")} F CFA). Rechargez au moins ${cost.toLocaleString("fr-FR")} F CFA.`);
       return;
     }
 
-    const newBal = balance - cost;
-    const ref = `SUB-${plan.id.toUpperCase()}-${Date.now().toString().slice(-4)}`;
-
-    const newTx: Transaction = {
-      id: `tx-${Date.now()}`,
-      reference: ref,
-      date: "À l'instant",
-      type: "abonnement",
-      label: `Souscription Formule Lignée ${plan.nom} (${billingCycle})`,
-      montantBrut: cost,
-      commission8pct: 0,
-      montantNet: -cost,
-      soldeApres: newBal,
-      statut: "succes",
-    };
-
-    setBalance(newBal);
-    setActivePlanId(plan.id);
-    setLedger([newTx, ...ledger]);
-    if (onBalanceUpdate) onBalanceUpdate(newBal);
-    setPlanChangeModalOpen(false);
-
-    alert(`Formule ${plan.nom} activée avec succès pour la ${ligneeName} !`);
+    const ref = `SUB-${plan.id.toUpperCase()}-${Date.now()}`;
+    try {
+      const res = await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "abonnement_lignee",
+          montant: cost,
+          reference: ref,
+          description: `Abonnement ${plan.nom} (${billingCycle})`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok && res.status !== 503) {
+        setWithdrawNotice(data.error || "Erreur lors de la souscription.");
+        return;
+      }
+      const nextBal = typeof data.soldeApresFCFA === "number" ? data.soldeApresFCFA : balance - cost;
+      const newTx: Transaction = {
+        id: `tx-${Date.now()}`,
+        reference: ref,
+        date: "À l'instant",
+        type: "abonnement",
+        label: `Souscription Formule Lignée ${plan.nom} (${billingCycle})`,
+        montantBrut: cost,
+        commission8pct: 0,
+        montantNet: -cost,
+        soldeApres: nextBal,
+        statut: "succes",
+      };
+      setBalance(nextBal);
+      setActivePlanId(plan.id);
+      setLedger([newTx, ...ledger]);
+      onBalanceUpdate?.(nextBal);
+      setPlanChangeModalOpen(false);
+      setPaymentSuccessNotice(`Formule ${plan.nom} activée pour ${ligneeName} (Réf. ${ref}).`);
+      setTimeout(() => setPaymentSuccessNotice(null), 5000);
+    } catch {
+      setWithdrawNotice("Erreur de communication avec le serveur.");
+    }
   };
 
   // Souscription à l'Option API privée (100 000 F CFA)
-  const handleSubscribePrivateApi = () => {
+  const handleSubscribePrivateApi = async () => {
     if (balance < 100000) {
-      alert(`Pour activer l'accès API de paiement privé, votre solde Wallet doit être d'au moins 100 000 F CFA (Solde actuel : ${balance.toLocaleString("fr-FR")} F).`);
+      setWithdrawNotice(`Solde insuffisant : 100 000 F CFA requis (actuel : ${balance.toLocaleString("fr-FR")} F).`);
       return;
     }
 
-    const newBal = balance - 100000;
-    const ref = `API-PRIV-${Date.now().toString().slice(-4)}`;
+    const ref = `API-PRIV-${Date.now()}`;
+    try {
+      await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "abonnement_lignee",
+          montant: 100000,
+          reference: ref,
+          description: "Option API privée de paiement Lignée Assiata",
+        }),
+      });
+    } catch {
+      // fallback
+    }
 
+    const newBal = balance - 100000;
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
       reference: ref,
@@ -270,9 +317,9 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
     setBalance(newBal);
     setHasPrivateApiOption(true);
     setLedger([newTx, ...ledger]);
-    if (onBalanceUpdate) onBalanceUpdate(newBal);
-
-    alert("Option API privée de paiement débloquée pour votre Lignée ! Vous pouvez désormais connecter vos propres clés marchandes.");
+    onBalanceUpdate?.(newBal);
+    setPaymentSuccessNotice("Option API privée débloquée pour votre lignée.");
+    setTimeout(() => setPaymentSuccessNotice(null), 5000);
   };
 
   const activePlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId) || SUBSCRIPTION_PLANS[2];

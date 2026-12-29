@@ -630,7 +630,10 @@ export default function Home() {
                   onNavigateToTree={() => setActiveTab("lignee")}
                   onNavigateToTogoun={() => setActiveTab("togoun")}
                   isLoggedIn={currentUser !== null}
+                  isMemberOfLignee={Boolean(currentUser?.isMemberOfLignee)}
+                  currentUser={currentUser}
                   onOpenLogin={() => setLoginOpen(true)}
+                  onOpenRegister={() => setRegisterOpen(true)}
                 />
               </div>
             )}
@@ -689,7 +692,7 @@ export default function Home() {
               </button>
             </div>
             <div className="flex-1 overflow-hidden">
-              <AtinsaMessenger />
+              <AtinsaMessenger isMemberOfLignee={Boolean(currentUser?.isMemberOfLignee)} />
             </div>
           </div>
         </div>

@@ -185,6 +185,48 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     }
   }, [openFavoritesSignal]);
 
+  // Chargement des publications persistées dans Neon PostgreSQL
+  useEffect(() => {
+    let active = true;
+    fetch("/api/posts")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.posts) || data.posts.length === 0) return;
+        const dbPosts: TogounPost[] = data.posts.map((row: any) => ({
+          id: String(row.id),
+          authorNom: row.author_nom || "Membre Thron",
+          authorGrade: row.author_grade || "Membre",
+          authorPhoto:
+            row.author_photo ||
+            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80",
+          lignee: row.lignee || "Communauté Thron",
+          verified: true,
+          timestamp: row.created_at
+            ? new Date(row.created_at).toLocaleDateString("fr-FR")
+            : "Récent",
+          audience: (row.audience as TogounAudience) || "public",
+          content: row.content || "",
+          location: row.location || undefined,
+          bgGradient: row.bg_gradient || undefined,
+          images: row.image_url ? [row.image_url] : undefined,
+          videoUrl: row.video_url || undefined,
+          reactions: { like: 0, love: 0, solidarity: 0, wow: 0 },
+          comments: [],
+          sharesCount: 0,
+          viewsCount: 1,
+        }));
+        setPosts((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          const fresh = dbPosts.filter((p) => !existingIds.has(p.id));
+          return [...fresh, ...prev];
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const effectiveSearch = (externalSearch || localSearch).trim().toLowerCase();
 
   // ==========================================================================
@@ -576,6 +618,21 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     };
 
     setPosts((prev) => [newPost, ...prev]);
+
+    // Persistance asynchrone dans Neon PostgreSQL (/api/posts)
+    fetch("/api/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: newPost.content,
+        audience: newPost.audience,
+        location: newPost.location,
+        bgGradient: newPost.bgGradient,
+        imageUrl: newPost.images?.[0],
+        videoUrl: newPost.videoUrl,
+      }),
+    }).catch(() => {});
+
     setPostText("");
     setPostBg(null);
     setPostMediaUrl("");
@@ -591,6 +648,10 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   };
 
   const handleReact = (postId: string, type: ReactionType) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id !== postId) return p;
@@ -610,6 +671,10 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   };
 
   const handleVotePoll = (postId: string, optionIdx: number) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id !== postId || !p.poll || p.poll.userVotedIndex !== undefined) return p;
@@ -713,6 +778,10 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   };
 
   const toggleSavePost = (postId: string) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setSavedPostIds((prev) => {
       const next = new Set(prev);
       if (next.has(postId)) {
@@ -727,6 +796,10 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   };
 
   const toggleFollowAuthor = (authorNom: string) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setFollowedAuthors((prev) => {
       const next = new Set(prev);
       if (next.has(authorNom)) {

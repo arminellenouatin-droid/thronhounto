@@ -41,7 +41,9 @@ interface Conversation {
   unread: number;
 }
 
-export const AtinsaMessenger: React.FC = () => {
+export const AtinsaMessenger: React.FC<{ isMemberOfLignee?: boolean }> = ({
+  isMemberOfLignee = false,
+}) => {
   const [conversations, setConversations] = useState<Conversation[]>([
     {
       id: "c-1",
@@ -260,9 +262,10 @@ export const AtinsaMessenger: React.FC = () => {
     setShowNewConvModal(false);
   };
 
-  const filteredConversations = conversations.filter((c) =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredConversations = conversations.filter((c) => {
+    if (c.isGroup && !isMemberOfLignee) return false;
+    return c.name.toLowerCase().includes(searchQuery.toLowerCase());
+  });
 
   return (
     <div className="w-full h-full flex bg-white rounded-2xl overflow-hidden border border-slate-200 font-sans relative">

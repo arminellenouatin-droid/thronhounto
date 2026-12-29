@@ -348,6 +348,10 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   };
 
   const toggleLike = (id: string) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setLikedIds((prev) => {
       const next = new Set(prev);
       const isLiked = next.has(id);
@@ -363,6 +367,10 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   };
 
   const toggleBookmark = (id: string) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setBookmarkedIds((prev) => {
       const next = new Set(prev);
       const saved = next.has(id);
@@ -385,6 +393,10 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   };
 
   const toggleFollow = (authorNom: string) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
     setFollowedAuthors((prev) => {
       const next = new Set(prev);
       if (next.has(authorNom)) {
