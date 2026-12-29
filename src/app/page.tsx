@@ -14,6 +14,7 @@ import { ToolsHub } from "@/components/ToolsHub";
 import { LandingPage } from "@/components/LandingPage";
 import { RegistrationModal } from "@/components/RegistrationModal";
 import { LoginModal } from "@/components/LoginModal";
+import { GoogleOneTapAndPush } from "@/components/GoogleOneTapAndPush";
 import { LivesAgora } from "@/components/LivesAgora";
 import {
   MasterAdminDashboard,
@@ -1159,6 +1160,12 @@ export default function Home() {
           url={shareModalData.url}
         />
       )}
+
+      {/* 10. GOOGLE ONE TAP & NOTIFICATIONS PUSH FIREBASE */}
+      <GoogleOneTapAndPush
+        currentUser={currentUser}
+        onGoogleLoginSuccess={handleLoginSuccess}
+      />
     </main>
   );
 }

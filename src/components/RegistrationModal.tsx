@@ -26,6 +26,7 @@ import {
   TEMPLES_OFFICIELS,
 } from "@/lib/data";
 import { VoiceGuideButton } from "./VoiceGuideButton";
+import { GoogleLoginButton } from "./GoogleOneTapAndPush";
 
 interface RegistrationModalProps {
   isOpen: boolean;
@@ -262,6 +263,16 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         {/* ============================================================== */}
         {profileType === null && (
           <div className="space-y-4">
+            <GoogleLoginButton
+              text="signup_with"
+              onSuccess={(user) => {
+                onSuccess(user);
+                onClose();
+                resetAll();
+              }}
+              onError={setErrorMsg}
+            />
+
             <p className="text-xs text-slate-600 text-center font-medium">
               Veuillez choisir votre situation d'inscription dans la tradition Thron :
             </p>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
@@ -19,6 +20,12 @@ const lora = Lora({
 });
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://thron.site").replace(/\/$/, "");
+const RAW_GA_ID = (
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
+  process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID ||
+  ""
+).trim();
+const GA_MEASUREMENT_ID = /^G-[A-Z0-9]+$/i.test(RAW_GA_ID) ? RAW_GA_ID : "";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
@@ -199,6 +206,20 @@ export default function RootLayout({
           {children}
           <PwaInstallPrompt />
         </LocaleCurrencyProvider>
+        {GA_MEASUREMENT_ID && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+              strategy="afterInteractive"
+            />
+            <Script id="google-analytics-ga4" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${GA_MEASUREMENT_ID}', { page_path: window.location.pathname + window.location.search });`}
+            </Script>
+          </>
+        )}
       </body>
     </html>
   );

@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { VoiceGuideButton } from "./VoiceGuideButton";
+import { GoogleLoginButton } from "./GoogleOneTapAndPush";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -128,6 +129,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         )}
 
         {!forgotPasswordStep ? (
+          <div className="space-y-4">
+            <GoogleLoginButton
+              text="signin_with"
+              onSuccess={(user) => {
+                onSuccess(user);
+                onClose();
+              }}
+              onError={setErrorMsg}
+            />
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* CHOIX DE LA MÉTHODE DE CONNEXION */}
             <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
@@ -266,6 +276,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </p>
             </div>
           </form>
+          </div>
         ) : (
           /* FORMULAIRE MOT DE PASSE OUBLIÉ */
           <div className="space-y-4">
