@@ -66,6 +66,8 @@ interface BibliothequeProps {
   onOpenLogin?: () => void;
   onBalanceUpdate?: (newBal: number) => void;
   externalSearch?: string;
+  controlledTab?: "mediatheque" | "editeur" | "admin";
+  onTabChange?: (tab: "mediatheque" | "editeur" | "admin") => void;
 }
 
 export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
@@ -74,11 +76,20 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
   onOpenLogin,
   onBalanceUpdate,
   externalSearch = "",
+  controlledTab,
+  onTabChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<"mediatheque" | "editeur" | "admin">("mediatheque");
+  const [internalTab, setInternalTab] = useState<"mediatheque" | "editeur" | "admin">("mediatheque");
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: "mediatheque" | "editeur" | "admin") => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
   const [selectedCategory, setSelectedCategory] = useState("Tous");
   const [typeFilter, setTypeFilter] = useState<"tous" | "audio" | "video">("tous");
   const [localSearch, setLocalSearch] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Lecteur réel HTML5 audio / vidéo
   const [activeItem, setActiveItem] = useState<NouyinItem | null>(null);
@@ -311,39 +322,76 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
         </div>
       )}
 
-      {/* 1. EN-TÊTE NOUYIN THRONTON (SANS LIGNE SOUS LE TITRE) */}
-      <div className="bg-[#0A1628] rounded-2xl p-5 text-white border border-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 1. EN-TÊTE NOUYIN THRONTON (TITRE SEUL SUR MOBILE + RECHERCHE/FILTRE COMPACTS) */}
+      <div className="bg-[#0A1628] rounded-2xl p-4 sm:p-5 text-white border border-slate-800">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 items-center justify-center">
               <BookOpen className="w-5 h-5" />
             </div>
             <h1 className="font-serif font-bold text-xl sm:text-2xl text-white">Nouyin thronton</h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Boutons mobiles Recherche + Filtre */}
+          {activeTab === "mediatheque" && (
+            <div className="flex sm:hidden items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSearchOpen((o) => !o);
+                  setMobileFilterOpen(false);
+                }}
+                className={`p-2 rounded-full border cursor-pointer ${
+                  mobileSearchOpen || localSearch
+                    ? "bg-blue-600 text-white border-blue-500"
+                    : "bg-white/10 text-white border-white/15"
+                }`}
+                aria-label="Rechercher dans Nouyin"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileFilterOpen((o) => !o);
+                  setMobileSearchOpen(false);
+                }}
+                className={`relative p-2 rounded-full border cursor-pointer ${
+                  mobileFilterOpen || typeFilter !== "tous" || selectedCategory !== "Tous"
+                    ? "bg-blue-600 text-white border-blue-500"
+                    : "bg-white/10 text-white border-white/15"
+                }`}
+                aria-label="Filtrer les médias"
+              >
+                <Sliders className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Navigation Desktop (xl+) — sur mobile/tablette pilotée par la 2ᵉ ligne du Header */}
+          <div className="hidden xl:flex flex-wrap items-center gap-2">
             <VoiceGuideButton
               variant="dark"
               text="Vous êtes dans la médiathèque Nouyin thronton. Appuyez sur le gros bouton bleu Lecture sur n'importe quel chant audio ou vidéo pour l'écouter immédiatement."
             />
             <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-full text-xs">
-            {[
-              { id: "mediatheque" as const, label: "Médiathèque" },
-              { id: "editeur" as const, label: "Espace Éditeur" },
-              { id: "admin" as const, label: "Tarifs & Quotas" },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`px-3.5 py-1.5 rounded-full font-bold transition-colors cursor-pointer ${
-                  activeTab === t.id ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+              {[
+                { id: "mediatheque" as const, label: "Médiathèque" },
+                { id: "editeur" as const, label: "Espace Éditeur" },
+                { id: "admin" as const, label: "Tarifs & Quotas" },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`px-3.5 py-1.5 rounded-full font-bold transition-colors cursor-pointer ${
+                    activeTab === t.id ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -351,9 +399,9 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
       {/* 2. MÉDIATHÈQUE */}
       {activeTab === "mediatheque" && (
         <div className="space-y-4">
-          {/* Barre de recherche + filtre Audio / Vidéo */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
-            <div className="flex flex-col sm:flex-row gap-2.5">
+          {/* Barre de recherche + filtre Audio / Vidéo (dépliable sur mobile, toujours visible sur sm+) */}
+          <div className={`${mobileSearchOpen || mobileFilterOpen ? "block" : "hidden sm:block"} bg-white rounded-2xl p-4 border border-slate-200 space-y-3`}>
+            <div className={`${mobileSearchOpen ? "flex" : "hidden sm:flex"} flex-col sm:flex-row gap-2.5`}>
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
@@ -364,7 +412,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                   className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-blue-600"
                 />
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="hidden sm:flex items-center gap-1.5">
                 {[
                   { id: "tous" as const, label: "Tous" },
                   { id: "audio" as const, label: "Audios MP3" },
@@ -386,7 +434,52 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {/* Filtres mobiles (Tous, Audio MP3, Vidéos HD + Catégories) */}
+            {mobileFilterOpen && (
+              <div className="sm:hidden space-y-2.5">
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: "tous" as const, label: "Tous" },
+                    { id: "audio" as const, label: "Audios MP3" },
+                    { id: "video" as const, label: "Vidéos HD" },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setTypeFilter(f.id)}
+                      className={`flex-1 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                        typeFilter === f.id
+                          ? "bg-blue-600 text-white"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(cat);
+                        setMobileFilterOpen(false);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                        selectedCategory === cat
+                          ? "bg-[#0A1628] text-white"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {categories.map((cat) => (
                 <button
                   key={cat}

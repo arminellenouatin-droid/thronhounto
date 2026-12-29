@@ -188,6 +188,21 @@ export default function Home() {
   const [openCartSignal, setOpenCartSignal] = useState<number>(0);
   const [openFavoritesSignal, setOpenFavoritesSignal] = useState<number>(0);
   const [togounSubTab, setTogounSubTab] = useState<"fil" | "pages" | "groupes" | "activites" | "favoris">("fil");
+  const [thronhiSubTab, setThronhiSubTab] = useState<"catalogue" | "vendeur" | "commandes" | "sanctions">("catalogue");
+  const [nouyinSubTab, setNouyinSubTab] = useState<"mediatheque" | "editeur" | "admin">("mediatheque");
+  const [ordersCount, setOrdersCount] = useState<number>(0);
+  const [notifications, setNotifications] = useState<
+    { id: string; type: string; title: string; body: string; target_tab?: string; is_read: boolean; created_at: string }[]
+  >([]);
+  const [notifUnreadCount, setNotifUnreadCount] = useState<number>(0);
+
+  const speakPageGuide = (text: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "fr-FR";
+    window.speechSynthesis.speak(utter);
+  };
 
   // Synchronisation complète des permaliens (?tab=...&view=...&tool=...)
   useEffect(() => {
@@ -250,6 +265,34 @@ export default function Home() {
 
   // État utilisateur connecté : null au chargement (mode visiteur par défaut sans utilisateur pré-connecté)
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+
+  // Chargement et synchronisation automatique des notifications réelles (/api/notifications)
+  useEffect(() => {
+    if (!currentUser) {
+      setNotifications([]);
+      setNotifUnreadCount(0);
+      return;
+    }
+    let active = true;
+    const fetchNotifs = async () => {
+      try {
+        const res = await fetch("/api/notifications", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !data?.success) return;
+        setNotifications(data.notifications || []);
+        setNotifUnreadCount(Number(data.unreadCount || 0));
+      } catch {
+        // ignore
+      }
+    };
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 25000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [currentUser]);
 
   // Fermeture des modales à la touche Échap (WCAG 2.2)
   useEffect(() => {
@@ -433,6 +476,8 @@ export default function Home() {
                 setWalletViewOpen(false);
               }}
               cartCount={cartCount}
+              notifUnreadCount={notifUnreadCount}
+              ordersCount={ordersCount}
               searchQuery={globalSearch}
               onSearchChange={(q) => setGlobalSearch(q)}
               activeLanguage={activeLang}
@@ -440,9 +485,18 @@ export default function Home() {
               walletBalance={currentUser?.walletBalance ?? 0}
               userPhoto={currentUser?.photoUrl}
               userName={currentUser ? `${currentUser.prenom} ${currentUser.nom}` : undefined}
+              userTitle={currentUser ? currentUser.titreSpirituel || `${currentUser.prenom} ${currentUser.nom}` : undefined}
+              activeTab={activeTab}
               showTogounSubNav={activeTab === "togoun"}
               togounSubTab={togounSubTab}
               onTogounSubTabChange={setTogounSubTab}
+              thronhiSubTab={thronhiSubTab}
+              onThronhiSubTabChange={setThronhiSubTab}
+              nouyinSubTab={nouyinSubTab}
+              onNouyinSubTabChange={setNouyinSubTab}
+              lineageViewMode={lineageViewMode}
+              onLineageViewModeChange={handleLineageModeChange}
+              onSpeakPageGuide={speakPageGuide}
             />
           )}
 
@@ -533,8 +587,11 @@ export default function Home() {
                     onOpenLogin={() => setLoginOpen(true)}
                     onBalanceUpdate={handleBalanceUpdate}
                     onCartCountChange={setCartCount}
+                    onOrdersCountChange={setOrdersCount}
                     openCartSignal={openCartSignal}
                     externalSearch={globalSearch}
+                    controlledTab={thronhiSubTab}
+                    onTabChange={setThronhiSubTab}
                   />
                 )}
               </div>
@@ -549,15 +606,17 @@ export default function Home() {
                 onOpenLogin={() => setLoginOpen(true)}
                 onBalanceUpdate={handleBalanceUpdate}
                 externalSearch={globalSearch}
+                controlledTab={nouyinSubTab}
+                onTabChange={setNouyinSubTab}
               />
             )}
 
             {/* 5. LIGNÉE (LANDING PAGE DE LA LIGNÉE / COURANTS SACRÉS SELON LES CONSIGNES STRICTES) */}
             {activeTab === "lignee" && (
               <div className="space-y-4">
-                {/* Barre de navigation interne pour les fidèles et dignitaires de la lignée */}
+                {/* Barre de navigation interne Desktop (xl+) — sur mobile/tablette pilotée par la 2ᵉ ligne du Header */}
                 {currentUser?.isMemberOfLignee && (
-                  <div className="max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-slate-200 shadow-sm">
+                  <div className="hidden xl:flex max-w-5xl mx-auto px-3 sm:px-6 items-center justify-between bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-slate-200 shadow-sm">
                     <div className="flex items-center gap-2">
                       <Crown className="w-5 h-5 text-blue-600" />
                       <span className="text-xs font-bold text-[#0A1628]">
@@ -707,81 +766,116 @@ export default function Home() {
         }}
       />
 
-      {/* 5. MODALE DE MESSAGERIE SACRÉE ATINSA */}
+      {/* 5. MODALE DE MESSAGERIE ATINSA STYLE WHATSAPP */}
       {atinsaMessengerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4">
-          <div className="relative w-full max-w-3xl h-[85vh] bg-white rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-blue-500/30 ring-1 ring-black/5">
-            <div className="bg-[#0A1628] text-white px-4 py-3 flex items-center justify-between border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-blue-600/30 flex items-center justify-center">
-                  <MessageSquare className="w-4 h-4 text-blue-400" />
-                </div>
-                <h4 className="font-sans font-bold text-sm tracking-wide">Messagerie Sacrée Atinsa</h4>
-              </div>
-              <button
-                onClick={() => setAtinsaMessengerOpen(false)}
-                className="p-1.5 rounded-full text-white/80 hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <AtinsaMessenger isMemberOfLignee={Boolean(currentUser?.isMemberOfLignee)} />
-            </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-1 sm:p-4">
+          <div className="w-full max-w-5xl">
+            <AtinsaMessenger
+              currentUser={currentUser}
+              isMemberOfLignee={Boolean(currentUser?.isMemberOfLignee)}
+              onClose={() => setAtinsaMessengerOpen(false)}
+            />
           </div>
         </div>
       )}
 
-      {/* 6. MODALE DE LIVE AGORA EN DIRECT */}
+      {/* 6. STUDIO LIVE AGORA STYLE TIKTOK LIVE (SOUS L'IDENTITÉ RÉELLE DU COMPTE) */}
       {liveAgoraOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4">
-          <LivesAgora onClose={() => setLiveAgoraOpen(false)} />
-        </div>
+        <LivesAgora
+          currentUser={currentUser}
+          mode="host"
+          onBalanceUpdate={handleBalanceUpdate}
+          onClose={() => setLiveAgoraOpen(false)}
+        />
       )}
 
-      {/* 7. MODALE DE NOTIFICATIONS DU TEMPLE & LIGNÉE */}
+      {/* 7. MODALE DE NOTIFICATIONS RÉELLES DU COMPTE */}
       {notificationsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-blue-500/20 ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-blue-500/20 ring-1 ring-black/5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center">
                   <Bell className="w-4 h-4 text-blue-600" />
                 </div>
-                <h4 className="font-bold text-base text-[#0A1628]">
-                  Notifications du Hounto
-                </h4>
+                <div>
+                  <h4 className="font-bold text-base text-[#0A1628]">Notifications</h4>
+                  <p className="text-[10px] text-slate-500">{notifUnreadCount} non lue(s)</p>
+                </div>
               </div>
-              <button
-                onClick={() => setNotificationsOpen(false)}
-                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1">
+                {notifUnreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch("/api/notifications", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ markAllRead: true }),
+                      }).catch(() => {});
+                      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+                      setNotifUnreadCount(0);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold hover:bg-blue-100 cursor-pointer"
+                  >
+                    Tout lire
+                  </button>
+                )}
+                <button
+                  onClick={() => setNotificationsOpen(false)}
+                  className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            <div className="py-4 space-y-3 text-xs">
-              <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-start gap-3">
-                <Sparkles className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <h5 className="font-bold text-[#0A1628]">Cérémonie d'Atinkindoudou</h5>
-                  <p className="text-slate-600 text-[11px] mt-0.5 leading-relaxed">
-                    Rassemblement prévu ce dimanche 10h au temple principal Mantinkpon ò.
-                  </p>
-                  <span className="text-[10px] text-blue-600/70 font-semibold mt-1 block">Il y a 1 heure</span>
+            <div className="py-4 space-y-2.5 text-xs max-h-[55vh] overflow-y-auto">
+              {notifications.length === 0 ? (
+                <div className="py-10 text-center text-slate-500 space-y-1">
+                  <Bell className="w-7 h-7 text-slate-300 mx-auto" />
+                  <p className="font-semibold text-slate-700">Aucune notification pour le moment</p>
+                  <p className="text-[11px]">Les nouveaux lives, messages et alertes apparaîtront ici en direct.</p>
                 </div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
-                <Wallet className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <h5 className="font-bold text-[#0A1628]">Échéance de Cotisation</h5>
-                  <p className="text-slate-600 text-[11px] mt-0.5 leading-relaxed">
-                    Prélèvement automatique de la cotisation mensuelle exécuté avec succès (5 000 F CFA).
-                  </p>
-                  <span className="text-[10px] text-slate-400 mt-1 block">Hier</span>
-                </div>
-              </div>
+              ) : (
+                notifications.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={async () => {
+                      if (!n.is_read) {
+                        await fetch("/api/notifications", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ id: n.id }),
+                        }).catch(() => {});
+                        setNotifications((prev) =>
+                          prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x))
+                        );
+                        setNotifUnreadCount((c) => Math.max(0, c - 1));
+                      }
+                      if (n.target_tab && ["togoun", "tognon", "thronhi", "nouyin", "lignee", "outils"].includes(n.target_tab)) {
+                        handleTabChange(n.target_tab as NavTab);
+                      }
+                      setNotificationsOpen(false);
+                    }}
+                    className={`w-full text-left p-3.5 rounded-2xl border flex items-start gap-3 transition-colors cursor-pointer ${
+                      n.is_read
+                        ? "bg-slate-50 border-slate-200"
+                        : "bg-blue-50/80 border-blue-200"
+                    }`}
+                  >
+                    <Sparkles className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                      <h5 className="font-bold text-[#0A1628] truncate">{n.title}</h5>
+                      <p className="text-slate-600 text-[11px] mt-0.5 leading-relaxed">{n.body}</p>
+                      <span className="text-[10px] text-slate-400 mt-1 block">
+                        {new Date(n.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
 
             <button

@@ -468,6 +468,54 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     };
   }, []);
 
+  // Hydrater automatiquement les Pages officielles de chaque Temple + les Groupes synchronisés avec la messagerie Atinsa
+  const [publishAsPageId, setPublishAsPageId] = useState<string>("self");
+
+  useEffect(() => {
+    if (rawSuggestedTemples.length === 0) return;
+    const templePages: CommunityPage[] = rawSuggestedTemples.map((t) => ({
+      id: `page-temple-${t.id}`,
+      name: t.nom,
+      category: `Temple Officiel • ${t.ville || "Communauté Thron"}`,
+      description: `Page officielle du ${t.nom}, dirigé par ${t.responsable}.`,
+      followers: 1,
+      followed: false,
+      coverUrl: t.photo,
+    }));
+    setPages((prev) => {
+      const existingIds = new Set(prev.map((p) => p.id));
+      const missing = templePages.filter((tp) => !existingIds.has(tp.id));
+      return missing.length > 0 ? [...missing, ...prev] : prev;
+    });
+  }, [rawSuggestedTemples]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/messages", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.groups)) return;
+        const dbGroups: CommunityGroup[] = data.groups.map((g: any) => ({
+          id: String(g.id),
+          name: g.name,
+          privacy: g.privacy === "Privé" ? "Privé" : "Public",
+          description: g.description || (g.privacy === "Public" ? "Groupe public synchronisé avec Atinsa" : "Groupe privé réservé aux membres"),
+          members: Number(g.membersCount || 1),
+          joined: Boolean(g.isMember),
+        }));
+        setGroups(dbGroups);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]);
+
+  // Pages de temple gérées par l'utilisateur connecté (pour publier en tant que Page ou Compte)
+  const myManagedTemplePages = rawSuggestedTemples.filter((t) =>
+    isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)
+  );
+
   // Helper pour ne JAMAIS suggérer à l'utilisateur son propre compte ou son propre temple
   const isCurrentUserMatch = (candidateName?: string, candidateUserId?: string, candidateTempleName?: string) => {
     if (!currentUser) return false;
@@ -772,12 +820,19 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       new Set((postText.match(/#[a-zA-Z0-9À-ÿ_]+/g) || []).map((t) => t.slice(1)))
     );
 
+    const selectedTemplePage =
+      publishAsPageId !== "self"
+        ? myManagedTemplePages.find((t) => t.id === publishAsPageId) || null
+        : null;
+
     const tempId = `post-${Date.now()}`;
     const newPost: TogounPost = {
       id: tempId,
-      authorNom: `${currentUser.prenom} ${currentUser.nom}`,
-      authorGrade: currentUser.grade || "Membre",
-      authorPhoto: resolveUserPhoto(currentUser.photoUrl, "homme"),
+      authorNom: selectedTemplePage ? selectedTemplePage.nom : `${currentUser.prenom} ${currentUser.nom}`,
+      authorGrade: selectedTemplePage ? "Page Officielle de Temple" : currentUser.grade || "Membre",
+      authorPhoto: selectedTemplePage
+        ? selectedTemplePage.photo
+        : resolveUserPhoto(currentUser.photoUrl, "homme"),
       lignee: currentUser.lignee || "Communauté Thron",
       verified: true,
       timestamp: "À l'instant",
@@ -816,6 +871,8 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
           bgGradient: newPost.bgGradient,
           imageUrl: newPost.images?.[0],
           videoUrl: newPost.videoUrl,
+          asPageName: selectedTemplePage?.nom,
+          asPagePhoto: selectedTemplePage?.photo,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1040,25 +1097,44 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     showToast(`La page « ${created.name} » a été créée.`);
   };
 
-  const handleCreateGroup = (e: React.FormEvent) => {
+  const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onOpenLogin?.();
       return;
     }
-    const created: CommunityGroup = {
-      id: `grp-${Date.now()}`,
-      name: newGroupName.trim(),
-      privacy: newGroupPrivacy,
-      description: newGroupDesc.trim(),
-      members: 1,
-      joined: true,
-    };
-    setGroups((prev) => [created, ...prev]);
-    setShowCreateGroupModal(false);
-    setNewGroupName("");
-    setNewGroupDesc("");
-    showToast(`Le groupe « ${created.name} » a été créé.`);
+    try {
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create_group",
+          name: newGroupName.trim(),
+          privacy: newGroupPrivacy,
+          description: newGroupDesc.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const created: CommunityGroup = {
+        id: data?.convId || `grp-${Date.now()}`,
+        name: newGroupName.trim(),
+        privacy: newGroupPrivacy,
+        description: newGroupDesc.trim(),
+        members: 1,
+        joined: true,
+      };
+      setGroups((prev) => [created, ...prev]);
+      setShowCreateGroupModal(false);
+      setNewGroupName("");
+      setNewGroupDesc("");
+      showToast(
+        newGroupPrivacy === "Public"
+          ? `Groupe Public « ${created.name} » créé et synchronisé avec la messagerie Atinsa !`
+          : `Groupe Privé « ${created.name} » créé dans Togoun et Atinsa !`
+      );
+    } catch {
+      showToast("Erreur réseau lors de la création du groupe.");
+    }
   };
 
   const handleCreateActivity = (e: React.FormEvent) => {
@@ -1447,7 +1523,22 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                           </button>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {myManagedTemplePages.length > 0 && (
+                            <select
+                              value={publishAsPageId}
+                              onChange={(e) => setPublishAsPageId(e.target.value)}
+                              aria-label="Publier en tant que"
+                              className="px-2.5 py-1.5 rounded-full bg-blue-50 text-[#0A1628] text-xs font-bold border border-blue-200 focus:outline-none cursor-pointer max-w-[170px] truncate"
+                            >
+                              <option value="self">Compte : {currentUser.prenom}</option>
+                              {myManagedTemplePages.map((tp) => (
+                                <option key={tp.id} value={tp.id}>
+                                  Page : {tp.nom}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <select
                             value={postAudience}
                             onChange={(e) => setPostAudience(e.target.value as TogounAudience)}

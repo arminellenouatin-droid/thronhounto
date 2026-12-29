@@ -186,13 +186,44 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
 
     const fetchVideos = async (isPoll: boolean) => {
       try {
-        const res = await fetch("/api/posts?type=video&limit=10&offset=0", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!active || !data?.success || !Array.isArray(data.posts)) return;
-        const videoPosts: TognonItem[] = data.posts
-          .filter((row: any) => Boolean(row.video_url))
-          .map(mapRowToTognonItem);
+        const [res, livesRes] = await Promise.all([
+          fetch("/api/posts?type=video&limit=10&offset=0", { cache: "no-store" }),
+          fetch("/api/lives", { cache: "no-store" }).catch(() => null),
+        ]);
+        const data = res.ok ? await res.json() : null;
+        const livesData = livesRes && livesRes.ok ? await livesRes.json().catch(() => null) : null;
+        if (!active) return;
+
+        const liveItems: TognonItem[] = Array.isArray(livesData?.lives)
+          ? livesData.lives.map((lv: any) => ({
+              id: `live-${lv.id}`,
+              isLive: true,
+              authorNom: lv.host_nom || "Créateur Thron",
+              authorHandle: `@${String(lv.host_nom || "live").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+              authorGrade: lv.host_grade || "Membre",
+              authorPhoto: resolveUserPhoto(lv.host_photo, "homme"),
+              lignee: lv.lignee || "Communauté Thron",
+              temple: lv.temple || undefined,
+              caption: lv.title || "Direct en cours",
+              songName: lv.channel_name || "LIVE Agora HD",
+              videoUrl: "",
+              posterUrl: resolveUserPhoto(lv.host_photo, "homme"),
+              likes: Number(lv.taps_count || 0),
+              bookmarksCount: 0,
+              commentsCount: 0,
+              sharesCount: 0,
+              viewsCount: Number(lv.viewers_count || 1),
+              liveViewers: Number(lv.viewers_count || 1),
+              comments: [],
+            }))
+          : [];
+
+        const videoPosts: TognonItem[] = [
+          ...liveItems,
+          ...(data?.success && Array.isArray(data.posts)
+            ? data.posts.filter((row: any) => Boolean(row.video_url)).map(mapRowToTognonItem)
+            : []),
+        ];
 
         if (!isPoll) {
           const ordered = initialVideoId
@@ -1701,9 +1732,21 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
       {/* STUDIO LIVE AGORA PLEIN ÉCRAN                                        */}
       {/* ==================================================================== */}
       {activeLiveAgora && (
-        <div className="fixed inset-0 z-[65] bg-black/95 flex items-center justify-center p-2 sm:p-4">
-          <LivesAgora onClose={() => setActiveLiveAgora(null)} />
-        </div>
+        <LivesAgora
+          currentUser={currentUser}
+          mode="viewer"
+          initialLive={{
+            id: activeLiveAgora.id.replace("live-", ""),
+            hostNom: activeLiveAgora.authorNom,
+            hostGrade: activeLiveAgora.authorGrade,
+            hostPhoto: activeLiveAgora.authorPhoto,
+            lignee: activeLiveAgora.lignee,
+            temple: activeLiveAgora.temple,
+            title: activeLiveAgora.caption,
+            channelName: activeLiveAgora.songName,
+          }}
+          onClose={() => setActiveLiveAgora(null)}
+        />
       )}
     </div>
   );

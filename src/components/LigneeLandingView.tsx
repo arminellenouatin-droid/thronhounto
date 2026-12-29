@@ -436,7 +436,45 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
           : "bg-blue-50 text-blue-800 border-blue-200";
 
     return (
-      <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-8 animate-in fade-in duration-500">
+      <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-6 animate-in fade-in duration-500">
+        {/* TITRE « COURANTS » + CARROUSEL MINIMALISTE DES 3 COURANTS */}
+        <section aria-label="Courants officiels" className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="font-serif font-extrabold text-base sm:text-lg text-[#0A1628]">Courants</h2>
+            {filterCourant !== "tous" && (
+              <button
+                type="button"
+                onClick={() => setFilterCourant("tous")}
+                className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+              >
+                Voir tous
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x no-scrollbar">
+            {["Thron Kpéto Déka Alafia", "Thron kpétové", "Thron gokaodja kpéto déka"].map((c, idx) => {
+              const active = filterCourant === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setFilterCourant(active ? "tous" : c)}
+                  className={`min-w-[210px] snap-start px-4 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#0A1628] text-white border-[#0A1628] shadow-md"
+                      : "bg-white text-[#0A1628] border-slate-200 hover:border-blue-400"
+                  }`}
+                >
+                  <span className={`text-[10px] font-bold uppercase tracking-wider ${active ? "text-blue-300" : "text-blue-600"}`}>
+                    Courant {idx + 1}
+                  </span>
+                  <p className="text-xs font-extrabold mt-0.5 line-clamp-1">{c}</p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* BARRE DE RECHERCHE & FILTRES EN HAUT (LIGNÉE, TEMPLE, COMMUNAUTÉ, VILLE, PAYS, COURANT) */}
         <section
           aria-label="Recherche et filtres des lignées, temples et communautés"

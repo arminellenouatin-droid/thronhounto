@@ -20,6 +20,17 @@ import {
   Compass,
   Users,
   Calendar,
+  Volume2,
+  Store,
+  PlusCircle,
+  Receipt,
+  ShieldAlert,
+  BookOpen,
+  Upload,
+  Sliders,
+  GitBranch,
+  Megaphone,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   SUPPORTED_COUNTRIES,
@@ -48,11 +59,22 @@ interface HeaderProps {
   onLanguageChange?: (lang: string) => void;
   walletBalance?: number;
   unreadCount?: number;
+  notifUnreadCount?: number;
+  ordersCount?: number;
   userPhoto?: string;
   userName?: string;
+  userTitle?: string;
+  activeTab?: "togoun" | "tognon" | "thronhi" | "nouyin" | "lignee" | "outils";
   showTogounSubNav?: boolean;
   togounSubTab?: "fil" | "pages" | "groupes" | "activites" | "favoris";
   onTogounSubTabChange?: (tab: "fil" | "pages" | "groupes" | "activites" | "favoris") => void;
+  thronhiSubTab?: "catalogue" | "vendeur" | "commandes" | "sanctions";
+  onThronhiSubTabChange?: (tab: "catalogue" | "vendeur" | "commandes" | "sanctions") => void;
+  nouyinSubTab?: "mediatheque" | "editeur" | "admin";
+  onNouyinSubTabChange?: (tab: "mediatheque" | "editeur" | "admin") => void;
+  lineageViewMode?: "landing" | "tree" | "dashboard";
+  onLineageViewModeChange?: (mode: "landing" | "tree" | "dashboard") => void;
+  onSpeakPageGuide?: (text: string) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -75,11 +97,22 @@ export const Header: React.FC<HeaderProps> = ({
   onLanguageChange,
   walletBalance = 0,
   unreadCount = 0,
+  notifUnreadCount = 0,
+  ordersCount = 0,
   userPhoto,
   userName,
+  userTitle,
+  activeTab = "togoun",
   showTogounSubNav = false,
   togounSubTab = "fil",
   onTogounSubTabChange,
+  thronhiSubTab = "catalogue",
+  onThronhiSubTabChange,
+  nouyinSubTab = "mediatheque",
+  onNouyinSubTabChange,
+  lineageViewMode = "landing",
+  onLineageViewModeChange,
+  onSpeakPageGuide,
 }) => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
@@ -100,23 +133,25 @@ export const Header: React.FC<HeaderProps> = ({
       {/* LIGNE PRINCIPALE DE L'EN-TÊTE SOUVERAINE BLEU / BLANC / NOIR */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
         <div className="flex items-center justify-between gap-3">
-          {/* GAUCHE : TITRE OFFICIEL (SANS LOGO GRAPHIQUE) */}
-          <div className="flex items-center gap-3 min-w-0">
+          {/* GAUCHE : TITRE OFFICIEL (ÉPURÉ SUR MOBILE POUR LAISSER LA PLACE AUX ICÔNES) */}
+          <div className="flex items-center gap-2 min-w-0">
             <div className="flex flex-col min-w-0">
-              {/* Ligne 1 : Le nom de la lignée si connecté, ou Nom officiel de la plateforme */}
               <div className="flex items-center gap-2">
                 <span className="font-serif font-bold text-sm sm:text-base md:text-lg text-white truncate tracking-wide">
-                  {isLoggedIn && currentLigneeName ? currentLigneeName : "THRON HOUNTO"}
+                  <span className="sm:hidden">THRON</span>
+                  <span className="hidden sm:inline">
+                    {isLoggedIn && currentLigneeName ? currentLigneeName : "THRON HOUNTO"}
+                  </span>
                 </span>
                 {isLoggedIn && courantName && (
-                  <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] bg-blue-500/20 text-blue-300 font-semibold rounded-full border border-blue-400/30">
+                  <span className="hidden md:inline-block px-2 py-0.5 text-[10px] bg-blue-500/20 text-blue-300 font-semibold rounded-full border border-blue-400/30">
                     {courantName}
                   </span>
                 )}
               </div>
 
-              {/* Ligne 2 : Sous-titre officiel */}
-              <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-slate-300">
+              {/* Ligne 2 sous-titre : masquée sur mobile pour éviter la surcharge */}
+              <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300">
                 <span className="font-extrabold tracking-wider text-blue-400 uppercase">
                   {isLoggedIn ? "THRON HOUNTO" : "PORTAIL SACRÉ"}
                 </span>
@@ -144,11 +179,54 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* DROITE : AUTH ACTIONS (DÉCONNECTÉ) OU SOLDE WALLET (CONNECTÉ) + DRAPEAU & LANGUE */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          {/* DROITE : ACTIONS MOBILE (MESSAGERIE, NOTIF, PANIER) + WALLET/AUTH + DRAPEAU */}
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
+            {/* Boutons rapides Mobile Ligne 1 : Messagerie, Notification, Panier avec badges */}
+            <div className="flex sm:hidden items-center gap-1">
+              <button
+                type="button"
+                onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}
+                className="relative p-2 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                aria-label="Messagerie Atinsa"
+              >
+                <MessageSquare className="w-5 h-5" />
+                {isLoggedIn && unreadCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={isLoggedIn ? onOpenNotifications : onOpenLogin}
+                className="relative p-2 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                aria-label="Notifications"
+              >
+                <Bell className="w-5 h-5" />
+                {isLoggedIn && notifUnreadCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
+                    {notifUnreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCart}
+                className="relative p-2 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                aria-label="Panier Thronhi"
+              >
+                <ShoppingCart className="w-5 h-5" />
+                {cartCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
             {isLoggedIn ? (
-              /* Solde Wallet rapide pour utilisateur connecté */
-              <div className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-white/20 rounded-full px-3 py-1 text-xs font-medium text-white transition-all shadow-sm">
+              /* Solde Wallet rapide (Desktop/Tablette) */
+              <div className="hidden sm:flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-white/20 rounded-full px-3 py-1 text-xs font-medium text-white transition-all shadow-sm">
                 <button
                   type="button"
                   onClick={() => setHideBalance(!hideBalance)}
@@ -172,24 +250,24 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             ) : (
               /* Boutons Se connecter / S'inscrire pour visiteur non connecté */
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1 sm:gap-2">
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="px-3 sm:px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-[11px] sm:text-xs font-bold transition-all btn-press flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-[11px] sm:text-xs font-bold transition-all btn-press flex items-center gap-1 cursor-pointer"
                   title="Se connecter"
                 >
                   <LogIn className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Connexion</span>
+                  <span className="hidden sm:inline">Connexion</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenRegister}
-                  className="px-3 sm:px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] sm:text-xs font-bold transition-all shadow-md shadow-blue-900/30 btn-press flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] sm:text-xs font-bold transition-all shadow-md shadow-blue-900/30 btn-press flex items-center gap-1 cursor-pointer"
                   title="Créer un compte"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-white" />
-                  <span>S'inscrire</span>
+                  <span className="hidden sm:inline">S&apos;inscrire</span>
                 </button>
               </div>
             )}
@@ -342,8 +420,10 @@ export const Header: React.FC<HeaderProps> = ({
             title={isLoggedIn ? "Notifications du temple" : "Se connecter pour voir vos notifications"}
           >
             <Bell className="w-5 h-5" />
-            {isLoggedIn && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-500 rounded-full"></span>
+            {isLoggedIn && notifUnreadCount > 0 && (
+              <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
+                {notifUnreadCount}
+              </span>
             )}
             <span className="sr-only">Notifications</span>
           </button>
@@ -396,11 +476,11 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* 2ᵉ LIGNE D'EN-TÊTE MOBILE/TABLETTE (TOGOUN) : ICÔNES + PROFIL, FIXÉE DANS LE HEADER */}
-        {showTogounSubNav && onTogounSubTabChange && (
+        {/* 2ᵉ LIGNE D'EN-TÊTE MOBILE/TABLETTE CONTEXTUELLE (TOGOUN, THRONHI, NOUYIN, LIGNÉE) */}
+        {(showTogounSubNav || activeTab === "togoun") && onTogounSubTabChange && (
           <nav
             aria-label="Navigation Togoun"
-            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-between gap-1"
           >
             {[
               { id: "fil" as const, label: "Fil d'actualité", icon: Home },
@@ -417,42 +497,215 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={() => {
                     onTogounSubTabChange(item.id);
-                    if (typeof window !== "undefined") {
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }
+                    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   title={item.label}
                   aria-label={item.label}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative flex-1 flex items-center justify-center py-2 rounded-lg transition-colors cursor-pointer ${
-                    isActive
-                      ? "text-blue-400 bg-white/10"
-                      : "text-slate-300 hover:text-white hover:bg-white/5"
+                  className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                    isActive ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
                   }`}
                 >
                   <Icon className="w-5 h-5" />
-                  {isActive && (
-                    <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-blue-500" />
-                  )}
+                  {isActive && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-blue-500" />}
                 </button>
               );
             })}
 
-            {/* Bouton Profil / Connexion */}
+            {/* Profil + Nom/Titre du titulaire du compte à côté */}
             <button
               type="button"
               onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
+              className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 max-w-[135px] cursor-pointer"
               title={isLoggedIn ? "Mon Profil" : "Se connecter"}
-              aria-label={isLoggedIn ? "Mon Profil" : "Se connecter"}
-              className="flex-1 flex items-center justify-center py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+            >
+              <div className="w-6 h-6 rounded-full overflow-hidden border border-blue-400 bg-blue-700 flex items-center justify-center flex-shrink-0">
+                {isLoggedIn && userPhoto ? (
+                  <img src={userPhoto} alt={userName || "Profil"} className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-3.5 h-3.5 text-white" />
+                )}
+              </div>
+              <span className="text-[10px] font-bold text-white truncate">
+                {isLoggedIn ? (userTitle || userName || "Mon profil") : "Connexion"}
+              </span>
+            </button>
+          </nav>
+        )}
+
+        {/* 2ᵉ LIGNE MOBILE : THRONHI (Écouter, Catalogue, Vendre, Commandes, Règles + Profil) */}
+        {activeTab === "thronhi" && onThronhiSubTabChange && (
+          <nav
+            aria-label="Navigation Thronhi"
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                onSpeakPageGuide?.(
+                  "Bienvenue sur la boutique Thronhi. Touchez un article pour voir ses détails ou ouvrez le panier en haut."
+                )
+              }
+              title="Écouter le guide vocal"
+              aria-label="Écouter"
+              className="flex-1 flex items-center justify-center py-2 rounded-lg text-slate-300 hover:text-white cursor-pointer"
+            >
+              <Volume2 className="w-5 h-5" />
+            </button>
+            {[
+              { id: "catalogue" as const, label: "Catalogue", icon: Store, badge: 0 },
+              { id: "vendeur" as const, label: "Vendre", icon: PlusCircle, badge: 0 },
+              { id: "commandes" as const, label: "Commandes", icon: Receipt, badge: ordersCount },
+              { id: "sanctions" as const, label: "Règles", icon: ShieldAlert, badge: 0 },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = thronhiSubTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onThronhiSubTabChange(item.id)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`relative flex-1 flex items-center justify-center py-2 rounded-lg transition-colors cursor-pointer ${
+                    isActive ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {item.badge > 0 && (
+                    <span className="absolute top-0.5 right-2 min-w-[15px] h-3.5 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
+                      {item.badge}
+                    </span>
+                  )}
+                  {isActive && <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-blue-500" />}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
+              title="Mon Profil"
+              aria-label="Mon Profil"
+              className="flex-1 flex items-center justify-center py-1.5 rounded-lg cursor-pointer"
             >
               <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-blue-500/80 bg-blue-700 flex items-center justify-center">
                 {isLoggedIn && userPhoto ? (
-                  <img
-                    src={userPhoto}
-                    alt={userName || "Profil"}
-                    className="w-full h-full object-cover"
-                  />
+                  <img src={userPhoto} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-4 h-4 text-white" />
+                )}
+              </div>
+            </button>
+          </nav>
+        )}
+
+        {/* 2ᵉ LIGNE MOBILE : NOUYIN THRONTON (Écouter, Médiathèque, Espace Éditeur, Tarifs & Quota + Profil) */}
+        {activeTab === "nouyin" && onNouyinSubTabChange && (
+          <nav
+            aria-label="Navigation Nouyin"
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                onSpeakPageGuide?.(
+                  "Vous êtes dans la médiathèque Nouyin thronton. Appuyez sur Lecture sur n'importe quel audio ou vidéo."
+                )
+              }
+              title="Écouter le guide vocal"
+              aria-label="Écouter"
+              className="flex-1 flex items-center justify-center py-2 rounded-lg text-slate-300 hover:text-white cursor-pointer"
+            >
+              <Volume2 className="w-5 h-5" />
+            </button>
+            {[
+              { id: "mediatheque" as const, label: "Médiathèque", icon: BookOpen },
+              { id: "editeur" as const, label: "Espace Éditeur", icon: Upload },
+              { id: "admin" as const, label: "Tarifs & Quotas", icon: Sliders },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = nouyinSubTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNouyinSubTabChange(item.id)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`relative flex-1 flex items-center justify-center py-2 rounded-lg transition-colors cursor-pointer ${
+                    isActive ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {isActive && <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-blue-500" />}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
+              title="Mon Profil"
+              aria-label="Mon Profil"
+              className="flex-1 flex items-center justify-center py-1.5 rounded-lg cursor-pointer"
+            >
+              <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-blue-500/80 bg-blue-700 flex items-center justify-center">
+                {isLoggedIn && userPhoto ? (
+                  <img src={userPhoto} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-4 h-4 text-white" />
+                )}
+              </div>
+            </button>
+          </nav>
+        )}
+
+        {/* 2ᵉ LIGNE MOBILE : LIGNÉE (Arbre généalogique, Gestion & Annonces, Landing, Statistiques + Profil) */}
+        {activeTab === "lignee" && onLineageViewModeChange && (
+          <nav
+            aria-label="Navigation Lignée"
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
+          >
+            {[
+              { id: "tree" as const, label: "Arbre généalogique", icon: GitBranch },
+              { id: "dashboard" as const, label: "Gestion & Annonces", icon: Megaphone },
+              { id: "landing" as const, label: "Landing Lignée", icon: LayoutDashboard },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = lineageViewMode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onLineageViewModeChange(item.id)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`relative flex-1 flex items-center justify-center py-2 rounded-lg transition-colors cursor-pointer ${
+                    isActive ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {isActive && <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-blue-500" />}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={isLoggedIn ? onOpenAnalytics : onOpenLogin}
+              title="Statistiques"
+              aria-label="Statistiques"
+              className="flex-1 flex items-center justify-center py-2 rounded-lg text-slate-300 hover:text-white cursor-pointer"
+            >
+              <BarChart3 className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
+              title="Mon Profil"
+              aria-label="Mon Profil"
+              className="flex-1 flex items-center justify-center py-1.5 rounded-lg cursor-pointer"
+            >
+              <div className="w-7 h-7 rounded-full overflow-hidden border-2 border-blue-500/80 bg-blue-700 flex items-center justify-center">
+                {isLoggedIn && userPhoto ? (
+                  <img src={userPhoto} alt="" className="w-full h-full object-cover" />
                 ) : (
                   <User className="w-4 h-4 text-white" />
                 )}

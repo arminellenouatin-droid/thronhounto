@@ -22,6 +22,7 @@ import {
   Minus,
   Receipt,
   TrendingUp,
+  SlidersHorizontal,
 } from "lucide-react";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { UploadProgressBar } from "./UploadProgressBar";
@@ -83,8 +84,11 @@ interface MarketplaceProps {
   onOpenLogin?: () => void;
   onBalanceUpdate?: (newBal: number) => void;
   onCartCountChange?: (count: number) => void;
+  onOrdersCountChange?: (count: number) => void;
   openCartSignal?: number;
   externalSearch?: string;
+  controlledTab?: "catalogue" | "vendeur" | "commandes" | "sanctions";
+  onTabChange?: (tab: "catalogue" | "vendeur" | "commandes" | "sanctions") => void;
 }
 
 export const Marketplace: React.FC<MarketplaceProps> = ({
@@ -92,11 +96,21 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   onOpenLogin,
   onBalanceUpdate,
   onCartCountChange,
+  onOrdersCountChange,
   openCartSignal = 0,
   externalSearch = "",
+  controlledTab,
+  onTabChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<"catalogue" | "vendeur" | "commandes" | "sanctions">("catalogue");
+  const [internalTab, setInternalTab] = useState<"catalogue" | "vendeur" | "commandes" | "sanctions">("catalogue");
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: "catalogue" | "vendeur" | "commandes" | "sanctions") => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<string>("Tous");
   const [selectedProduct, setSelectedProduct] = useState<ThronhiProduct | null>(null);
 
@@ -132,6 +146,10 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
     onCartCountChange?.(totalCount);
   }, [cart, onCartCountChange]);
+
+  useEffect(() => {
+    onOrdersCountChange?.(orders.length);
+  }, [orders.length, onOrdersCountChange]);
 
   useEffect(() => {
     if (openCartSignal > 0) {
@@ -316,20 +334,57 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
         </div>
       )}
 
-      {/* 1. EN-TÊTE THRONHI */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-subtle space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#0A1628] text-white flex items-center justify-center">
-              <ShoppingBag className="w-5 h-5 text-blue-400" />
-            </div>
-            <div>
-              <h1 className="font-serif font-bold text-xl sm:text-2xl text-[#0A1628]">Thronhi</h1>
-              <p className="text-xs text-slate-600">Boutique communautaire — votre argent est protégé jusqu&apos;à la livraison</p>
-            </div>
+      {/* 1. EN-TÊTE THRONHI (SANS ICÔNE DEVANT LE TITRE + CONTRÔLES COMPACTS MOBILE) */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-subtle space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="font-serif font-bold text-xl sm:text-2xl text-[#0A1628]">Thronhi</h1>
+            <p className="hidden sm:block text-xs text-slate-600">
+              Boutique communautaire — votre argent est protégé jusqu&apos;à la livraison
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Boutons mobiles Recherche dépliable + Filtre */}
+          {activeTab === "catalogue" && (
+            <div className="flex sm:hidden items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSearchOpen((o) => !o);
+                  setMobileFilterOpen(false);
+                }}
+                className={`p-2 rounded-full border cursor-pointer ${
+                  mobileSearchOpen || searchQuery
+                    ? "bg-blue-600 text-white border-blue-600"
+                    : "bg-slate-100 text-[#0A1628] border-slate-200"
+                }`}
+                aria-label="Rechercher dans Thronhi"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileFilterOpen((o) => !o);
+                  setMobileSearchOpen(false);
+                }}
+                className={`relative p-2 rounded-full border cursor-pointer ${
+                  mobileFilterOpen || selectedType !== "Tous"
+                    ? "bg-blue-600 text-white border-blue-600"
+                    : "bg-slate-100 text-[#0A1628] border-slate-200"
+                }`}
+                aria-label="Filtrer par catégorie"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                {selectedType !== "Tous" && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#0A1628] border border-white" />
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Navigation Desktop (xl+) — sur mobile/tablette pilotée par la 2ᵉ ligne du Header */}
+          <div className="hidden xl:flex flex-wrap items-center gap-2">
             <VoiceGuideButton
               text="Bienvenue sur la boutique Thronhi. Touchez un article pour voir ses détails, ou appuyez sur le bouton bleu Panier pour commander. Votre argent reste protégé jusqu'à ce que vous receviez votre commande."
             />
@@ -365,19 +420,58 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
         </div>
 
         {activeTab === "catalogue" && (
-          <div className="space-y-3 pt-1">
-            <div className="relative">
+          <div className="space-y-2.5">
+            {/* Barre de recherche : toujours visible sur sm+, dépliable sur mobile */}
+            <div className={`${mobileSearchOpen ? "block" : "hidden sm:block"} relative`}>
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Rechercher colas, pagnes, consultations, cantiques, formations..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {/* Menu filtre mobile dépliable */}
+            {mobileFilterOpen && (
+              <div className="sm:hidden p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 gap-1.5">
+                {typesLabels.map((t) => {
+                  const Icon = t.icon;
+                  const isSelected = selectedType === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedType(t.id);
+                        setMobileFilterOpen(false);
+                      }}
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                        isSelected
+                          ? "bg-blue-600 text-white"
+                          : "bg-white text-slate-700 border border-slate-200"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Pilules catégories sur Desktop/Tablette (sm+) */}
+            <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto pb-1">
               {typesLabels.map((t) => {
                 const Icon = t.icon;
                 const isSelected = selectedType === t.id;

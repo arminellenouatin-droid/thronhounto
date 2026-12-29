@@ -127,6 +127,11 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const content = String(body.content || "").trim().slice(0, 3000);
+    const asPageName = body.asPageName ? String(body.asPageName).trim().slice(0, 160) : null;
+    const asPagePhoto =
+      typeof body.asPagePhoto === "string" && (body.asPagePhoto.startsWith("https://") || body.asPagePhoto.startsWith("/"))
+        ? body.asPagePhoto
+        : null;
     const audience = ["public", "abonnes", "lignee", "grade_hounnon", "moi"].includes(body.audience)
       ? body.audience
       : "public";
@@ -158,9 +163,9 @@ export async function POST(request: Request) {
          RETURNING id, created_at`,
         [
           session.id,
-          `${session.prenom} ${session.nom}`,
-          session.grade || "Membre",
-          session.photoUrl || null,
+          asPageName || `${session.prenom} ${session.nom}`,
+          asPageName ? "Page Officielle de Temple" : session.grade || "Membre",
+          asPagePhoto || session.photoUrl || null,
           session.lignee || "Communauté Thron",
           audience,
           content,
