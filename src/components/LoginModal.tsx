@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { ThreeColasLogo } from "./ThreeColasLogo";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 
 interface LoginModalProps {
@@ -102,11 +101,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        {/* LOGO & EN-TÊTE */}
+        {/* EN-TÊTE */}
         <div className="text-center mb-6">
-          <div className="inline-flex justify-center mb-2">
-            <ThreeColasLogo size={46} showText={false} />
-          </div>
           <h3 className="font-serif text-xl sm:text-2xl font-bold text-thron-navy">
             {forgotPasswordStep ? "Récupération de compte" : "Connexion à THRON HOUNTO"}
           </h3>

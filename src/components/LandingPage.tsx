@@ -17,7 +17,6 @@ import {
   Heart,
   ChevronDown,
 } from "lucide-react";
-import { ThreeColasLogo } from "./ThreeColasLogo";
 import { COURANTS_OFFICIELS, SUBSCRIPTION_PLANS, LIGNEE_MANTINKPON_O } from "@/lib/data";
 
 interface LandingPageProps {
@@ -41,7 +40,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* ============================================================== */}
       <header className="sticky top-0 z-40 bg-[#0A1628]/95 backdrop-blur-md text-white shadow-md border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
-          <ThreeColasLogo size={42} showText={true} />
+          <span className="font-serif font-black text-lg tracking-wider text-white">THRON HOUNTO</span>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-semibold tracking-wide">
             <a href="#courants" className="hover:text-blue-400 transition-colors">
@@ -395,7 +394,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10 text-xs">
             <div className="space-y-3">
-              <ThreeColasLogo size={36} showText={true} />
+              <span className="font-serif font-black text-base tracking-wider text-white">THRON HOUNTO</span>
               <p className="text-slate-400 leading-relaxed text-[11px]">
                 SaaS communautaire souverain pour les Courants, Lignées et Temples de Thron.
                 Arbre spirituel, réseau social Togoun, vidéos Tognon et messagerie Atinsa.

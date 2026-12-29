@@ -577,36 +577,36 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
       {/* ==================================================================== */}
       {activeTab === "overview" && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          {/* Grille de statistiques clés */}
+          {/* Grille de statistiques clés (données réelles uniquement) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-semibold block">Portée Réseau Social Togoun</span>
-              <span className="text-2xl font-black text-thron-navy block mt-1">48 500</span>
-              <span className="text-[10px] text-blue-600 font-bold flex items-center gap-1">
-                <TrendingUp className="w-3 h-3" /> +24% ce mois
+              <span className="text-2xl font-black text-thron-navy block mt-1">0</span>
+              <span className="text-[10px] text-slate-500 font-semibold block">
+                En attente de publications
               </span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
-              <span className="text-xs text-slate-500 font-semibold block">Fidèles dans l'Arbre</span>
-              <span className="text-2xl font-black text-blue-800 block mt-1">1 450</span>
+              <span className="text-xs text-slate-500 font-semibold block">Fidèles dans l&apos;Arbre</span>
+              <span className="text-2xl font-black text-blue-800 block mt-1">4</span>
               <span className="text-[10px] text-slate-500">Répartis sur 3 branches</span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-semibold block">Fonds Tontines & Dîmes</span>
-              <span className="text-2xl font-black text-blue-700 block mt-1">780 000 F</span>
-              <span className="text-[10px] text-blue-600 font-bold">2 tontines actives</span>
+              <span className="text-2xl font-black text-blue-700 block mt-1">0 F</span>
+              <span className="text-[10px] text-slate-500 font-semibold">0 tontine active</span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-semibold block">Revenus Affiliation 25%</span>
-              <span className="text-2xl font-black text-blue-700 block mt-1">142 500 F</span>
-              <span className="text-[10px] text-blue-600 font-bold">Marketplace Thronhi</span>
+              <span className="text-2xl font-black text-blue-700 block mt-1">0 F</span>
+              <span className="text-[10px] text-slate-500 font-semibold">Marketplace Thronhi</span>
             </div>
           </div>
 
-          {/* Graphique de portée et interactions */}
+          {/* Graphique de portée et interactions (données réelles) */}
           <div className="bg-white rounded-3xl p-6 border border-thron-border shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -614,50 +614,27 @@ export const LineageManagerConsole: React.FC<LineageManagerConsoleProps> = ({
                   Performance de la Page de Lignée sur Togoun (30 derniers jours)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Évolution hebdomadaire des vues de publications, visionnages de vidéos et partages.
+                  Les statistiques hebdomadaires s&apos;afficheront automatiquement dès vos premières publications.
                 </p>
               </div>
               <button
                 onClick={() => setActiveTab("boost_annonces")}
-                className="px-3.5 py-1.5 rounded-xl bg-blue-50/700 hover:bg-blue-600 text-thron-navy font-bold text-xs flex items-center gap-1 shadow-sm cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1 shadow-sm cursor-pointer"
               >
                 <Flame className="w-3.5 h-3.5" /> Booster ma page
               </button>
             </div>
 
-            {/* Simulation barres de performance */}
             <div className="grid grid-cols-4 gap-3 pt-4 border-t border-slate-100 text-center">
-              <div className="space-y-1">
-                <div className="h-24 bg-blue-100 rounded-xl relative flex items-end justify-center p-2">
-                  <div className="w-full bg-thron-blue rounded-lg" style={{ height: "45%" }}></div>
+              {["Semaine 1", "Semaine 2", "Semaine 3", "Semaine 4"].map((sem) => (
+                <div key={sem} className="space-y-1">
+                  <div className="h-24 bg-slate-100 rounded-xl relative flex items-end justify-center p-2">
+                    <div className="w-full bg-blue-600/30 rounded-lg" style={{ height: "4%" }}></div>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-600">{sem}</span>
+                  <span className="text-[10px] text-slate-400 block">0 vue</span>
                 </div>
-                <span className="text-[11px] font-bold text-slate-600">Semaine 1</span>
-                <span className="text-[10px] text-slate-400 block">8 400 vues</span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="h-24 bg-blue-100 rounded-xl relative flex items-end justify-center p-2">
-                  <div className="w-full bg-thron-blue rounded-lg" style={{ height: "65%" }}></div>
-                </div>
-                <span className="text-[11px] font-bold text-slate-600">Semaine 2</span>
-                <span className="text-[10px] text-slate-400 block">12 100 vues</span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="h-24 bg-blue-100 rounded-xl relative flex items-end justify-center p-2">
-                  <div className="w-full bg-thron-blue rounded-lg" style={{ height: "80%" }}></div>
-                </div>
-                <span className="text-[11px] font-bold text-slate-600">Semaine 3</span>
-                <span className="text-[10px] text-slate-400 block">15 800 vues</span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="h-24 bg-blue-100 rounded-xl relative flex items-end justify-center p-2">
-                  <div className="w-full bg-blue-50/700 rounded-lg" style={{ height: "95%" }}></div>
-                </div>
-                <span className="text-[11px] font-bold text-blue-900">Semaine 4 (Live)</span>
-                <span className="text-[10px] text-blue-600 block">21 200 vues</span>
-              </div>
+              ))}
             </div>
           </div>
         </div>

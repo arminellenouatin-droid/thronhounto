@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { LocaleCurrencyProvider } from "@/lib/localeCurrency";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -194,8 +195,10 @@ export default function RootLayout({
         >
           {JSON.stringify(JSON_LD_GRAPH)}
         </script>
-        {children}
-        <PwaInstallPrompt />
+        <LocaleCurrencyProvider>
+          {children}
+          <PwaInstallPrompt />
+        </LocaleCurrencyProvider>
       </body>
     </html>
   );

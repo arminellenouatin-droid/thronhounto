@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useLocaleCurrency } from "@/lib/localeCurrency";
 import {
   ShoppingBag,
   Coins,
@@ -70,6 +71,24 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
 }) => {
   // Vue active dans les outils (null = menu principal de la boîte à outils)
   const [activeToolView, setActiveToolView] = useState<string | null>(initialToolView);
+  const { formatPrice } = useLocaleCurrency();
+
+  // Synchronisation avec le permalien (?tab=outils&tool=...)
+  const openTool = (toolId: string | null) => {
+    setActiveToolView(toolId);
+    if (typeof window !== "undefined") {
+      const url = toolId ? `/?tab=outils&tool=${toolId}` : "/?tab=outils";
+      window.history.pushState({ tab: "outils", tool: toolId }, "", url);
+    }
+  };
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const toolParam = params.get("tool");
+      if (toolParam) setActiveToolView(toolParam);
+    }
+  }, []);
 
   // Synchronisation si initialToolView change
   React.useEffect(() => {
@@ -82,10 +101,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
     {
       id: "wallet",
       title: "Portefeuille & Abonnements",
-      desc: "Solde FCFA, recharges Kkiapay, grand livre immuable et formules de lignée",
+      desc: "Solde converti automatiquement, recharges Kkiapay, grand livre immuable et formules de lignée",
       icon: Wallet,
       color: "from-blue-600 to-blue-800",
-      badge: isLoggedIn ? `${walletBalance.toLocaleString("fr-FR")} F CFA` : "Connexion requise",
+      badge: isLoggedIn ? formatPrice(walletBalance) : "Connexion requise",
     },
     {
       id: "marketplace",
@@ -180,7 +199,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
         <div className="max-w-xl mx-auto px-4 py-8 space-y-4">
           <button
             type="button"
-            onClick={() => setActiveToolView(null)}
+            onClick={() => openTool(null)}
             className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Retour à la Boîte à Outils
@@ -207,7 +226,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
       <div className="space-y-4">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between">
           <button
-            onClick={() => setActiveToolView(null)}
+            onClick={() => openTool(null)}
             className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Retour à la Boîte à Outils

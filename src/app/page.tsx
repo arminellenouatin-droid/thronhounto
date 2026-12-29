@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Preloader } from "@/components/Preloader";
 import { Header } from "@/components/Header";
 import { BottomNav, NavTab } from "@/components/BottomNav";
 import { GenealogyTree } from "@/components/GenealogyTree";
@@ -189,30 +188,47 @@ export default function Home() {
   const [openCartSignal, setOpenCartSignal] = useState<number>(0);
   const [openFavoritesSignal, setOpenFavoritesSignal] = useState<number>(0);
 
-  // Synchronisation silencieuse avec l'URL du navigateur au montage (?tab=...)
+  // Synchronisation complète des permaliens (?tab=...&view=...&tool=...)
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get("tab") as NavTab;
-      const validTabs: NavTab[] = ["togoun", "tognon", "thronhi", "nouyin", "lignee", "outils"];
-      const targetTab = tabParam && validTabs.includes(tabParam) ? tabParam : "togoun";
-      if (targetTab !== "togoun") {
+      const syncFromUrl = () => {
+        const params = new URLSearchParams(window.location.search);
+        const tabParam = params.get("tab") as NavTab;
+        const viewParam = params.get("view");
+        const toolParam = params.get("tool");
+        const validTabs: NavTab[] = ["togoun", "tognon", "thronhi", "nouyin", "lignee", "outils"];
+        const targetTab = tabParam && validTabs.includes(tabParam) ? tabParam : "togoun";
         setActiveTab(targetTab);
-      }
-      window.history.replaceState({ tab: targetTab }, "", `/?tab=${targetTab}`);
 
-      const handlePopState = (e: PopStateEvent) => {
-        const p = new URLSearchParams(window.location.search);
-        const t = (p.get("tab") as NavTab) || e.state?.tab;
-        if (t && validTabs.includes(t)) {
-          setActiveTab(t);
+        if (targetTab === "lignee" && (viewParam === "tree" || viewParam === "dashboard" || viewParam === "landing")) {
+          setLineageViewMode(viewParam);
+        }
+        if (targetTab === "outils" && toolParam === "wallet") {
+          setWalletViewOpen(true);
+        } else if (targetTab !== "outils") {
+          setWalletViewOpen(false);
         }
       };
 
-      window.addEventListener("popstate", handlePopState);
-      return () => window.removeEventListener("popstate", handlePopState);
+      syncFromUrl();
+      const params = new URLSearchParams(window.location.search);
+      if (!params.get("tab")) {
+        window.history.replaceState({ tab: "togoun" }, "", "/?tab=togoun");
+      }
+
+      window.addEventListener("popstate", syncFromUrl);
+      return () => window.removeEventListener("popstate", syncFromUrl);
     }
   }, []);
+
+  const updatePermalink = (tab: NavTab, extra?: { view?: string; tool?: string }) => {
+    if (typeof window === "undefined") return;
+    const qs = new URLSearchParams();
+    qs.set("tab", tab);
+    if (extra?.view && extra.view !== "landing") qs.set("view", extra.view);
+    if (extra?.tool) qs.set("tool", extra.tool);
+    window.history.pushState({ tab, ...extra }, "", `/?${qs.toString()}`);
+  };
 
   const handleTabChange = (tab: NavTab) => {
     if (tab === "tognon") {
@@ -220,10 +236,12 @@ export default function Home() {
     }
     setActiveTab(tab);
     if (tab !== "outils") setWalletViewOpen(false);
+    updatePermalink(tab);
+  };
 
-    if (typeof window !== "undefined") {
-      window.history.pushState({ tab }, "", `/?tab=${tab}`);
-    }
+  const handleLineageModeChange = (mode: "landing" | "tree" | "dashboard") => {
+    setLineageViewMode(mode);
+    updatePermalink("lignee", { view: mode });
   };
 
   // État utilisateur connecté : null au chargement (mode visiteur par défaut sans utilisateur pré-connecté)
@@ -351,10 +369,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] flex flex-col relative selection:bg-blue-600/20 selection:text-blue-900">
-      {/* 1. ÉCRAN DE PRÉCHARGEMENT BLEU CONFORME À LA SECTION 10.1 */}
-      <Preloader minDurationMs={1000} />
-
-      {/* 2. BASCULE ENTRE LANDING PAGE ET APPLICATION CONNECTÉE */}
+      {/* BASCULE ENTRE LANDING PAGE ET APPLICATION CONNECTÉE (Préchargement désactivé) */}
       {viewMode === "landing" ? (
         <LandingPage
           onOpenLogin={() => setLoginOpen(true)}
@@ -397,6 +412,7 @@ export default function Home() {
                 } else {
                   setActiveTab("outils");
                   setWalletViewOpen(true);
+                  updatePermalink("outils", { tool: "wallet" });
                 }
               }}
               onOpenFavorites={() => {
@@ -536,7 +552,7 @@ export default function Home() {
 
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => setLineageViewMode("landing")}
+                        onClick={() => handleLineageModeChange("landing")}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer btn-press ${
                           lineageViewMode === "landing"
                             ? "bg-[#0A1628] text-white shadow"
@@ -547,7 +563,7 @@ export default function Home() {
                       </button>
 
                       <button
-                        onClick={() => setLineageViewMode("tree")}
+                        onClick={() => handleLineageModeChange("tree")}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer btn-press ${
                           lineageViewMode === "tree"
                             ? "bg-[#0A1628] text-white shadow"
@@ -557,9 +573,9 @@ export default function Home() {
                         Arbre Tactile
                       </button>
 
-                      {currentUser?.role === "lineage_admin" && (
+                      {(currentUser?.role === "lineage_admin" || currentUser?.role === "master_admin") && (
                         <button
-                          onClick={() => setLineageViewMode("dashboard")}
+                          onClick={() => handleLineageModeChange("dashboard")}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer btn-press ${
                             lineageViewMode === "dashboard"
                               ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
@@ -576,13 +592,14 @@ export default function Home() {
                 {/* Affichage du mode sélectionné */}
                 {currentUser?.isMemberOfLignee && lineageViewMode === "tree" ? (
                   <GenealogyTree
+                    currentUser={currentUser}
                     currentUserPhoto={currentUser?.photoUrl}
                     onUpdatePhoto={handlePhotoUpdate}
                   />
-                ) : currentUser?.isMemberOfLignee && lineageViewMode === "dashboard" && currentUser?.role === "lineage_admin" ? (
+                ) : currentUser?.isMemberOfLignee && lineageViewMode === "dashboard" && (currentUser?.role === "lineage_admin" || currentUser?.role === "master_admin") ? (
                   <LineageAdminDashboard
-                    onNavigateToTree={() => setLineageViewMode("tree")}
-                    onNavigateToTogoun={() => setActiveTab("togoun")}
+                    onNavigateToTree={() => handleLineageModeChange("tree")}
+                    onNavigateToTogoun={() => handleTabChange("togoun")}
                   />
                 ) : (
                   <LigneeLandingView
@@ -598,12 +615,12 @@ export default function Home() {
                     }}
                     onOpenMemberRegistration={() => setRegisterOpen(true)}
                     onNavigateToCotisations={() => {
-                      setActiveTab("outils");
-                      setWalletViewOpen(false);
+                      handleTabChange("outils");
+                      updatePermalink("outils", { tool: "tontines" });
                     }}
                     onNavigateToTontines={() => {
-                      setActiveTab("outils");
-                      setWalletViewOpen(false);
+                      handleTabChange("outils");
+                      updatePermalink("outils", { tool: "tontines" });
                     }}
                   />
                 )}

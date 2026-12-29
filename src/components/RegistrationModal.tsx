@@ -25,7 +25,6 @@ import {
   LIGNEE_MANTINKPON_O,
   TEMPLES_OFFICIELS,
 } from "@/lib/data";
-import { ThreeColasLogo } from "./ThreeColasLogo";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 
 interface RegistrationModalProps {
@@ -237,9 +236,6 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
         {/* LOGO */}
         <div className="text-center mb-4">
-          <div className="inline-flex justify-center mb-1">
-            <ThreeColasLogo size={42} showText={false} />
-          </div>
           <h3 className="font-serif text-xl sm:text-2xl font-black text-thron-navy">
             Inscription à THRON HOUNTO
           </h3>

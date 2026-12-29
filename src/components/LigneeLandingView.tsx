@@ -926,110 +926,115 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-6 space-y-10 animate-in fade-in duration-500">
       {/* ==================================================================== */}
-      {/* 1. ANIMATION EN FONDU DES 10 PREMIÈRES TÊTES (GRAND FORMAT AVEC NOM) */}
+      {/* 1. LES PLUS GRANDES LIGNÉES PAR COURANT (DONNÉES RÉELLES UNIQUEMENT) */}
       {/* ==================================================================== */}
-      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-[#0A1628] via-[#0F1E36] to-[#0A1628] text-white p-6 sm:p-10 shadow-2xl border border-white/10">
-        <div className="text-center mb-6">
-          <span className="inline-block px-3 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-400/30 text-[11px] font-black uppercase tracking-widest mb-1">
-            Collège Sacré • Lignée Mantinkpon ò
+      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-[#0A1628] via-[#0F1E36] to-[#0A1628] text-white p-6 sm:p-10 shadow-2xl border border-white/10 space-y-6">
+        <div className="text-center">
+          <span className="inline-block px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-400/30 text-[11px] font-black uppercase tracking-widest mb-1">
+            Classement Officiel • 3 Courants Thron
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-100 to-blue-400">
-            Les 10 Premières Têtes Spirituelles du Trône
+            Les Plus Grandes Lignées par Courant
           </h2>
-          <p className="text-xs text-slate-300 mt-1 max-w-lg mx-auto">
-            Présentation solennelle en fondu des dignitaires et piliers initiatiques guidant notre Hounto.
+          <p className="text-xs text-slate-300 mt-1 max-w-xl mx-auto">
+            Classement en direct des lignées officiellement enregistrées au sein de chacun des trois courants spirituels Thron.
           </p>
         </div>
 
-        {/* CADRE GRAND FORMAT DE LA TÊTE ACTIVE AVEC ANIMATION EN FONDU (Framer Motion) */}
-        <div className="relative max-w-xl mx-auto min-h-[460px] sm:min-h-[500px] flex flex-col justify-end">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeHead.id}
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.02 }}
-              transition={{ duration: 0.8, ease: "easeInOut" }}
-              className="relative w-full h-[460px] sm:h-[500px] rounded-3xl overflow-hidden shadow-2xl border-2 border-blue-500/40 p-1 bg-[#0A1628]"
-            >
-              <img
-                src={activeHead.photoUrl}
-                alt={activeHead.nomComplet}
-                className="w-full h-full object-cover rounded-2xl"
-              />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            "Thron Kpéto Déka Alafia",
+            "Thron kpétové",
+            "Thron gokaodja kpéto déka",
+          ].map((courantNom, cIdx) => {
+            const ligneesDuCourant = directoryItems.filter(
+              (item) => item.entityType === "lignee" && item.courant === courantNom
+            );
+            const templesDuCourant = directoryItems.filter(
+              (item) => item.entityType === "temple" && item.courant === courantNom
+            );
 
-              {/* DÉGRADÉ D'OMBRE CINÉMATOGRAPHIQUE */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent rounded-2xl" />
+            return (
+              <div
+                key={courantNom}
+                className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-5 flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 block">
+                        Courant {cIdx + 1}
+                      </span>
+                      <h3 className="text-base font-extrabold text-white leading-tight">
+                        {courantNom}
+                      </h3>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-blue-600/30 border border-blue-400/40 text-[10px] font-bold text-blue-200">
+                      {ligneesDuCourant.length} lignée{ligneesDuCourant.length > 1 ? "s" : ""}
+                    </span>
+                  </div>
 
-              {/* EN-TÊTE DANS L'IMAGE : NOM, TITRE ET POSTE OCCUPÉ (CONSIGNE DOCUMENT) */}
-              <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full bg-blue-600 text-white text-[11px] font-extrabold shadow-md uppercase tracking-wider">
-                  Tête #{activeHeadIndex + 1} / 10 • {activeHead.grade}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-blue-200 border border-white/20 text-[10px] font-bold">
-                  {activeHead.temple}
-                </span>
+                  {ligneesDuCourant.length === 0 ? (
+                    <div className="py-6 text-center space-y-1.5">
+                      <p className="text-xs font-semibold text-slate-300">
+                        Aucune lignée encore inscrite dans ce courant
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Les lignées inscrites apparaîtront ici automatiquement par ordre d&apos;effectif.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {ligneesDuCourant.map((lig, idx) => (
+                        <div
+                          key={lig.id}
+                          className="p-3.5 rounded-2xl bg-[#0A1628]/80 border border-blue-400/30 space-y-2"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center flex-shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <img
+                              src={lig.superieurPhoto}
+                              alt={lig.superieurNom}
+                              className="w-10 h-10 rounded-xl object-cover border border-blue-400 flex-shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <h4 className="text-sm font-bold text-white truncate">{lig.nom}</h4>
+                              <p className="text-[11px] text-blue-200 truncate">{lig.superieurNom}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-slate-300 pt-1 border-t border-white/10">
+                            <span>{templesDuCourant.length} temple(s) actif(s)</span>
+                            <span className="text-blue-300 font-bold">{lig.pays}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {templesDuCourant.length > 0 && (
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block">
+                      Temples rattachés ({templesDuCourant.length})
+                    </span>
+                    <div className="space-y-1">
+                      {templesDuCourant.map((tmp) => (
+                        <div
+                          key={tmp.id}
+                          className="text-[11px] text-slate-200 flex items-center justify-between gap-2 bg-white/5 rounded-lg px-2.5 py-1.5"
+                        >
+                          <span className="truncate font-medium">{tmp.nom}</span>
+                          <span className="text-[10px] text-blue-300 flex-shrink-0">{tmp.ville}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-
-              {/* BAS DE L'IMAGE : TITRE SPIRITUEL ET POSTE EN GRAND FORMAT */}
-              <div className="absolute bottom-6 left-6 right-6 text-white text-center space-y-1">
-                <span className="inline-block px-3 py-0.5 bg-blue-600/30 text-blue-200 border border-blue-400/40 rounded-full text-xs font-black uppercase tracking-wider">
-                  {activeHead.poste}
-                </span>
-                <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight drop-shadow-md">
-                  {activeHead.nomComplet}
-                </h3>
-                <p className="text-sm sm:text-base text-blue-300 font-bold italic">
-                  « {activeHead.titreSpirituel} »
-                </p>
-                <p className="text-xs text-slate-300 max-w-md mx-auto pt-1 line-clamp-2">
-                  {activeHead.biographieCourte}
-                </p>
-              </div>
-            </motion.div>
-          </AnimatePresence>
-
-          {/* CONTRÔLES DU FONDU (PRÉCÉDENT / SUIVANT / PAUSE) */}
-          <div className="flex items-center justify-between mt-4">
-            <button
-              onClick={() => {
-                setIsAutoFading(false);
-                setActiveHeadIndex((prev) => (prev - 1 + DIX_TETES_MANTINKPON.length) % DIX_TETES_MANTINKPON.length);
-              }}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-              title="Tête précédente"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-
-            {/* INDICATEURS DES 10 TÊTES */}
-            <div className="flex items-center gap-1.5">
-              {DIX_TETES_MANTINKPON.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => {
-                    setIsAutoFading(false);
-                    setActiveHeadIndex(i);
-                  }}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    activeHeadIndex === i ? "w-8 bg-blue-500 shadow-md" : "w-2 bg-white/30 hover:bg-white/60"
-                  }`}
-                  title={`Voir tête #${i + 1}`}
-                />
-              ))}
-            </div>
-
-            <button
-              onClick={() => {
-                setIsAutoFading(false);
-                setActiveHeadIndex((prev) => (prev + 1) % DIX_TETES_MANTINKPON.length);
-              }}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-              title="Tête suivante"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
+            );
+          })}
         </div>
       </div>
 

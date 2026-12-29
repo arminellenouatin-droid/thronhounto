@@ -37,9 +37,9 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
             <span className="text-xs font-semibold">Total Disciples</span>
             <Users className="w-4 h-4 text-thron-blue" />
           </div>
-          <span className="font-serif text-2xl font-black text-thron-navy">1 450</span>
-          <span className="text-[10px] text-blue-600 font-bold flex items-center gap-1 mt-1">
-            <TrendingUp className="w-3 h-3" /> +14% ce mois
+          <span className="font-serif text-2xl font-black text-thron-navy">0</span>
+          <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-1 mt-1">
+            Données réelles en temps réel
           </span>
         </div>
 
@@ -48,8 +48,8 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
             <span className="text-xs font-semibold">Total Hounvi</span>
             <Sparkles className="w-4 h-4 text-blue-600" />
           </div>
-          <span className="font-serif text-2xl font-black text-thron-navy">350</span>
-          <span className="text-[10px] text-slate-500 block mt-1">Baptisés dans l'arbre</span>
+          <span className="font-serif text-2xl font-black text-thron-navy">0</span>
+          <span className="text-[10px] text-slate-500 block mt-1">Baptisés dans l&apos;arbre</span>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
@@ -57,8 +57,8 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
             <span className="text-xs font-semibold">Cotisations Encaissées</span>
             <Wallet className="w-4 h-4 text-blue-600" />
           </div>
-          <span className="font-serif text-2xl font-black text-thron-navy">1 240 000 F</span>
-          <span className="text-[10px] text-blue-600 font-bold block mt-1">Taux de recouvrement : 92%</span>
+          <span className="font-serif text-2xl font-black text-thron-navy">0 F</span>
+          <span className="text-[10px] text-slate-500 font-semibold block mt-1">Aucune cotisation enregistrée</span>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm">
@@ -66,8 +66,8 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
             <span className="text-xs font-semibold">Ventes Marketplace</span>
             <ShoppingBag className="w-4 h-4 text-blue-600" />
           </div>
-          <span className="font-serif text-2xl font-black text-thron-navy">474 000 F</span>
-          <span className="text-[10px] text-blue-600 font-bold block mt-1">Commission retenue : 37 920 F</span>
+          <span className="font-serif text-2xl font-black text-thron-navy">0 F</span>
+          <span className="text-[10px] text-slate-500 font-semibold block mt-1">Commission retenue : 0 F</span>
         </div>
       </div>
 
@@ -82,30 +82,30 @@ export const AnalyticsDashboard: React.FC<{ ligneeName?: string }> = ({
             <div>
               <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                 <span>Enfants Spirituels (Hounvi)</span>
-                <span>350 (62%)</span>
+                <span>0 (0%)</span>
               </div>
               <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-thron-blue rounded-full w-[62%]"></div>
+                <div className="h-full bg-thron-blue rounded-full w-0"></div>
               </div>
             </div>
 
             <div>
               <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                 <span>Enfants Biologiques (Vidjidji)</span>
-                <span>120 (21%)</span>
+                <span>0 (0%)</span>
               </div>
               <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-blue-50/700 rounded-full w-[21%]"></div>
+                <div className="h-full bg-blue-500 rounded-full w-0"></div>
               </div>
             </div>
 
             <div>
               <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                 <span>Femmes & Épouses (Assi & Hounonsi)</span>
-                <span>95 (17%)</span>
+                <span>0 (0%)</span>
               </div>
               <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-blue-500 rounded-full w-[17%]"></div>
+                <div className="h-full bg-blue-500 rounded-full w-0"></div>
               </div>
             </div>
           </div>

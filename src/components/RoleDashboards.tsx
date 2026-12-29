@@ -46,7 +46,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
               Console Suprême • Quentin DAVAKAN
             </h2>
             <p className="text-xs text-slate-300 max-w-xl">
-              Supervision globale des 3 Courants Sacrés, 42 Lignées actives, marketplace, tontines et commissions de la plateforme.
+              Supervision globale des 3 Courants officiels, lignées, temples, marketplace, tontines et finances de la plateforme.
             </p>
           </div>
 
@@ -55,10 +55,10 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
               Revenus Commissions SaaS
             </span>
             <span className="text-2xl font-black text-white block mt-0.5">
-              3 020 000 <span className="text-xs text-blue-500 font-normal">F CFA</span>
+              0 <span className="text-xs text-blue-300 font-normal">F CFA</span>
             </span>
-            <span className="text-[10px] text-blue-400 font-semibold flex items-center justify-end gap-1 mt-1">
-              <TrendingUp className="w-3 h-3" /> +18.4% ce mois
+            <span className="text-[10px] text-slate-300 font-semibold flex items-center justify-end gap-1 mt-1">
+              Compteur réel actif
             </span>
           </div>
         </div>
@@ -87,7 +87,7 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
               activeSubTab === "lineages" ? "bg-blue-600 text-white shadow" : "bg-white/10 hover:bg-white/20 text-white"
             }`}
           >
-            Lignées & Temples (42)
+            Lignées & Temples (1 lignée • 4 temples)
           </button>
           <button
             onClick={() => setActiveSubTab("moderation")}
@@ -106,15 +106,15 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
           {/* Métriques Clés */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-thron-border shadow-sm">
-              <span className="text-xs text-slate-500 font-medium block">Fidèles Inscrits</span>
-              <span className="text-2xl sm:text-3xl font-black text-thron-navy block mt-1">148 520</span>
-              <span className="text-[11px] text-blue-600 font-bold mt-1 inline-block">Objectif 100k+ atteint</span>
+              <span className="text-xs text-slate-500 font-medium block">Comptes Enregistrés</span>
+              <span className="text-2xl sm:text-3xl font-black text-thron-navy block mt-1">4</span>
+              <span className="text-[11px] text-blue-600 font-bold mt-1 inline-block">Données réelles Neon</span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-thron-border shadow-sm">
               <span className="text-xs text-slate-500 font-medium block">Hounnons & Hounnongan</span>
-              <span className="text-2xl sm:text-3xl font-black text-blue-600 block mt-1">2 152</span>
-              <span className="text-[11px] text-slate-500 mt-1 inline-block">1 840 Hounnons • 312 Chefs</span>
+              <span className="text-2xl sm:text-3xl font-black text-blue-600 block mt-1">4</span>
+              <span className="text-[11px] text-slate-500 mt-1 inline-block">Branches actives</span>
             </div>
 
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-thron-border shadow-sm">
@@ -527,37 +527,37 @@ export const VisitorCommunityView: React.FC<VisitorCommunityViewProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {/* Stat 1 : Nombre total de fidèles inscrits */}
           <div className="col-span-2 md:col-span-1 bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-thron-navy block">148 520</span>
-            <span className="text-[11px] font-bold text-slate-600 block mt-1">Total des fidèles inscrits</span>
-            <span className="text-[9px] text-slate-400">(tous courants & lignées)</span>
+            <span className="text-2xl sm:text-3xl font-black text-thron-navy block">4</span>
+            <span className="text-[11px] font-bold text-slate-600 block mt-1">Comptes inscrits</span>
+            <span className="text-[9px] text-slate-400">(données réelles)</span>
           </div>
 
           {/* Stat 2 : Nombres de Hounnons */}
           <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-blue-600 block">1 840</span>
-            <span className="text-[11px] font-bold text-slate-600 block mt-1">Hounnons</span>
-            <span className="text-[9px] text-slate-400">Têtes de Hounto</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-600 block">1</span>
+            <span className="text-[11px] font-bold text-slate-600 block mt-1">Hounnon</span>
+            <span className="text-[9px] text-slate-400">Tête de Hounto</span>
           </div>
 
           {/* Stat 3 : Nombre de Hounnongan */}
           <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-blue-700 block">312</span>
-            <span className="text-[11px] font-bold text-slate-600 block mt-1">Hounnongan</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-700 block">2</span>
+            <span className="text-[11px] font-bold text-slate-600 block mt-1">Hounnongan+</span>
             <span className="text-[9px] text-slate-400">Grands Dignitaires</span>
           </div>
 
           {/* Stat 4 : Nombre de courants */}
           <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
             <span className="text-2xl sm:text-3xl font-black text-thron-blue block">3</span>
-            <span className="text-[11px] font-bold text-slate-600 block mt-1">Courants Sacrés</span>
+            <span className="text-[11px] font-bold text-slate-600 block mt-1">Courants Officiels</span>
             <span className="text-[9px] text-slate-400">Trônes Reconnus</span>
           </div>
 
           {/* Stat 5 : Nombres de lignées */}
           <div className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-blue-700 block">42</span>
-            <span className="text-[11px] font-bold text-slate-600 block mt-1">Lignées</span>
-            <span className="text-[9px] text-slate-400">Sièges Authentiques</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-700 block">1</span>
+            <span className="text-[11px] font-bold text-slate-600 block mt-1">Lignée</span>
+            <span className="text-[9px] text-slate-400">4 Temples inscrits</span>
           </div>
         </div>
       </div>
