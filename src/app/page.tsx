@@ -475,6 +475,14 @@ export default function Home() {
                 }}
                 currentUser={currentUser}
                 onOpenLogin={() => setLoginOpen(true)}
+                onOpenMessages={() => {
+                  if (!currentUser) setLoginOpen(true);
+                  else setAtinsaMessengerOpen(true);
+                }}
+                onLaunchLive={() => {
+                  if (!currentUser) setLoginOpen(true);
+                  else setLiveAgoraOpen(true);
+                }}
                 onOpenShareModal={(title, url) => {
                   setShareModalData({ isOpen: true, title, url });
                 }}

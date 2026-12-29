@@ -30,6 +30,8 @@ import {
   Plus,
   ArrowUp,
   Grid3X3,
+  MessageSquare,
+  User,
 } from "lucide-react";
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
@@ -75,9 +77,12 @@ interface TognonVideoFeedProps {
     prenom: string;
     grade?: string;
     lignee?: string;
+    temple?: string;
     photoUrl?: string;
   } | null;
   onOpenLogin?: () => void;
+  onOpenMessages?: () => void;
+  onLaunchLive?: () => void;
   onOpenShareModal?: (title: string, url: string) => void;
 }
 
@@ -86,10 +91,13 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   onClose,
   currentUser,
   onOpenLogin,
+  onOpenMessages,
+  onLaunchLive,
   onOpenShareModal,
 }) => {
   const [navTab, setNavTab] = useState<"pour_toi" | "suivis" | "explorer" | "live">("pour_toi");
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [items, setItems] = useState<TognonItem[]>(() => {
     if (!initialVideoId) return INITIAL_TOGNON_ITEMS;
     const found = INITIAL_TOGNON_ITEMS.find((i) => i.id === initialVideoId);
@@ -758,66 +766,135 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
           </button>
         )}
 
-        {/* EN-TÊTE FLOTTANT MOBILE (< lg) STYLE TIKTOK */}
-        <div className="lg:hidden absolute top-0 inset-x-0 z-30 pt-3 pb-4 px-3 bg-gradient-to-b from-black/85 via-black/40 to-transparent flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-full bg-black/50 text-white cursor-pointer"
-            aria-label="Retour à Togoun"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-
-          <div className="flex items-center gap-4 text-sm font-bold">
-            {[
-              { id: "suivis" as const, label: "Suivis" },
-              { id: "pour_toi" as const, label: "Pour toi" },
-              { id: "live" as const, label: "LIVE" },
-            ].map((t) => (
+        {/* EN-TÊTE FLOTTANT MOBILE (< lg) STYLE TIKTOK : [←] Suivis | Pour toi | LIVE [🔍] */}
+        <div className="lg:hidden absolute top-0 inset-x-0 z-30 pt-3 pb-4 px-3 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex items-center justify-between gap-2">
+          {mobileSearchOpen ? (
+            <div className="flex items-center gap-2 w-full">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setActiveIndex(0);
+                  }}
+                  placeholder="Rechercher vidéo, créateur, #hashtag..."
+                  className="w-full pl-9 pr-8 py-2 rounded-full bg-black/75 border border-white/25 text-xs text-white placeholder-slate-300 focus:outline-none focus:border-blue-500 backdrop-blur-md"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setActiveIndex(0);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white cursor-pointer"
+                    aria-label="Effacer la recherche"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
               <button
-                key={t.id}
                 type="button"
                 onClick={() => {
-                  setNavTab(t.id);
+                  setMobileSearchOpen(false);
+                  setSearchQuery("");
                   setActiveIndex(0);
                 }}
-                className={`relative pb-1 cursor-pointer transition-colors ${
-                  navTab === t.id ? "text-white" : "text-white/60"
-                }`}
+                className="px-2.5 py-1.5 text-xs font-bold text-white/90 hover:text-white cursor-pointer"
               >
-                {t.label}
-                {navTab === t.id && (
-                  <span className="absolute bottom-0 inset-x-1 h-0.5 bg-blue-500 rounded-full" />
-                )}
+                Fermer
               </button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-full bg-black/50 text-white cursor-pointer"
+                aria-label="Retour à Togoun"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
 
-          <button
-            type="button"
-            onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
-            className="p-2 rounded-full bg-blue-600 text-white cursor-pointer"
-            aria-label="Publier une vidéo"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
+              <div className="flex items-center gap-4 text-sm font-bold">
+                {[
+                  { id: "suivis" as const, label: "Suivis" },
+                  { id: "pour_toi" as const, label: "Pour toi" },
+                  { id: "live" as const, label: "LIVE" },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setNavTab(t.id);
+                      setActiveIndex(0);
+                    }}
+                    className={`relative pb-1 cursor-pointer transition-colors ${
+                      navTab === t.id ? "text-white" : "text-white/60"
+                    }`}
+                  >
+                    {t.label}
+                    {navTab === t.id && (
+                      <span className="absolute bottom-0 inset-x-1 h-0.5 bg-blue-500 rounded-full" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(true)}
+                className="p-2 rounded-full bg-black/50 hover:bg-black/75 text-white cursor-pointer"
+                aria-label="Rechercher sur Tognon"
+              >
+                <Search className="w-5 h-5" />
+              </button>
+            </>
+          )}
         </div>
 
         {/* FLUX VERTICAL SNAP-SCROLL */}
         {filteredItems.length === 0 ? (
-          <div className="text-center space-y-3 px-6">
-            <p className="text-sm font-bold text-white">Aucune vidéo dans cet onglet.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setNavTab("pour_toi");
-                setSearchQuery("");
-              }}
-              className="px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-bold cursor-pointer"
-            >
-              Revenir à Pour toi
-            </button>
+          <div className="text-center space-y-3 px-6 pb-20 lg:pb-0">
+            <p className="text-sm font-bold text-white">
+              {navTab === "live"
+                ? "Aucun live en cours pour le moment."
+                : navTab === "suivis"
+                ? "Aucune vidéo de vos amis suivis pour le moment."
+                : "Aucune vidéo dans cet onglet."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {navTab === "live" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!currentUser) {
+                      onOpenLogin?.();
+                    } else if (onLaunchLive) {
+                      onLaunchLive();
+                    }
+                  }}
+                  className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  <span>Lancer un LIVE Agora</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setNavTab("pour_toi");
+                  setSearchQuery("");
+                }}
+                className="px-4 py-2 rounded-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Revenir à Pour toi
+              </button>
+            </div>
           </div>
         ) : (
           <div
@@ -887,7 +964,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                           v.currentTime = pct * v.duration;
                         }
                       }}
-                      className="absolute bottom-0 inset-x-0 z-30 h-1.5 bg-white/20 hover:h-2.5 transition-all cursor-pointer"
+                      className="absolute bottom-16 lg:bottom-0 inset-x-0 z-30 h-1.5 bg-white/20 hover:h-2.5 transition-all cursor-pointer"
                     >
                       <div
                         className="h-full bg-blue-500 transition-all duration-150"
@@ -932,7 +1009,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                     {/* INFOS BAS GAUCHE (STYLE TIKTOK) */}
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute bottom-0 inset-x-0 z-20 p-4 pr-20 lg:pr-6 pt-16 bg-gradient-to-t from-black/95 via-black/55 to-transparent space-y-2"
+                      className="absolute bottom-16 lg:bottom-0 inset-x-0 z-20 p-4 pr-20 lg:pr-6 pt-16 bg-gradient-to-t from-black/95 via-black/55 to-transparent space-y-2"
                     >
                       {item.isLive && (
                         <button
@@ -968,7 +1045,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                     {/* RAIL D'ACTIONS MOBILE (À L'INTÉRIEUR À DROITE) */}
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="lg:hidden absolute right-3 bottom-6 z-20 flex flex-col items-center gap-4"
+                      className="lg:hidden absolute right-3 bottom-24 z-20 flex flex-col items-center gap-4"
                     >
                       <div className="relative">
                         <button
@@ -1132,6 +1209,122 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
             <ChevronDown className="w-6 h-6" />
           </button>
         </div>
+
+        {/* BARRE DE NAVIGATION BAS DE PAGE MOBILE STYLE TIKTOK (Amis, Lives, +, Messages, Profil) */}
+        <nav
+          aria-label="Navigation mobile Tognon"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[#090A0F]/95 backdrop-blur-md border-t border-slate-800 px-2 flex items-center justify-around"
+        >
+          {/* 1. Amis */}
+          <button
+            type="button"
+            onClick={() => {
+              setProfileAuthor(null);
+              setNavTab("suivis");
+              setActiveIndex(0);
+              if (containerRef.current) {
+                containerRef.current.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 transition-colors cursor-pointer ${
+              navTab === "suivis" && !profileAuthor ? "text-white" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Users className={`w-5 h-5 ${navTab === "suivis" && !profileAuthor ? "text-blue-400" : ""}`} />
+            <span className="text-[10px] font-semibold">Amis</span>
+          </button>
+
+          {/* 2. Lives */}
+          <button
+            type="button"
+            onClick={() => {
+              setProfileAuthor(null);
+              setNavTab("live");
+              setActiveIndex(0);
+              if (containerRef.current) {
+                containerRef.current.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 transition-colors cursor-pointer ${
+              navTab === "live" && !profileAuthor ? "text-white" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <div className="relative">
+              <Radio className={`w-5 h-5 ${navTab === "live" && !profileAuthor ? "text-blue-400" : ""}`} />
+              {liveCount > 0 && (
+                <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+              )}
+            </div>
+            <span className="text-[10px] font-semibold">Lives</span>
+          </button>
+
+          {/* 3. Bouton central + style TikTok (Bleu / Blanc / Noir) */}
+          <button
+            type="button"
+            onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
+            aria-label="Publier une vidéo sur Tognon"
+            className="flex items-center justify-center flex-1 cursor-pointer"
+          >
+            <div className="relative w-12 h-8 rounded-xl bg-white text-[#090A0F] flex items-center justify-center shadow-lg border-x-[3px] border-x-blue-600 active:scale-95 transition-transform">
+              <Plus className="w-5 h-5 stroke-[2.75]" />
+            </div>
+          </button>
+
+          {/* 4. Messages (Atinsa Messenger) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (!currentUser) {
+                onOpenLogin?.();
+              } else if (onOpenMessages) {
+                onOpenMessages();
+              } else {
+                showToast("Messagerie Atinsa ouverte.");
+              }
+            }}
+            className="flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+          >
+            <MessageSquare className="w-5 h-5" />
+            <span className="text-[10px] font-semibold">Messages</span>
+          </button>
+
+          {/* 5. Profil (Page Profil style TikTok de l'utilisateur connecté) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (!currentUser) {
+                onOpenLogin?.();
+                return;
+              }
+              const fullName = `${currentUser.prenom} ${currentUser.nom}`.trim();
+              setProfileAuthor({
+                authorNom: fullName,
+                authorHandle: `@${fullName.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+                authorGrade: currentUser.grade || "Membre",
+                authorPhoto: resolveUserPhoto(currentUser.photoUrl, "homme"),
+                lignee: currentUser.lignee || "Communauté Thron",
+                temple: currentUser.temple,
+              });
+              setProfileTab("videos");
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 transition-colors cursor-pointer ${
+              profileAuthor ? "text-white" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {currentUser?.photoUrl ? (
+              <img
+                src={resolveUserPhoto(currentUser.photoUrl, "homme")}
+                alt={currentUser.prenom}
+                className={`w-5 h-5 rounded-full object-cover border ${
+                  profileAuthor ? "border-blue-400" : "border-slate-500"
+                }`}
+              />
+            ) : (
+              <User className={`w-5 h-5 ${profileAuthor ? "text-blue-400" : ""}`} />
+            )}
+            <span className="text-[10px] font-semibold">Profil</span>
+          </button>
+        </nav>
       </div>
 
       {/* ==================================================================== */}
