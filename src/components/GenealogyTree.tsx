@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronUp,
   ChevronDown,
@@ -221,10 +221,29 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
   }, [rootTree, currentUser]);
 
   const [activeNodeId, setActiveNodeId] = useState<string>(initialUserNodeId);
+  const [selectedTitleGroup, setSelectedTitleGroup] = useState<string | null>(null);
+  const titleCarouselRef = useRef<HTMLDivElement | null>(null);
+  const carouselPausedRef = useRef<boolean>(false);
 
   useEffect(() => {
     setActiveNodeId(initialUserNodeId);
+    setSelectedTitleGroup(null);
   }, [initialUserNodeId]);
+
+  // Défilement automatique fluide du carrousel des titres sous la photo principale
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const el = titleCarouselRef.current;
+      if (!el || carouselPausedRef.current) return;
+      if (el.scrollWidth <= el.clientWidth + 4) return;
+      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 2) {
+        el.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        el.scrollLeft += 1.5;
+      }
+    }, 35);
+    return () => clearInterval(timer);
+  }, [activeNodeId]);
 
   const location = useMemo(() => {
     return (
@@ -541,62 +560,164 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
         </div>
       </div>
 
-      {/* PHOTO ACTIVE AU CENTRE (GRAND FORMAT) */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+      {/* PHOTO ACTIVE AU CENTRE (GRAND FORMAT ÉPURÉ — UNIQUEMENT LE TITRE EN BAS DE LA PHOTO) */}
+      <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200 space-y-5">
         <div className="flex flex-col items-center text-center">
-          <div className="relative w-52 h-52 sm:w-64 sm:h-64 rounded-3xl overflow-hidden shadow-2xl border-4 border-blue-600 p-1 bg-[#0A1628]">
+          <button
+            type="button"
+            onClick={() => setSelectedTitleGroup(null)}
+            className="relative w-56 h-56 sm:w-64 sm:h-64 rounded-3xl overflow-hidden shadow-2xl border-4 border-blue-600 p-1 bg-[#0A1628] cursor-pointer active:scale-[0.98] transition-transform"
+            title={activeNode.nomComplet}
+          >
             <img
               src={resolvedActivePhoto}
               alt={activeNode.nomComplet}
               className="w-full h-full object-cover rounded-2xl"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent rounded-2xl" />
-            <div className="absolute bottom-3 left-3 right-3 text-white text-center">
-              <span className="inline-block px-3 py-0.5 mb-1 text-[11px] font-extrabold uppercase tracking-wider rounded-full bg-blue-600 text-white shadow">
-                {activeNode.grade}
-              </span>
-              <h3 className="font-bold text-base sm:text-xl leading-tight drop-shadow">
+            <div className="absolute inset-x-1 bottom-1 h-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent rounded-b-2xl pointer-events-none" />
+            <div className="absolute bottom-3 left-3 right-3 text-white text-center pointer-events-none">
+              <h3 className="font-bold text-base sm:text-xl leading-tight drop-shadow truncate">
                 {activeNode.nomComplet}
               </h3>
-              {activeNode.titreSpirituel && (
-                <p className="text-[11px] text-blue-200 font-medium line-clamp-2 mt-0.5">
-                  {activeNode.titreSpirituel}
-                </p>
-              )}
             </div>
-          </div>
+          </button>
 
-          {/* Informations du Temple & Localisation */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-700">
-            {activeNode.temple && (
-              <span className="inline-flex items-center gap-1.5 bg-slate-100 px-3.5 py-1.5 rounded-full font-semibold">
-                <ShieldCheck className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                {activeNode.temple}
-              </span>
-            )}
-            {activeNode.localisation && (
-              <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-900 px-3.5 py-1.5 rounded-full font-semibold">
-                <MapPin className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                {activeNode.localisation}
-              </span>
-            )}
-          </div>
+          {/* CARROUSEL AUTOMATIQUE DES TITRES & NOMBRES DES BRANCHES EN DESSOUS */}
+          {(() => {
+            const allDescendants: SpiritualNode[] = [];
+            const walk = (n: SpiritualNode) => {
+              for (const child of n.children || []) {
+                allDescendants.push(child);
+                walk(child);
+              }
+            };
+            walk(activeNode);
 
-          {/* Compteurs réels */}
-          <div className="mt-5 pt-5 border-t border-slate-100 w-full max-w-md grid grid-cols-3 gap-3 text-center">
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <span className="text-lg font-black text-[#0A1628] block">{activeNode.assiCount}</span>
-              <span className="text-[11px] font-bold text-slate-500">Assi</span>
-            </div>
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <span className="text-lg font-black text-[#0A1628] block">{activeNode.vidjidjiCount}</span>
-              <span className="text-[11px] font-bold text-slate-500">Vidjidji</span>
-            </div>
-            <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-              <span className="text-lg font-black text-blue-700 block">{subBranches.length}</span>
-              <span className="text-[11px] font-bold text-blue-800">Sous-branches</span>
-            </div>
-          </div>
+            const groupMap = new Map<string, SpiritualNode[]>();
+            for (const d of allDescendants) {
+              const label = (d.grade || "Fidèles").trim() || "Fidèles";
+              const list = groupMap.get(label) || [];
+              list.push(d);
+              groupMap.set(label, list);
+            }
+
+            const titleGroups: { title: string; count: number; nodes: SpiritualNode[] }[] = [];
+            if (allDescendants.length > 0) {
+              titleGroups.push({
+                title: allDescendants.length > 1 ? "Fidèles" : "Fidèle",
+                count: allDescendants.length,
+                nodes: allDescendants,
+              });
+            }
+            groupMap.forEach((nodes, title) => {
+              titleGroups.push({ title, count: nodes.length, nodes });
+            });
+
+            const activeGroup = selectedTitleGroup
+              ? titleGroups.find((g) => g.title === selectedTitleGroup) || null
+              : null;
+
+            return (
+              <div className="w-full mt-5 space-y-4">
+                {titleGroups.length > 0 ? (
+                  <div
+                    ref={titleCarouselRef}
+                    onMouseEnter={() => {
+                      carouselPausedRef.current = true;
+                    }}
+                    onMouseLeave={() => {
+                      carouselPausedRef.current = false;
+                    }}
+                    onTouchStart={() => {
+                      carouselPausedRef.current = true;
+                    }}
+                    onTouchEnd={() => {
+                      carouselPausedRef.current = false;
+                    }}
+                    className="flex items-center gap-2.5 overflow-x-auto pb-2 no-scrollbar"
+                  >
+                    {titleGroups.map((grp) => {
+                      const isSelected = selectedTitleGroup === grp.title;
+                      return (
+                        <button
+                          key={grp.title}
+                          type="button"
+                          onClick={() =>
+                            setSelectedTitleGroup((prev) => (prev === grp.title ? null : grp.title))
+                          }
+                          className={`flex-shrink-0 min-w-[132px] px-4 py-3 rounded-2xl border transition-all cursor-pointer text-center active:scale-95 ${
+                            isSelected
+                              ? "bg-[#0A1628] text-white border-blue-500 shadow-md"
+                              : "bg-slate-50 hover:bg-blue-50/70 text-[#0A1628] border-slate-200 hover:border-blue-400"
+                          }`}
+                        >
+                          <span
+                            className={`text-xl font-black block leading-none ${
+                              isSelected ? "text-blue-400" : "text-blue-600"
+                            }`}
+                          >
+                            {grp.count}
+                          </span>
+                          <span
+                            className={`text-xs font-bold block mt-1 truncate ${
+                              isSelected ? "text-white" : "text-slate-700"
+                            }`}
+                          >
+                            {grp.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Aucun titre rattaché en dessous de {activeNode.nomComplet} pour le moment.
+                  </p>
+                )}
+
+                {/* DÉTAIL TACTILE DU TITRE SÉLECTIONNÉ DANS LE CARROUSEL */}
+                {activeGroup && (
+                  <div className="text-left p-4 rounded-2xl bg-slate-50 border border-blue-200 space-y-3 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs sm:text-sm font-extrabold text-[#0A1628]">
+                        Détail : {activeGroup.count} {activeGroup.title}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTitleGroup(null)}
+                        className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                      >
+                        Fermer le détail
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {activeGroup.nodes.map((member) => (
+                        <button
+                          key={member.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTitleGroup(null);
+                            handleActivateNode(member);
+                          }}
+                          className="p-2.5 rounded-2xl bg-white border border-slate-200 hover:border-blue-600 flex items-center gap-2.5 text-left transition-all cursor-pointer active:scale-95 shadow-sm"
+                        >
+                          <img
+                            src={resolveUserPhoto(member.photoUrl, member.sexe)}
+                            alt={member.nomComplet}
+                            className="w-11 h-11 rounded-xl object-cover border border-blue-500 flex-shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#0A1628] truncate">{member.nomComplet}</p>
+                            <p className="text-[10px] text-blue-600 font-semibold truncate">{member.grade}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
 

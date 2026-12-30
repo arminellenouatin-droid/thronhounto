@@ -129,6 +129,35 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
   ];
 
   const [medias, setMedias] = useState<NouyinItem[]>([]);
+  const [myMedias, setMyMedias] = useState<(NouyinItem & { status?: string })[]>([]);
+  const [isPublishingMedia, setIsPublishingMedia] = useState(false);
+
+  const loadNouyinMedias = async () => {
+    try {
+      const res = await fetch("/api/nouyin", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.medias)) {
+          setMedias(data.medias);
+        }
+      }
+      if (currentUser) {
+        const mineRes = await fetch("/api/nouyin?mine=1", { cache: "no-store" });
+        if (mineRes.ok) {
+          const mineData = await mineRes.json();
+          if (mineData?.success && Array.isArray(mineData.medias)) {
+            setMyMedias(mineData.medias);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadNouyinMedias();
+  }, [currentUser]);
 
   const [shareModalData, setShareModalData] = useState<{
     isOpen: boolean;
@@ -241,48 +270,71 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     }
   };
 
-  const handleCreateMedia = (e: React.FormEvent) => {
+  const handleCreateMedia = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onOpenLogin?.();
       return;
     }
-    const created: NouyinItem = {
-      id: `media-${Date.now()}`,
-      titre: newTitre.trim(),
-      type: newType,
-      categorie: newCat,
-      dureeMinutes: newDuree,
-      intervenant: newIntervenant.trim() || `${currentUser.prenom} ${currentUser.nom}`,
-      editeurLignee: currentUser.lignee || "Communauté Thron",
-      imageUrl:
-        newType === "audio"
-          ? "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80"
-          : "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80",
-      mediaUrl:
-        newFileUrl ||
-        (newType === "audio"
-          ? "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"
-          : "https://assets.mixkit.co/videos/preview/mixkit-hands-playing-drums-in-a-circle-40430-large.mp4"),
-      nbEcoutesVues: 1,
-      nbTelechargements: 0,
-      tempsEcouteHeures: newType === "audio" ? 0 : undefined,
-      tempsVisionnageHeures: newType === "video" ? 0 : undefined,
-      likesCount: 0,
-      commentsCount: 0,
-      sharesCount: 0,
-      userLiked: false,
-      description: "Enregistrement déposé dans la médiathèque Nouyin thronton.",
-      prixMinuteFCFA: newType === "audio" ? 15 : 35,
-      prixTelechargementFCFA: newType === "audio" ? 1000 : 2000,
-    };
-    setMedias((prev) => [created, ...prev]);
-    setShowUploadModal(false);
-    setNewTitre("");
-    setNewFileUrl("");
-    setMediaUploadProgress(null);
-    setActiveTab("mediatheque");
-    showToast(`« ${created.titre} » est disponible sur Nouyin thronton.`);
+    if (!newTitre.trim() || !newFileUrl) {
+      showToast("Veuillez saisir un titre et téléverser votre fichier MP3 ou MP4.");
+      return;
+    }
+    setIsPublishingMedia(true);
+    try {
+      const res = await fetch("/api/nouyin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titre: newTitre.trim(),
+          type: newType,
+          categorie: newCat,
+          dureeMinutes: Number(newDuree || 10),
+          intervenant: newIntervenant.trim() || `${currentUser.prenom} ${currentUser.nom}`,
+          mediaUrl: newFileUrl,
+          description: "Enregistrement déposé dans la médiathèque Nouyin thronton.",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Impossible de publier ce média.");
+        return;
+      }
+      const createdTitle = newTitre.trim();
+      setShowUploadModal(false);
+      setNewTitre("");
+      setNewFileUrl("");
+      setMediaUploadProgress(null);
+      await loadNouyinMedias();
+      setActiveTab("mediatheque");
+      showToast(`« ${createdTitle} » est publié et disponible sur Nouyin thronton !`);
+    } catch {
+      showToast("Erreur réseau lors de la publication du média.");
+    } finally {
+      setIsPublishingMedia(false);
+    }
+  };
+
+  const handleToggleMediaStatus = async (mediaId: string, currentStatus?: string) => {
+    const nextStatus = currentStatus === "paused" ? "active" : "paused";
+    const res = await fetch("/api/nouyin", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: mediaId, status: nextStatus }),
+    });
+    if (res.ok) {
+      await loadNouyinMedias();
+      showToast(nextStatus === "active" ? "Média remis en ligne." : "Média mis en pause.");
+    }
+  };
+
+  const handleDeleteMedia = async (mediaId: string) => {
+    if (!confirm("Supprimer définitivement ce média de Nouyin thronton ?")) return;
+    const res = await fetch(`/api/nouyin?id=${encodeURIComponent(mediaId)}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadNouyinMedias();
+      showToast("Média supprimé.");
+    }
   };
 
   const formatTime = (sec: number) => {
@@ -332,7 +384,16 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
             <h1 className="font-serif font-bold text-xl sm:text-2xl text-white">Nouyin thronton</h1>
           </div>
 
-          {/* Boutons mobiles Recherche + Filtre */}
+          {/* Bouton rapide Créer MP3 / MP4 toujours visible (mobile & desktop) + Recherche/Filtre */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
+              className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Créer</span>
+            </button>
           {activeTab === "mediatheque" && (
             <div className="flex sm:hidden items-center gap-1.5">
               <button
@@ -367,6 +428,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
               </button>
             </div>
           )}
+          </div>
 
           {/* Navigation Desktop (xl+) — sur mobile/tablette pilotée par la 2ᵉ ligne du Header */}
           <div className="hidden xl:flex flex-wrap items-center gap-2">
@@ -631,6 +693,74 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
             >
               <Plus className="w-4 h-4" /> Déposer un média
             </button>
+          </div>
+
+          {/* MES DIFFUSIONS PUBLIÉES (ADMINISTRATION CRÉATEUR) */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm text-[#0A1628]">
+                Mes diffusions MP3 / MP4 ({myMedias.length})
+              </h3>
+              <span className="text-[11px] text-slate-500">Synchronisées en direct sur la médiathèque</span>
+            </div>
+            {myMedias.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                Vous n&apos;avez encore publié aucun audio MP3 ni vidéo MP4. Cliquez sur « Déposer un média » pour publier.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {myMedias.map((mm) => (
+                  <div
+                    key={mm.id}
+                    className="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center gap-3"
+                  >
+                    <div className="w-14 h-14 rounded-xl bg-[#0A1628] text-blue-400 flex items-center justify-center flex-shrink-0">
+                      {mm.type === "video" ? <Video className="w-6 h-6" /> : <Headphones className="w-6 h-6" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-bold text-xs text-[#0A1628] truncate">{mm.titre}</p>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                            mm.status === "paused"
+                              ? "bg-slate-200 text-slate-700"
+                              : "bg-blue-100 text-blue-800"
+                          }`}
+                        >
+                          {mm.status === "paused" ? "Pause" : "En ligne"}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {mm.type === "video" ? "Vidéo MP4" : "Audio MP3"} • {mm.nbEcoutesVues} écoute(s)
+                      </p>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePlayMedia(mm)}
+                          className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Lire
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMediaStatus(mm.id, mm.status)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer"
+                        >
+                          {mm.status === "paused" ? "Publier" : "Pause"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMedia(mm.id)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

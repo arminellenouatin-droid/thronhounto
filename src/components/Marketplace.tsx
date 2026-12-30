@@ -171,6 +171,36 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   ];
 
   const [products, setProducts] = useState<ThronhiProduct[]>([]);
+  const [myProducts, setMyProducts] = useState<(ThronhiProduct & { status?: string })[]>([]);
+  const [isPublishingProduct, setIsPublishingProduct] = useState(false);
+
+  const loadMarketplaceProducts = async () => {
+    try {
+      const res = await fetch("/api/marketplace", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.products)) {
+          setProducts(data.products);
+          if (data.products[0]) setBoostProductId(data.products[0].id);
+        }
+      }
+      if (currentUser) {
+        const mineRes = await fetch("/api/marketplace?mine=1", { cache: "no-store" });
+        if (mineRes.ok) {
+          const mineData = await mineRes.json();
+          if (mineData?.success && Array.isArray(mineData.products)) {
+            setMyProducts(mineData.products);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadMarketplaceProducts();
+  }, [currentUser]);
 
   const addToCart = (product: ThronhiProduct) => {
     setCart((prev) => {
@@ -260,43 +290,71 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     }
   };
 
-  const handleCreateProduct = (e: React.FormEvent) => {
+  const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onOpenLogin?.();
       return;
     }
-    const created: ThronhiProduct = {
-      id: `prod-${Date.now()}`,
-      titre: newTitle.trim(),
-      type: newType,
-      categorie: newCategory,
-      prixFCFA: Number(newPrice),
-      imageUrl:
-        newImageUrl ||
-        "https://images.unsplash.com/photo-1607344645866-009c320c5ab8?w=800&auto=format&fit=crop&q=80",
-      description: newDesc.trim(),
-      vendeurNom: `${currentUser.prenom} ${currentUser.nom}`,
-      vendeurGrade: currentUser.grade || "Vendeur",
-      vendeurPhoto:
-        currentUser.photoUrl ||
-        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
-      lignee: currentUser.lignee || "Communauté Thron",
-      estCertifie: true,
-      nbProduitsVendus: 0,
-      nbClients: 0,
-      tauxAvisPositifs: 100,
-      stock: 10,
-      delaiLivraison: "24h - 48h",
-    };
-    setProducts((prev) => [created, ...prev]);
-    setShowCreateModal(false);
-    setNewTitle("");
-    setNewDesc("");
-    setNewImageUrl("");
-    setImageUploadProgress(null);
-    setActiveTab("catalogue");
-    showToast(`« ${created.titre} » est maintenant en vente sur Thronhi.`);
+    if (!newTitle.trim()) {
+      showToast("Veuillez saisir le titre du produit.");
+      return;
+    }
+    setIsPublishingProduct(true);
+    try {
+      const res = await fetch("/api/marketplace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titre: newTitle.trim(),
+          type: newType,
+          categorie: newCategory,
+          prixFCFA: Number(newPrice),
+          imageUrl: newImageUrl || undefined,
+          description: newDesc.trim(),
+          stock: 10,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Impossible de publier ce produit.");
+        return;
+      }
+      setShowCreateModal(false);
+      setNewTitle("");
+      setNewDesc("");
+      setNewImageUrl("");
+      setImageUploadProgress(null);
+      await loadMarketplaceProducts();
+      setActiveTab("catalogue");
+      showToast(`« ${newTitle.trim()} » est publié et visible sur Thronhi !`);
+    } catch {
+      showToast("Erreur réseau lors de la publication du produit.");
+    } finally {
+      setIsPublishingProduct(false);
+    }
+  };
+
+  const handleToggleProductStatus = async (prodId: string, currentStatus?: string) => {
+    const nextStatus = currentStatus === "paused" ? "active" : "paused";
+    const res = await fetch("/api/marketplace", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: prodId, status: nextStatus }),
+    });
+    if (res.ok) {
+      await loadMarketplaceProducts();
+      showToast(nextStatus === "active" ? "Produit réactivé dans le catalogue." : "Produit mis en pause.");
+    }
+  };
+
+  const handleDeleteProduct = async (prodId: string) => {
+    if (!confirm("Supprimer définitivement ce produit du marketplace ?")) return;
+    const res = await fetch(`/api/marketplace?id=${encodeURIComponent(prodId)}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadMarketplaceProducts();
+      showToast("Produit supprimé.");
+    }
   };
 
   const boostCost = (boostAudience / 1000) * 100 * boostDays;
@@ -605,6 +663,69 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             >
               <Plus className="w-4 h-4" /> Publier un article
             </button>
+          </div>
+
+          {/* MES PRODUITS PUBLIÉS (ADMINISTRATION VENDEUR) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm text-[#0A1628]">
+                Mes produits publiés ({myProducts.length})
+              </h3>
+              <span className="text-[11px] text-slate-500">Gestion directe en temps réel</span>
+            </div>
+            {myProducts.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                Vous n&apos;avez encore publié aucun produit. Cliquez sur « Publier un article » pour lancer votre premier produit sur Thronhi.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {myProducts.map((mp) => (
+                  <div
+                    key={mp.id}
+                    className="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center gap-3"
+                  >
+                    <img
+                      src={mp.imageUrl}
+                      alt={mp.titre}
+                      className="w-16 h-16 rounded-xl object-cover border border-slate-200 flex-shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-bold text-xs text-[#0A1628] truncate">{mp.titre}</p>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                            mp.status === "paused"
+                              ? "bg-slate-200 text-slate-700"
+                              : "bg-blue-100 text-blue-800"
+                          }`}
+                        >
+                          {mp.status === "paused" ? "Pause" : "En ligne"}
+                        </span>
+                      </div>
+                      <p className="text-xs font-extrabold text-blue-700 mt-0.5">
+                        {formatPrice(mp.prixFCFA)}
+                      </p>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleProductStatus(mp.id, mp.status)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-blue-500 text-[11px] font-bold text-slate-700 cursor-pointer"
+                        >
+                          {mp.status === "paused" ? "Réactiver" : "Mettre en pause"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(mp.id)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 text-xs">
