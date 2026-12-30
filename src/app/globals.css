@@ -118,3 +118,78 @@ a[role="button"] {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(37, 99, 235, 0.5);
 }
+
+/* ============================================================================
+   MODE SOMBRE OFFICIEL THRON HOUNTO (Palette stricte Noir / Bleu / Blanc / Gris)
+   ============================================================================ */
+html.dark {
+  color-scheme: dark;
+  --foreground-rgb: 248, 250, 252;
+  --background-rgb: 9, 10, 15;
+  --thron-surface: #0f172a;
+  --thron-muted-surface: #111827;
+  --thron-border: #1e293b;
+}
+
+html.dark body,
+html.dark main {
+  background-color: #090a0f !important;
+  color: #f8fafc !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80 {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80 {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-50\/70 {
+  background-color: rgba(37, 99, 235, 0.14) !important;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 {
+  border-color: #1e293b !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-\[\#090A0F\],
+html.dark .text-\[\#0A1628\],
+html.dark .text-thron-navy {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: #111827 !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #090a0f;
+}

@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,48 @@ export async function POST(request: Request) {
     await ensureLivesTable();
 
     if (action === "start") {
+      // Règle métier stricte : un visiteur ne peut JAMAIS lancer de Live
+      if (session.role === "visitor") {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "VISITOR_LIVE_FORBIDDEN",
+            error:
+              "Les comptes Visiteurs ne sont pas autorisés à lancer de Live. Affiliez-vous à un temple ou une lignée pour diffuser en direct.",
+          },
+          { status: 403 }
+        );
+      }
+
+      // Pour les temples (lineage_admin), vérifier l'exonération, l'abonnement actif ou la période de grâce de 50 jours
+      if (session.role === "lineage_admin") {
+        const subCheck = await queryNeon(
+          `SELECT subscription_status, subscription_exempt, exempt_fees, subscription_expires_at, created_at
+           FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
+          [String(session.id)]
+        ).catch(() => ({ rows: [] as any[] }));
+        const u = subCheck.rows?.[0];
+        if (u) {
+          const exemptFees: string[] = Array.isArray(u.exempt_fees) ? u.exempt_fees : [];
+          const isExempt = Boolean(u.subscription_exempt) || exemptFees.includes("subscription");
+          const exp = u.subscription_expires_at ? new Date(u.subscription_expires_at) : null;
+          const hasActiveSub = u.subscription_status === "active" && (!exp || exp.getTime() > Date.now());
+          const created = u.created_at ? new Date(u.created_at) : new Date();
+          const inGrace = Date.now() <= created.getTime() + 50 * 24 * 60 * 60 * 1000;
+          if (!isExempt && !hasActiveSub && !inGrace) {
+            return NextResponse.json(
+              {
+                success: false,
+                code: "TEMPLE_GRACE_EXPIRED",
+                error:
+                  "Votre période de grâce de 50 jours est expirée. Veuillez activer un abonnement de temple pour lancer un Live.",
+              },
+              { status: 402 }
+            );
+          }
+        }
+      }
+
       const title = String(body.title || `LIVE de ${session.prenom} ${session.nom}`).trim().slice(0, 180);
       const category = String(body.category || "Cérémonie & Échange").trim().slice(0, 80);
       const safeHostSlug = String(session.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
@@ -122,15 +165,16 @@ export async function POST(request: Request) {
         ]
       );
 
-      // Notifier la communauté qu'un live démarre
-      await queryNeon(
-        `INSERT INTO user_notifications (user_id, type, title, body, target_tab)
-         VALUES ('all', 'live', $1, $2, 'tognon')`,
-        [
-          `🔴 ${session.prenom} ${session.nom} est en LIVE`,
-          title,
-        ]
-      ).catch(() => {});
+      // Notifier la communauté qu'un live démarre (in-app + barre OS + FCM)
+      await dispatchSiteNotification({
+        targetUserId: "all",
+        excludeUserId: String(session.id),
+        type: "live",
+        title: `🔴 ${session.prenom} ${session.nom} est en LIVE`,
+        body: title,
+        targetTab: "tognon",
+        url: "/?tab=tognon",
+      }).catch(() => {});
 
       return NextResponse.json(
         {

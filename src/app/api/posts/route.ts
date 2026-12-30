@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 
 export const dynamic = "force-dynamic";
 
@@ -156,6 +157,61 @@ export async function POST(request: Request) {
 
     if (isDatabaseConfigured) {
       await ensurePostsTable();
+
+      // Règles métier strictes pour les Visiteurs (quotas gratuits & interdiction vidéo sans abonnement)
+      if (session.role === "visitor") {
+        const uRes = await queryNeon(
+          `SELECT subscription_plan, subscription_status, subscription_exempt, exempt_fees, subscription_expires_at
+           FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
+          [String(session.id)]
+        ).catch(() => ({ rows: [] as any[] }));
+        const u = uRes.rows?.[0];
+        const exemptFees: string[] = Array.isArray(u?.exempt_fees) ? u.exempt_fees : [];
+        const isExempt = Boolean(u?.subscription_exempt) || exemptFees.includes("subscription");
+        const exp = u?.subscription_expires_at ? new Date(u.subscription_expires_at) : null;
+        const hasActiveSub = u?.subscription_status === "active" && (!exp || exp.getTime() > Date.now());
+        const activePlan = hasActiveSub ? String(u?.subscription_plan || "") : "";
+
+        if (!isExempt) {
+          // 1. Vidéo interdite aux visiteurs sauf formule visitor_video_annual (10 000 F CFA / an)
+          if (videoUrl && activePlan !== "visitor_video_annual") {
+            return NextResponse.json(
+              {
+                success: false,
+                code: "VISITOR_VIDEO_SUBSCRIPTION_REQUIRED",
+                error:
+                  "Les comptes Visiteurs ne peuvent pas publier de vidéo gratuitement. Passez à la formule Visiteur Vidéo (10 000 F CFA / an) ou rejoignez une communauté.",
+              },
+              { status: 403 }
+            );
+          }
+
+          // 2. Texte / Image : 100 publications gratuites puis 500 F CFA / mois ou 4 000 F CFA / an (ou 10 000 F CFA / an avec vidéo)
+          const hasAnyVisitorPlan =
+            activePlan === "visitor_monthly" ||
+            activePlan === "visitor_annual" ||
+            activePlan === "visitor_video_annual";
+          if (!hasAnyVisitorPlan) {
+            const cntRes = await queryNeon(
+              `SELECT COUNT(*)::int AS cnt FROM togoun_posts WHERE author_id = $1`,
+              [String(session.id)]
+            );
+            const postCount = Number(cntRes.rows?.[0]?.cnt || 0);
+            if (postCount >= 100) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  code: "VISITOR_FREE_QUOTA_EXCEEDED",
+                  error:
+                    "Vous avez atteint votre quota de 100 publications gratuites en tant que Visiteur. Activez la formule 500 F CFA/mois, 4 000 F CFA/an (texte & images) ou 10 000 F CFA/an (avec vidéos) pour continuer.",
+                },
+                { status: 402 }
+              );
+            }
+          }
+        }
+      }
+
       const inserted = await queryNeon(
         `INSERT INTO togoun_posts
           (author_id, author_nom, author_grade, author_photo, lignee, audience, content, location, bg_gradient, image_url, video_url)
@@ -175,6 +231,26 @@ export async function POST(request: Request) {
           videoUrl,
         ]
       );
+
+      // Notifier toute la communauté (barre de notification téléphone/ordinateur + FCM)
+      const authorLabel = asPageName || `${session.prenom} ${session.nom}`;
+      const isVideoPost = Boolean(videoUrl);
+      await dispatchSiteNotification({
+        targetUserId: "all",
+        excludeUserId: String(session.id),
+        type: isVideoPost ? "video" : "post",
+        title: isVideoPost
+          ? `Nouvelle vidéo Tognon de ${authorLabel}`
+          : `Nouvelle publication Togoun de ${authorLabel}`,
+        body: content
+          ? content.slice(0, 140)
+          : isVideoPost
+          ? "Regardez la nouvelle vidéo sur Tognon."
+          : "Découvrez la nouvelle publication sur Togoun thronton.",
+        targetTab: isVideoPost ? "tognon" : "togoun",
+        url: isVideoPost ? "/?tab=tognon" : "/?tab=togoun",
+      }).catch(() => {});
+
       return NextResponse.json(
         {
           success: true,

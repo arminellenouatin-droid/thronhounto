@@ -72,6 +72,9 @@ export const metadata: Metadata = {
       "x-default": APP_URL,
     },
   },
+  verification: {
+    google: "eseW8Ep2HhZrbScc5kCkHe2fhGVfaGAlSkdQoh54cr0",
+  },
   robots: {
     index: process.env.VERCEL_ENV !== "preview",
     follow: process.env.VERCEL_ENV !== "preview",

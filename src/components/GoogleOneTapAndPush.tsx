@@ -237,6 +237,100 @@ export const GoogleOneTapAndPush: React.FC<{
     }
   }, [currentUser]);
 
+  // Pont temps réel vers la barre de notification du téléphone / ordinateur pour toute nouvelle activité
+  useEffect(() => {
+    if (!currentUser || typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+
+    const SEEN_KEY = "thron_os_notified_ids_v1";
+    const loadSeen = (): Set<string> => {
+      try {
+        const raw = localStorage.getItem(SEEN_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr.slice(-100) : []);
+      } catch {
+        return new Set();
+      }
+    };
+    const saveSeen = (set: Set<string>) => {
+      try {
+        localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(set).slice(-100)));
+      } catch {
+        // ignore
+      }
+    };
+
+    let initialPass = true;
+    const pollAndNotifyOs = async () => {
+      if (Notification.permission !== "granted") return;
+      try {
+        const res = await fetch("/api/notifications", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const items: any[] = Array.isArray(data?.notifications) ? data.notifications : [];
+        const seen = loadSeen();
+
+        if (initialPass) {
+          // Ne pas re-spamer les anciennes notifications au premier chargement ; mémoriser les IDs existants
+          items.forEach((n) => {
+            if (n?.id) seen.add(String(n.id));
+          });
+          saveSeen(seen);
+          initialPass = false;
+          return;
+        }
+
+        const fresh = items.filter((n) => n?.id && !seen.has(String(n.id)) && !n.is_read);
+        if (fresh.length === 0) return;
+
+        const swReg =
+          "serviceWorker" in navigator
+            ? await navigator.serviceWorker.getRegistration().catch(() => null)
+            : null;
+
+        for (const n of fresh.slice(0, 3)) {
+          seen.add(String(n.id));
+          const title = String(n.title || "THRON HOUNTO");
+          const body = String(n.body || "Nouvelle activité sur THRON HOUNTO");
+          const targetUrl = n.target_tab ? `/?tab=${n.target_tab}` : "/";
+
+          if (swReg && typeof swReg.showNotification === "function") {
+            await swReg
+              .showNotification(title, {
+                body,
+                icon: "/icons/icon-192x192.png",
+                badge: "/icons/icon-192x192.png",
+                tag: `thron-${n.id}`,
+                data: { url: targetUrl },
+              })
+              .catch(() => {});
+          } else {
+            try {
+              const notif = new Notification(title, {
+                body,
+                icon: "/icons/icon-192x192.png",
+                tag: `thron-${n.id}`,
+              });
+              notif.onclick = () => {
+                window.focus();
+                window.location.href = targetUrl;
+              };
+            } catch {
+              // ignore on browsers requiring SW
+            }
+          }
+        }
+        saveSeen(seen);
+      } catch {
+        // ignore network hiccups
+      }
+    };
+
+    pollAndNotifyOs();
+    const interval = setInterval(pollAndNotifyOs, 15000);
+    return () => clearInterval(interval);
+  }, [currentUser]);
+
   return (
     <>
       {pushSubscribedMsg && (

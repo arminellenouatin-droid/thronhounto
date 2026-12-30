@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { EnvolAfricaAd, EnvolAfricaAdCard } from "./EnvolAfricaAdCard";
 import {
   X,
   ArrowLeft,
@@ -117,6 +118,16 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   const [followedAuthors, setFollowedAuthors] = useState<Set<string>>(
     new Set(["Togbé Mintoniu bo tozé"])
   );
+  const [envolTognonAds, setEnvolTognonAds] = useState<EnvolAfricaAd[]>([]);
+
+  useEffect(() => {
+    fetch("/api/ads/envol?placement=tognon", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.ads)) setEnvolTognonAds(data.ads);
+      })
+      .catch(() => {});
+  }, []);
 
   // Tiroir de commentaires (style TikTok desktop à droite / mobile en bas)
   const [commentsItemId, setCommentsItemId] = useState<string | null>(null);
@@ -1077,15 +1088,15 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
             onScroll={handleScroll}
             className="w-full h-full overflow-y-scroll snap-y snap-mandatory scroll-smooth no-scrollbar"
           >
-            {filteredItems.map((item) => {
+            {filteredItems.map((item, idx) => {
               const isLiked = likedIds.has(item.id);
               const isSaved = bookmarkedIds.has(item.id);
               const isFollowing = followedAuthors.has(item.authorNom);
               const isPaused = Boolean(pausedMap[item.id]);
 
               return (
+                <React.Fragment key={item.id}>
                 <section
-                  key={item.id}
                   className="w-full h-full snap-start snap-always flex items-center justify-center lg:py-4 lg:gap-4 relative"
                 >
                   {/* LECTEUR VIDÉO 9:16 */}
@@ -1360,6 +1371,20 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                     </div>
                   </div>
                 </section>
+                {envolTognonAds.length > 0 && (idx + 1) % 3 === 0 && (
+                  <section
+                    key={`envol-ad-${item.id}`}
+                    className="w-full h-full snap-start snap-always flex items-center justify-center lg:py-4 relative"
+                  >
+                    <div className="relative w-full h-full lg:w-[410px] lg:h-[calc(100vh-32px)] lg:rounded-2xl overflow-hidden bg-[#090A0F] lg:border lg:border-slate-800">
+                      <EnvolAfricaAdCard
+                        ad={envolTognonAds[Math.floor((idx + 1) / 3 - 1) % envolTognonAds.length]}
+                        variant="tognon"
+                      />
+                    </div>
+                  </section>
+                )}
+                </React.Fragment>
               );
             })}
           </div>

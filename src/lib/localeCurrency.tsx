@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { applyDomLocaleAndCurrency } from "./i18nDomEngine";
 
 export interface CountryProfile {
   code: string;
@@ -162,12 +163,18 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
 };
 
 const STORAGE_KEY = "thron_locale_manual_v2";
+const THEME_STORAGE_KEY = "thron_theme_v1";
+
+export type ThemeMode = "light" | "dark";
 
 interface LocaleCurrencyContextValue {
   country: CountryProfile;
   currency: CurrencyConfig;
   language: string;
   isManual: boolean;
+  theme: ThemeMode;
+  setTheme: (nextTheme: ThemeMode) => void;
+  toggleTheme: () => void;
   setManualCountry: (countryCode: string) => void;
   setManualCurrency: (currencyCode: string) => void;
   setManualLanguage: (langCode: string) => void;
@@ -186,6 +193,9 @@ const LocaleCurrencyContext = createContext<LocaleCurrencyContextValue>({
   currency: DEFAULT_CURRENCY,
   language: "FR",
   isManual: false,
+  theme: "light",
+  setTheme: () => {},
+  toggleTheme: () => {},
   setManualCountry: () => {},
   setManualCurrency: () => {},
   setManualLanguage: () => {},
@@ -205,6 +215,7 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
   const [currencyCode, setCurrencyCode] = useState<string>("XOF");
   const [language, setLanguage] = useState<string>("FR");
   const [isManual, setIsManual] = useState<boolean>(false);
+  const [theme, setThemeState] = useState<ThemeMode>("light");
 
   // Détecter toujours le pays automatiquement ; appliquer devise/langue auto UNIQUEMENT si mode manuel inactif
   const detectAutomatically = (applyCurrencyAndLang: boolean) => {
@@ -245,9 +256,37 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
     } catch {
       // ignore storage errors
     }
+    // Charger le thème Clair/Sombre persisté
+    try {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setThemeState(savedTheme);
+      }
+    } catch {
+      // ignore
+    }
     // Le pays est toujours détecté automatiquement, mais le choix manuel devise/langue reste prioritaire
     detectAutomatically(!manualLoaded);
   }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("dark", theme === "dark");
+    }
+  }, [theme]);
+
+  const setTheme = (nextTheme: ThemeMode) => {
+    setThemeState(nextTheme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleTheme = () => {
+    setTheme(theme === "dark" ? "light" : "dark");
+  };
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -337,6 +376,9 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
       currency,
       language,
       isManual,
+      theme,
+      setTheme,
+      toggleTheme,
       setManualCountry,
       setManualCurrency,
       setManualLanguage,
@@ -346,7 +388,42 @@ export const LocaleCurrencyProvider: React.FC<{ children: React.ReactNode }> = (
       formatPrice,
       t,
     };
-  }, [country, currency, language, isManual]);
+  }, [country, currency, language, isManual, theme]);
+
+  // Synchronisation automatique et complète du DOM (traduction + conversion de tous les prix FCFA)
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.body) return;
+    let rafId: number | null = null;
+    let isApplying = false;
+
+    const run = () => {
+      if (isApplying) return;
+      isApplying = true;
+      try {
+        applyDomLocaleAndCurrency(language, currency.code, value.formatPrice);
+      } finally {
+        isApplying = false;
+      }
+    };
+
+    run();
+
+    const observer = new MutationObserver(() => {
+      if (isApplying) return;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(run);
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [language, currency.code, value.formatPrice]);
 
   return (
     <LocaleCurrencyContext.Provider value={value}>

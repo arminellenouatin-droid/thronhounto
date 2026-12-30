@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { EnvolAfricaAd, EnvolAfricaAdCard } from "./EnvolAfricaAdCard";
 import {
   Heart,
   MessageCircle,
@@ -444,6 +445,16 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     { id: string; nom: string; responsable: string; responsableUserId?: string; ville: string; photo: string }[]
   >([]);
   const [followedTempleIds, setFollowedTempleIds] = useState<Set<string>>(new Set());
+  const [envolAds, setEnvolAds] = useState<EnvolAfricaAd[]>([]);
+
+  useEffect(() => {
+    fetch("/api/ads/envol?placement=togoun", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.ads)) setEnvolAds(data.ads);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -2317,6 +2328,14 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                           </div>
                         )}
                       </article>
+
+                      {/* DIFFUSION PUBLICITAIRE RÉGIE ENVOL AFRICA ADS (STYLE GOOGLE ADSENSE) */}
+                      {envolAds.length > 0 && (postIndex + 1) % 4 === 0 && (
+                        <EnvolAfricaAdCard
+                          ad={envolAds[Math.floor((postIndex + 1) / 4 - 1) % envolAds.length]}
+                          variant="togoun"
+                        />
+                      )}
 
                       {/* CARROUSELS INTERMÉDIAIRES ORCHESTRÉS TOUTES LES 6 PUBLICATIONS (ENTRE 5 ET 10 POSTS) */}
                       {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 0)) && (

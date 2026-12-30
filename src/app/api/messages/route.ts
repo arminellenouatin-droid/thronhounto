@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 
 export const dynamic = "force-dynamic";
 
@@ -250,17 +251,27 @@ export async function POST(request: Request) {
       }
     }
 
-    // Notification pour le destinataire si DM
+    // Notification pour le destinataire si DM (ou pour tous si groupe public)
     if (!isGroup && body.peerUserId) {
-      await queryNeon(
-        `INSERT INTO user_notifications (user_id, type, title, body, target_tab)
-         VALUES ($1, 'message', $2, $3, 'togoun')`,
-        [
-          String(body.peerUserId),
-          `Nouveau message de ${senderNom}`,
-          text ? text.slice(0, 120) : "Pièce jointe envoyée",
-        ]
-      ).catch(() => {});
+      await dispatchSiteNotification({
+        targetUserId: String(body.peerUserId),
+        excludeUserId: String(session.id),
+        type: "message",
+        title: `Nouveau message de ${senderNom}`,
+        body: text ? text.slice(0, 120) : "Pièce jointe envoyée",
+        targetTab: "togoun",
+        url: "/?tab=togoun",
+      }).catch(() => {});
+    } else if (publishedToFeed) {
+      await dispatchSiteNotification({
+        targetUserId: "all",
+        excludeUserId: String(session.id),
+        type: "group_message",
+        title: `Nouvelle activité de ${senderNom}`,
+        body: text ? text.slice(0, 120) : "Nouveau média partagé dans un groupe public.",
+        targetTab: "togoun",
+        url: "/?tab=togoun",
+      }).catch(() => {});
     }
 
     return NextResponse.json(

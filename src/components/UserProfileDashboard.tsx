@@ -36,7 +36,8 @@ import {
   Sliders,
   DollarSign,
   FileText,
-  Key
+  Key,
+  Menu
 } from "lucide-react";
 import { UserRole } from "@/app/page";
 import { LineageManagerConsole } from "./LineageManagerConsole";
@@ -79,6 +80,7 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
   const [activeTab, setActiveTab] = useState<"overview" | "lineage_tools" | "master_saas" | "profile" | "wallets" | "admin" | "security">(
     currentUser.role === "master_admin" ? "master_saas" : "overview"
   );
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   // Formulaire d'édition de profil
   const [editNom, setEditNom] = useState(currentUser.nom);
@@ -233,23 +235,155 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
             </div>
           </div>
 
-          {/* Boutons d'action rapides */}
-          <div className="flex items-center gap-2">
+          {/* Boutons d'action rapides : Menu profil (avec Déconnexion) + Fermer */}
+          <div className="flex items-center gap-2 relative">
             <button
               onClick={() => setActiveTab("profile")}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="hidden sm:flex px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors items-center gap-1.5 cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden sm:inline">Modifier profil</span>
+              <span>Modifier profil</span>
             </button>
 
             <button
+              type="button"
+              onClick={() => setProfileMenuOpen((v) => !v)}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 transition-colors cursor-pointer flex items-center gap-1.5"
+              title="Menu du profil"
+              aria-label="Ouvrir le menu du profil"
+            >
+              <Menu className="w-5 h-5" />
+              <span className="text-xs font-bold sm:hidden">Menu</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onClose}
               className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500 transition-colors cursor-pointer"
               title="Fermer l'espace de gestion"
+              aria-label="Fermer"
             >
               <X className="w-5 h-5" />
             </button>
+
+            {profileMenuOpen && (
+              <div className="absolute right-0 top-12 w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2 z-50 space-y-1 animate-in fade-in duration-150">
+                <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  Navigation du profil
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("overview");
+                    setProfileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                    activeTab === "overview" ? "bg-[#0A1628] text-white" : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Layers className="w-4 h-4" />
+                  <span>Vue d&apos;ensemble</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("profile");
+                    setProfileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                    activeTab === "profile" ? "bg-[#0A1628] text-white" : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <User className="w-4 h-4" />
+                  <span>Profil &amp; Identité</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("wallets");
+                    setProfileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                    activeTab === "wallets" ? "bg-[#0A1628] text-white" : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Wallet className="w-4 h-4" />
+                  <span>Portefeuilles &amp; Dîmes</span>
+                </button>
+                {currentUser.role === "master_admin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("master_saas");
+                      setProfileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                      activeTab === "master_saas" ? "bg-blue-600 text-white" : "text-[#0A1628] bg-blue-50 hover:bg-blue-100"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4" />
+                      Administration SaaS
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#0A1628] text-white text-[9px] font-black">MASTER</span>
+                  </button>
+                )}
+                {currentUser.role === "lineage_admin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("lineage_tools");
+                      setProfileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                      activeTab === "lineage_tools" ? "bg-blue-600 text-white" : "text-blue-900 bg-blue-50 hover:bg-blue-100"
+                    }`}
+                  >
+                    <Crown className="w-4 h-4" />
+                    <span>Console Maître de Lignée</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("admin");
+                    setProfileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                    activeTab === "admin" ? "bg-[#0A1628] text-white" : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Crown className="w-4 h-4 text-blue-600" />
+                  <span>Gestion du Rôle &amp; Outils</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("security");
+                    setProfileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer ${
+                    activeTab === "security" ? "bg-[#0A1628] text-white" : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>Sécurité &amp; Sessions</span>
+                </button>
+                <div className="pt-1.5 mt-1.5 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-white bg-[#090A0F] hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Déconnexion</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -258,8 +392,8 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
         {/* ==================================================================== */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
           
-          {/* NAVIGATION SIDEBAR GAUCHE */}
-          <aside className="w-full md:w-64 bg-white border-r border-slate-200 p-3 sm:p-4 flex flex-row md:flex-col justify-between overflow-x-auto md:overflow-y-auto flex-shrink-0 gap-1">
+          {/* NAVIGATION SIDEBAR GAUCHE (Desktop uniquement ; sur mobile tout est dans le bouton Menu à côté de Fermer) */}
+          <aside className="hidden md:flex md:w-64 bg-white border-r border-slate-200 p-4 flex-col justify-between overflow-y-auto flex-shrink-0 gap-1">
             <div className="flex md:flex-col gap-1 w-full">
               <div className="hidden md:block px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
                 Espace Personnel
@@ -380,10 +514,10 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
 
               <button
                 onClick={onLogout}
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-black bg-[#090A0F] text-white hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Changer de compte</span>
+                <span>Déconnexion</span>
               </button>
             </div>
           </aside>

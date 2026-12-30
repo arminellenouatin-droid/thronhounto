@@ -21,6 +21,11 @@ export interface SaasPricingConfig {
   nouyin_audio_download: number;
   nouyin_video_download: number;
   consultation_default_fee: number;
+  visitor_free_posts_limit: number;
+  visitor_month: number;
+  visitor_year: number;
+  visitor_video_year: number;
+  temple_grace_days: number;
 }
 
 export const DEFAULT_SAAS_PRICING: SaasPricingConfig = {
@@ -39,6 +44,11 @@ export const DEFAULT_SAAS_PRICING: SaasPricingConfig = {
   nouyin_audio_download: 1000,
   nouyin_video_download: 2000,
   consultation_default_fee: 10000,
+  visitor_free_posts_limit: 100,
+  visitor_month: 500,
+  visitor_year: 4000,
+  visitor_video_year: 10000,
+  temple_grace_days: 50,
 };
 
 const VALID_EXEMPT_FEES = new Set([

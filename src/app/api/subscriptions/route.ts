@@ -73,7 +73,7 @@ export async function GET() {
   try {
     await ensureSubscriptionColumns();
     const res = await queryNeon(
-      `SELECT subscription_plan, subscription_status, subscription_exempt, exempt_fees, subscription_expires_at, wallet_solde_fcfa
+      `SELECT subscription_plan, subscription_status, subscription_exempt, exempt_fees, subscription_expires_at, wallet_solde_fcfa, created_at, role
        FROM utilisateurs
        WHERE id::text = $1
        LIMIT 1`,
@@ -83,6 +83,24 @@ export async function GET() {
     const pricing = await getLiveSaasPricing();
     const exemptFees: string[] = Array.isArray(row?.exempt_fees) ? row.exempt_fees : [];
     const isExempt = isHardExempt || Boolean(row?.subscription_exempt) || exemptFees.includes("subscription");
+
+    // Compter les publications pour le quota visiteur (100 publications gratuites)
+    let visitorPostsCount = 0;
+    if (session.role === "visitor") {
+      const countRes = await queryNeon(
+        `SELECT COUNT(*)::int AS cnt FROM togoun_posts WHERE author_id = $1`,
+        [String(session.id)]
+      ).catch(() => ({ rows: [{ cnt: 0 }] }));
+      visitorPostsCount = Number(countRes.rows?.[0]?.cnt || 0);
+    }
+
+    // Calcul de la période de grâce de 50 jours pour les temples / lignées
+    const graceDays = Number(pricing.temple_grace_days || 50);
+    const createdAtDate = row?.created_at ? new Date(row.created_at) : new Date();
+    const graceEndsAt = new Date(createdAtDate.getTime() + graceDays * 24 * 60 * 60 * 1000);
+    const graceMsLeft = graceEndsAt.getTime() - Date.now();
+    const graceDaysRemaining = Math.max(0, Math.ceil(graceMsLeft / (24 * 60 * 60 * 1000)));
+    const isInGracePeriod = session.role === "lineage_admin" && graceDaysRemaining > 0;
 
     if (isExempt) {
       return NextResponse.json(
@@ -95,6 +113,12 @@ export async function GET() {
           exemptFees,
           pricing,
           expiresAt: null,
+          graceDaysRemaining: null,
+          graceEndsAt: null,
+          visitorPostsCount,
+          visitorFreePostsLimit: pricing.visitor_free_posts_limit,
+          canPublishVideo: true,
+          canStartLive: true,
           walletBalance: Number(row?.wallet_solde_fcfa || 0),
         },
         { headers: { "Cache-Control": "no-store, max-age=0" } }
@@ -104,17 +128,32 @@ export async function GET() {
     const expiresAt = row?.subscription_expires_at ? new Date(row.subscription_expires_at) : null;
     const isActive =
       row?.subscription_status === "active" && (!expiresAt || expiresAt.getTime() > Date.now());
+    const activePlan = isActive ? String(row.subscription_plan || "free") : "free";
+
+    const canPublishVideo =
+      session.role !== "visitor"
+        ? session.role !== "lineage_admin" || isActive || isInGracePeriod
+        : activePlan === "visitor_video_annual";
+    const canStartLive =
+      session.role !== "visitor" &&
+      (session.role !== "lineage_admin" || isActive || isInGracePeriod);
 
     return NextResponse.json(
       {
         success: true,
         authenticated: true,
-        plan: isActive ? row.subscription_plan : "free",
-        status: isActive ? "active" : "inactive",
+        plan: activePlan,
+        status: isActive ? "active" : isInGracePeriod ? "grace_period" : session.role === "lineage_admin" ? "grace_expired" : "inactive",
         isLifetimeExempt: false,
         exemptFees,
         pricing,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        graceDaysRemaining: session.role === "lineage_admin" ? graceDaysRemaining : null,
+        graceEndsAt: session.role === "lineage_admin" ? graceEndsAt.toISOString() : null,
+        visitorPostsCount,
+        visitorFreePostsLimit: pricing.visitor_free_posts_limit,
+        canPublishVideo,
+        canStartLive,
         walletBalance: Number(row?.wallet_solde_fcfa || 0),
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
@@ -197,20 +236,33 @@ export async function POST(request: Request) {
       });
     }
 
-    const planId = String(body.planId || "") as "Togounkpevi" | "Togoundaho" | "Assiata";
+    const planId = String(body.planId || "");
     const cycle = body.cycle === "annuel" ? "annuel" : "mensuel";
 
-    if (!PLAN_PRICES_XOF[planId]) {
-      return NextResponse.json({ success: false, error: "Formule d'abonnement invalide." }, { status: 400 });
-    }
-
-    const dynamicPrices: Record<"Togounkpevi" | "Togoundaho" | "Assiata", { mensuel: number; annuel: number }> = {
+    const dynamicPrices: Record<string, { mensuel?: number; annuel?: number; fixed?: number; durationDays?: number }> = {
       Togounkpevi: { mensuel: livePricing.togounkpevi_month, annuel: livePricing.togounkpevi_year },
       Togoundaho: { mensuel: livePricing.togoundaho_month, annuel: livePricing.togoundaho_year },
       Assiata: { mensuel: livePricing.assiata_month, annuel: livePricing.assiata_year },
+      visitor_monthly: { fixed: livePricing.visitor_month, durationDays: 30 },
+      visitor_annual: { fixed: livePricing.visitor_year, durationDays: 365 },
+      visitor_video_annual: { fixed: livePricing.visitor_video_year, durationDays: 365 },
     };
 
-    const priceXof = dynamicPrices[planId][cycle];
+    const planConfig = dynamicPrices[planId];
+    if (!planConfig) {
+      return NextResponse.json({ success: false, error: "Formule d'abonnement invalide." }, { status: 400 });
+    }
+
+    const priceXof =
+      typeof planConfig.fixed === "number"
+        ? planConfig.fixed
+        : Number(planConfig[cycle] || 0);
+    const durationDays =
+      typeof planConfig.durationDays === "number"
+        ? planConfig.durationDays
+        : cycle === "annuel"
+        ? 365
+        : 30;
     const userRes = await queryNeon(
       `SELECT wallet_solde_fcfa, subscription_exempt, exempt_fees FROM utilisateurs WHERE id::text = $1 LIMIT 1`,
       [String(session.id)]
@@ -238,7 +290,6 @@ export async function POST(request: Request) {
     }
 
     const nextBal = currentBal - priceXof;
-    const durationDays = cycle === "annuel" ? 365 : 30;
     const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
 
     await queryNeon(

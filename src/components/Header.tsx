@@ -37,6 +37,8 @@ import {
   ShoppingBag,
   GitFork,
   Wrench,
+  Sun,
+  Moon,
 } from "lucide-react";
 import {
   SUPPORTED_COUNTRIES,
@@ -138,6 +140,8 @@ export const Header: React.FC<HeaderProps> = ({
     currency,
     language,
     isManual,
+    theme,
+    setTheme,
     setManualPreferences,
     resetToAuto,
     formatPrice,
@@ -388,6 +392,39 @@ export const Header: React.FC<HeaderProps> = ({
                           {l.label}
                         </button>
                       ))}
+                    </div>
+                  </div>
+
+                  {/* Choix du Thème : Mode Clair / Mode Sombre */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Thème d&apos;affichage
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTheme("light")}
+                        className={`px-2.5 py-1.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                          theme === "light"
+                            ? "bg-blue-600 text-white"
+                            : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        <Sun className="w-3.5 h-3.5" />
+                        <span>Mode clair</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTheme("dark")}
+                        className={`px-2.5 py-1.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                          theme === "dark"
+                            ? "bg-blue-600 text-white"
+                            : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        <Moon className="w-3.5 h-3.5" />
+                        <span>Mode sombre</span>
+                      </button>
                     </div>
                   </div>
 

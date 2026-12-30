@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 
 export const dynamic = "force-dynamic";
 
@@ -136,6 +137,17 @@ export async function POST(request: Request) {
           caption || "Moment partagé sur Togoun thronton",
         ]
       );
+
+      await dispatchSiteNotification({
+        targetUserId: "all",
+        excludeUserId: String(session.id),
+        type: "story",
+        title: `Nouvelle Story de ${session.prenom} ${session.nom}`,
+        body: caption || "Découvrez la nouvelle Story sur Togoun thronton.",
+        targetTab: "togoun",
+        url: "/?tab=togoun",
+      }).catch(() => {});
+
       return NextResponse.json(
         {
           success: true,
