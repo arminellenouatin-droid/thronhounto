@@ -15,6 +15,7 @@ import { LandingPage } from "@/components/LandingPage";
 import { RegistrationModal } from "@/components/RegistrationModal";
 import { LoginModal } from "@/components/LoginModal";
 import { GoogleOneTapAndPush } from "@/components/GoogleOneTapAndPush";
+import { SubscriptionPaywallModal } from "@/components/SubscriptionPaywallModal";
 import { LivesAgora } from "@/components/LivesAgora";
 import {
   MasterAdminDashboard,
@@ -1165,6 +1166,12 @@ export default function Home() {
       <GoogleOneTapAndPush
         currentUser={currentUser}
         onGoogleLoginSuccess={handleLoginSuccess}
+      />
+
+      {/* 11. MODALE D'ACTIVATION DE DROITS & PAIEMENT MONEROO / WALLET */}
+      <SubscriptionPaywallModal
+        currentUserRole={currentUser?.role}
+        onBalanceUpdate={handleBalanceUpdate}
       />
     </main>
   );

@@ -23,6 +23,7 @@ import {
 import { SUBSCRIPTION_PLANS, SubscriptionPlan } from "@/lib/data";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { useLocaleCurrency } from "@/lib/localeCurrency";
+import { openPaywallModal } from "./SubscriptionPaywallModal";
 
 interface Transaction {
   id: string;
@@ -81,11 +82,39 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
           setNextBillingDate("Exonéré à vie (0 F)");
         } else if (data.expiresAt) {
           setNextBillingDate(new Date(data.expiresAt).toLocaleDateString("fr-FR"));
+        } else if (data.status === "grace_period" && typeof data.graceDaysRemaining === "number") {
+          setNextBillingDate(`Période de grâce : ${data.graceDaysRemaining} j restants`);
         } else {
           setNextBillingDate("Aucun abonnement actif");
         }
       })
       .catch(() => {});
+
+    // Vérification automatique au retour d'un paiement Moneroo (?moneroo_return=1&paymentId=...)
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const monerooPaymentId = sp.get("paymentId") || sp.get("payment_id");
+      if (monerooPaymentId) {
+        fetch(`/api/payments/moneroo/verify?paymentId=${encodeURIComponent(monerooPaymentId)}`, {
+          cache: "no-store",
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((vData) => {
+            if (!active || !vData?.success) return;
+            if (vData.settled) {
+              if (typeof vData.soldeApresFCFA === "number") {
+                setBalance(vData.soldeApresFCFA);
+                onBalanceUpdate?.(vData.soldeApresFCFA);
+              }
+              setPaymentSuccessNotice(
+                `Paiement Moneroo confirmé (${Number(vData.amount || 0).toLocaleString("fr-FR")} F CFA) !`
+              );
+              setTimeout(() => setPaymentSuccessNotice(null), 6000);
+            }
+          })
+          .catch(() => {});
+      }
+    }
     return () => {
       active = false;
     };
@@ -121,43 +150,36 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
   // Grand livre (Ledger immuable — alimenté par les transactions réelles /api/wallet)
   const [ledger, setLedger] = useState<Transaction[]>([]);
 
-  // Exécution du Rechargement Kkiapay
-  const handleExecuteKkiapayRecharge = (e: React.FormEvent) => {
+  // Exécution du Rechargement sécurisé via Moneroo (Mobile Money & Carte bancaire)
+  const handleExecuteKkiapayRecharge = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (rechargeAmount < 500) {
-      alert("Le montant minimum de rechargement est de 500 F CFA.");
+    if (rechargeAmount < 100) {
+      alert("Le montant minimum de rechargement est de 100 F CFA.");
       return;
     }
 
     setIsProcessingKkiapay(true);
-
-    setTimeout(() => {
-      const newBal = balance + rechargeAmount;
-      const ref = `KKIA-${Date.now().toString().slice(-6)}`;
-
-      const newTx: Transaction = {
-        id: `tx-${Date.now()}`,
-        reference: ref,
-        date: "À l'instant",
-        type: "recharge",
-        label: `Recharge via Kkiapay (${momoOperator} ${momoPhone})`,
-        montantBrut: rechargeAmount,
-        commission8pct: 0,
-        montantNet: rechargeAmount,
-        soldeApres: newBal,
-        statut: "succes",
-      };
-
-      setBalance(newBal);
-      setLedger([newTx, ...ledger]);
-      if (onBalanceUpdate) onBalanceUpdate(newBal);
-
+    try {
+      const res = await fetch("/api/payments/moneroo/initialize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: rechargeAmount,
+          purpose: "wallet_recharge",
+          description: `Recharge Wallet THRON HOUNTO (${rechargeAmount.toLocaleString("fr-FR")} F CFA)`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.checkoutUrl) {
+        setWithdrawNotice(data?.error || "Impossible d'initialiser le paiement Moneroo.");
+        setIsProcessingKkiapay(false);
+        return;
+      }
+      window.location.href = data.checkoutUrl;
+    } catch {
+      setWithdrawNotice("Erreur réseau lors de la connexion à Moneroo.");
       setIsProcessingKkiapay(false);
-      setRechargeModalOpen(false);
-      setPaymentSuccessNotice(`Recharge réussie de ${rechargeAmount.toLocaleString("fr-FR")} F CFA sur votre Wallet ! Référence : ${ref}`);
-
-      setTimeout(() => setPaymentSuccessNotice(null), 5000);
-    }, 1500);
+    }
   };
 
   // Exécution de la demande de Retrait (reliée à POST /api/wallet)
@@ -224,7 +246,10 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
 
     const cost = billingCycle === "mensuel" ? plan.prixMoisFCFA : plan.prixAnFCFA;
     if (balance < cost) {
-      setWithdrawNotice(`Solde insuffisant (${formatPrice(balance)}). Rechargez au moins ${formatPrice(cost)}.`);
+      openPaywallModal({
+        code: "SUBSCRIPTION_PAYMENT_REQUIRED",
+        message: `Votre solde Wallet (${formatPrice(balance)}) est insuffisant pour la formule ${plan.nom} (${formatPrice(cost)}). Réglez directement via Moneroo pour activer vos droits immédiatement.`,
+      });
       return;
     }
 

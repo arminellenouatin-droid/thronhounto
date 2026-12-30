@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { EnvolAfricaAd, EnvolAfricaAdCard } from "./EnvolAfricaAdCard";
+import { openPaywallModal } from "./SubscriptionPaywallModal";
 import {
   Heart,
   MessageCircle,
@@ -154,11 +155,30 @@ const REACTIONS_MAP: Record<ReactionType, { label: string; symbol: string }> = {
 interface TogounAutoPlayVideoProps {
   src: string;
   poster?: string;
+  postId?: string;
+  viewsCount?: number;
+  onViewIncrement?: (newCount: number) => void;
 }
 
-const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }) => {
+const formatVideoTime = (seconds: number): string => {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+};
+
+const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({
+  src,
+  poster,
+  postId,
+  viewsCount = 1,
+  onViewIncrement,
+}) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isMuted, setIsMuted] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const viewRecordedRef = useRef(false);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -174,6 +194,21 @@ const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }
             setIsMuted(true);
             el.play().catch(() => {});
           });
+          if (!viewRecordedRef.current && postId) {
+            viewRecordedRef.current = true;
+            fetch("/api/posts", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ postId }),
+            })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((d) => {
+                if (d?.success && typeof d.viewsCount === "number") {
+                  onViewIncrement?.(d.viewsCount);
+                }
+              })
+              .catch(() => {});
+          }
         } else {
           el.pause();
         }
@@ -186,7 +221,7 @@ const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }
       observer.disconnect();
       el.pause();
     };
-  }, [src]);
+  }, [src, postId]);
 
   const toggleMute = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -200,6 +235,8 @@ const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }
     }
   };
 
+  const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
   return (
     <div className="relative bg-black">
       <video
@@ -210,8 +247,19 @@ const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }
         loop
         playsInline
         preload="metadata"
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
         className="w-full max-h-[540px] bg-black object-contain"
       />
+      <div className="absolute bottom-3 left-3 z-20 flex items-center gap-2 pointer-events-none">
+        <span className="px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-mono font-bold border border-white/15 backdrop-blur-sm">
+          {formatVideoTime(currentTime)} / {formatVideoTime(duration)}
+        </span>
+        <span className="px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-semibold border border-white/15 backdrop-blur-sm inline-flex items-center gap-1">
+          <Eye className="w-3 h-3 text-blue-400" />
+          <span>{viewsCount}</span>
+        </span>
+      </div>
       <button
         type="button"
         onClick={toggleMute}
@@ -220,6 +268,9 @@ const TogounAutoPlayVideo: React.FC<TogounAutoPlayVideoProps> = ({ src, poster }
       >
         {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
       </button>
+      <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20">
+        <div className="h-full bg-blue-500 transition-all duration-150" style={{ width: `${progressPct}%` }} />
+      </div>
     </div>
   );
 };
@@ -307,7 +358,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     reactions: { like: 0, love: 0, solidarity: 0, wow: 0 },
     comments: [],
     sharesCount: 0,
-    viewsCount: 1,
+    viewsCount: Number(row.views_count || 1),
   });
 
   // Chargement initial + mise à jour automatique toutes les 20s et au retour sur l'onglet
@@ -888,7 +939,14 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
-        showToast(data?.error || "Impossible d'enregistrer la publication. Réessayez.");
+        if (res.status === 402 || res.status === 403) {
+          openPaywallModal({
+            code: data?.code,
+            message: data?.error || "Un abonnement est requis pour finaliser cette publication.",
+          });
+        } else {
+          showToast(data?.error || "Impossible d'enregistrer la publication. Réessayez.");
+        }
         setIsPublishingPost(false);
         return;
       }
@@ -2023,6 +2081,13 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                             <TogounAutoPlayVideo
                               src={post.videoUrl}
                               poster={post.videoPoster}
+                              postId={post.id}
+                              viewsCount={post.viewsCount}
+                              onViewIncrement={(nextCount) =>
+                                setPosts((prev) =>
+                                  prev.map((p) => (p.id === post.id ? { ...p, viewsCount: nextCount } : p))
+                                )
+                              }
                             />
                           </div>
                         )}
@@ -2099,7 +2164,10 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                               {post.comments.length} commentaire(s)
                             </button>
                             <span>{post.sharesCount} partage(s)</span>
-                            <span className="hidden sm:inline">{post.viewsCount} vues</span>
+                            <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                              <Eye className="w-3.5 h-3.5 text-blue-600" />
+                              <span>{post.viewsCount} vue{post.viewsCount > 1 ? "s" : ""}</span>
+                            </span>
                           </div>
                         </div>
 

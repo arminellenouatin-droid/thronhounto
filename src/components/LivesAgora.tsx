@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { openPaywallModal } from "./SubscriptionPaywallModal";
 import {
   Heart,
   Share2,
@@ -255,6 +256,16 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok && (res.status === 402 || res.status === 403)) {
+        setAgoraStatus("idle");
+        openPaywallModal({
+          code: data?.code,
+          message:
+            data?.error ||
+            "Un droit ou un abonnement actif est requis pour lancer un Live.",
+        });
+        return;
+      }
       if (res.ok && data?.success) {
         createdLiveId = data.id || createdLiveId;
         ch = data.channelName || ch;

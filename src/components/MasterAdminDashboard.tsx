@@ -16,7 +16,7 @@ import {
   Lock,
   Unlock,
 } from "lucide-react";
-import type { SaasPricingConfig } from "@/app/api/admin/saas/route";
+import type { SaasPricingConfig } from "@/lib/saasPricing";
 
 interface AdminUserRow {
   id: string;

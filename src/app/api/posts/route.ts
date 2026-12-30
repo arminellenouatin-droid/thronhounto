@@ -26,9 +26,11 @@ async function ensurePostsTable() {
         bg_gradient VARCHAR(120),
         image_url TEXT,
         video_url TEXT,
+        views_count INTEGER DEFAULT 1,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await queryNeon(`ALTER TABLE togoun_posts ADD COLUMN IF NOT EXISTS views_count INTEGER DEFAULT 1`).catch(() => {});
     postsTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensurePostsTable:", err?.message || err);
@@ -73,7 +75,8 @@ export async function GET(request: Request) {
               COALESCE(NULLIF(u.photo_url, ''), p.author_photo) AS author_photo,
               u.sexe AS author_sexe,
               p.lignee, p.audience,
-              p.content, p.location, p.bg_gradient, p.image_url, p.video_url, p.created_at
+              p.content, p.location, p.bg_gradient, p.image_url, p.video_url,
+              COALESCE(p.views_count, 1) AS views_count, p.created_at
        FROM togoun_posts p
        LEFT JOIN utilisateurs u ON u.id::text = p.author_id
        WHERE ${conditions.join(" AND ")}
@@ -268,5 +271,25 @@ export async function POST(request: Request) {
       { success: false, error: "Impossible d'enregistrer la publication." },
       { status: 500 }
     );
+  }
+}
+
+export async function PATCH(request: Request) {
+  if (!isDatabaseConfigured) return NextResponse.json({ success: true });
+  try {
+    await ensurePostsTable();
+    const body = await request.json().catch(() => ({}));
+    const postId = String(body.postId || "").trim();
+    if (!postId) return NextResponse.json({ success: false }, { status: 400 });
+    const res = await queryNeon(
+      `UPDATE togoun_posts SET views_count = COALESCE(views_count, 1) + 1 WHERE id::text = $1 RETURNING views_count`,
+      [postId]
+    );
+    return NextResponse.json({
+      success: true,
+      viewsCount: Number(res.rows?.[0]?.views_count || 1),
+    });
+  } catch {
+    return NextResponse.json({ success: true });
   }
 }

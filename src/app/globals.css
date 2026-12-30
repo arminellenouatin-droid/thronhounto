@@ -138,9 +138,14 @@ html.dark main {
 }
 
 html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
 html.dark .bg-\[\#F8FAFC\],
 html.dark .bg-slate-50,
-html.dark .bg-slate-50\/80 {
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/95 {
   background-color: #0f172a !important;
   color: #f8fafc !important;
 }

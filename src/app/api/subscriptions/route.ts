@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { getLiveSaasPricing } from "@/app/api/admin/saas/route";
+import { getLiveSaasPricing } from "@/lib/saasPricing";
 
 export const dynamic = "force-dynamic";
 
