@@ -15,6 +15,9 @@ import {
   X,
   Lock,
   Unlock,
+  KeyRound,
+  Copy,
+  Smartphone,
 } from "lucide-react";
 import type { SaasPricingConfig } from "@/lib/saasPricing";
 
@@ -61,6 +64,11 @@ const PRICING_FIELDS: { key: keyof SaasPricingConfig; label: string; unit: strin
   { key: "nouyin_audio_download", label: "Nouyin Téléchargement Audio", unit: "F CFA", group: "Nouyin & Services" },
   { key: "nouyin_video_download", label: "Nouyin Téléchargement Vidéo", unit: "F CFA", group: "Nouyin & Services" },
   { key: "consultation_default_fee", label: "Offrande Consultation par défaut", unit: "F CFA", group: "Nouyin & Services" },
+  { key: "visitor_free_posts_limit", label: "Quota publications gratuites Visiteur", unit: "posts", group: "Visiteurs & Grâce Temples" },
+  { key: "visitor_month", label: "Pass Visiteur (Mensuel Texte/Photo)", unit: "F CFA", group: "Visiteurs & Grâce Temples" },
+  { key: "visitor_year", label: "Pass Visiteur (Annuel Texte/Photo)", unit: "F CFA", group: "Visiteurs & Grâce Temples" },
+  { key: "visitor_video_year", label: "Pass Visiteur Vidéo (Annuel)", unit: "F CFA", group: "Visiteurs & Grâce Temples" },
+  { key: "temple_grace_days", label: "Période de grâce nouveaux Temples", unit: "jours", group: "Visiteurs & Grâce Temples" },
 ];
 
 export const MasterAdminDashboard: React.FC = () => {
@@ -85,6 +93,16 @@ export const MasterAdminDashboard: React.FC = () => {
   const [broadcastBody, setBroadcastBody] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  // État Step-Up 2FA Google Authenticator (TOTP RFC 6238)
+  const [twoFaLoading, setTwoFaLoading] = useState(true);
+  const [twoFaEnabled, setTwoFaEnabled] = useState(false);
+  const [twoFaVerified, setTwoFaVerified] = useState(false);
+  const [twoFaCode, setTwoFaCode] = useState("");
+  const [twoFaError, setTwoFaError] = useState<string | null>(null);
+  const [twoFaSubmitting, setTwoFaSubmitting] = useState(false);
+  const [setupData, setSetupData] = useState<{ manualKey: string; otpauthUri: string; accountName: string } | null>(null);
+  const [recoveryCodesOnce, setRecoveryCodesOnce] = useState<string[] | null>(null);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
@@ -95,6 +113,10 @@ export const MasterAdminDashboard: React.FC = () => {
     try {
       const res = await fetch("/api/admin/saas", { cache: "no-store" });
       const data = await res.json();
+      if (res.status === 403 && data?.requires2fa) {
+        setTwoFaVerified(false);
+        return;
+      }
       if (res.ok && data?.success) {
         setPricing(data.pricing);
         setUsers(data.users || []);
@@ -109,9 +131,125 @@ export const MasterAdminDashboard: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    loadAdminData();
+  const check2faStatus = useCallback(async () => {
+    setTwoFaLoading(true);
+    try {
+      const res = await fetch("/api/admin/2fa", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        setTwoFaEnabled(Boolean(data.enabled));
+        setTwoFaVerified(Boolean(data.verified));
+        if (data.verified) {
+          await loadAdminData();
+        } else {
+          setLoading(false);
+        }
+      } else {
+        setLoading(false);
+      }
+    } catch {
+      setLoading(false);
+    } finally {
+      setTwoFaLoading(false);
+    }
   }, [loadAdminData]);
+
+  useEffect(() => {
+    check2faStatus();
+  }, [check2faStatus]);
+
+  const handleStart2faSetup = async () => {
+    setTwoFaError(null);
+    setTwoFaSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "setup" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setTwoFaError(data?.error || "Impossible de démarrer la configuration.");
+        return;
+      }
+      setSetupData({
+        manualKey: data.manualKey,
+        otpauthUri: data.otpauthUri,
+        accountName: data.accountName,
+      });
+    } catch {
+      setTwoFaError("Erreur réseau.");
+    } finally {
+      setTwoFaSubmitting(false);
+    }
+  };
+
+  const handleConfirm2faSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTwoFaError(null);
+    setTwoFaSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "confirm_setup", code: twoFaCode.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setTwoFaError(data?.error || "Code invalide.");
+        return;
+      }
+      setTwoFaEnabled(true);
+      setTwoFaVerified(true);
+      setTwoFaCode("");
+      setSetupData(null);
+      if (Array.isArray(data.recoveryCodes)) {
+        setRecoveryCodesOnce(data.recoveryCodes);
+      }
+      await loadAdminData();
+    } catch {
+      setTwoFaError("Erreur réseau.");
+    } finally {
+      setTwoFaSubmitting(false);
+    }
+  };
+
+  const handleVerify2faCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTwoFaError(null);
+    setTwoFaSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", code: twoFaCode.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setTwoFaError(data?.error || "Code Google Authenticator invalide.");
+        return;
+      }
+      setTwoFaVerified(true);
+      setTwoFaCode("");
+      showToast(data.message || "Console Master SaaS déverrouillée (30 min).");
+      await loadAdminData();
+    } catch {
+      setTwoFaError("Erreur réseau.");
+    } finally {
+      setTwoFaSubmitting(false);
+    }
+  };
+
+  const handleLock2fa = async () => {
+    await fetch("/api/admin/2fa", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "lock" }),
+    }).catch(() => {});
+    setTwoFaVerified(false);
+    setPricing(null);
+    setUsers([]);
+  };
 
   const handleSavePricing = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,6 +376,151 @@ export const MasterAdminDashboard: React.FC = () => {
     return `${u.prenom} ${u.nom} ${u.email} ${u.templeNom} ${u.role}`.toLowerCase().includes(q);
   });
 
+  if (twoFaLoading) {
+    return (
+      <div className="p-8 text-center text-xs text-slate-500">
+        Vérification de la sécurité Google Authenticator (2FA)...
+      </div>
+    );
+  }
+
+  // ÉCRAN STEP-UP 2FA (GOOGLE AUTHENTICATOR) OBLIGATOIRE POUR LA PARTIE GESTION DU SAAS
+  if (!twoFaVerified) {
+    return (
+      <div className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden font-sans">
+        <div className="bg-[#0A1628] text-white p-5 space-y-1.5">
+          <div className="flex items-center gap-2 text-blue-400 text-[11px] font-black uppercase tracking-wider">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Protection Step-Up 2FA • Google Authenticator</span>
+          </div>
+          <h3 className="font-serif text-lg font-bold">
+            {twoFaEnabled
+              ? "Déverrouiller l'Administration SaaS"
+              : "Activer Google Authenticator (2FA)"}
+          </h3>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            {twoFaEnabled
+              ? "Votre compte Hounnon Sèmèvo reste connecté normalement. Saisissez le code à 6 chiffres de Google Authenticator pour accéder à la gestion du SaaS (session 30 min)."
+              : "Pour sécuriser la console d'administration SaaS, associez votre application Google Authenticator avant d'accéder aux réglages globaux."}
+          </p>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {twoFaError && (
+            <div className="p-3 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+              {twoFaError}
+            </div>
+          )}
+
+          {!twoFaEnabled ? (
+            !setupData ? (
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-slate-700 space-y-1.5">
+                  <p className="font-bold text-[#0A1628] flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4 text-blue-600" />
+                    Prérequis sur votre téléphone
+                  </p>
+                  <p>
+                    Installez <strong>Google Authenticator</strong> (Play Store / App Store), puis cliquez ci-dessous pour générer votre clé secrète chiffrée.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={twoFaSubmitting}
+                  onClick={handleStart2faSetup}
+                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
+                >
+                  {twoFaSubmitting ? "Génération en cours..." : "Générer ma clé Google Authenticator"}
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleConfirm2faSetup} className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                  <p className="font-bold text-[#0A1628]">
+                    Étape 1 : Ajoutez cette clé dans Google Authenticator
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Dans Google Authenticator, touchez <strong>+</strong> → <strong>Saisir une clé de configuration</strong> (Type : Basé sur l&apos;heure) :
+                  </p>
+                  <div className="p-3 rounded-xl bg-[#0A1628] text-blue-300 font-mono text-xs tracking-wider break-all flex items-center justify-between gap-2">
+                    <span>{setupData.manualKey}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(setupData.manualKey.replace(/\s+/g, ""));
+                        showToast("Clé copiée dans le presse-papiers !");
+                      }}
+                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white flex-shrink-0 cursor-pointer"
+                      title="Copier la clé"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <a
+                    href={setupData.otpauthUri}
+                    className="block w-full text-center py-2 rounded-xl bg-white border border-blue-300 text-blue-700 font-bold text-[11px] hover:bg-blue-50"
+                  >
+                    Ouvrir directement dans Google Authenticator (mobile)
+                  </a>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0A1628] mb-1">
+                    Étape 2 : Saisissez le code à 6 chiffres affiché
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={twoFaCode}
+                    onChange={(e) => setTwoFaCode(e.target.value)}
+                    placeholder="000 000"
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-center font-mono text-lg font-black tracking-[0.35em] focus:outline-none focus:border-blue-600"
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={twoFaSubmitting || twoFaCode.replace(/\s+/g, "").length < 6}
+                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs cursor-pointer"
+                >
+                  {twoFaSubmitting ? "Vérification..." : "Activer Google Authenticator et ouvrir la console"}
+                </button>
+              </form>
+            )
+          ) : (
+            <form onSubmit={handleVerify2faCode} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#0A1628] mb-1.5 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Code Google Authenticator (6 chiffres) ou code de secours</span>
+                </label>
+                <input
+                  type="text"
+                  autoComplete="one-time-code"
+                  maxLength={12}
+                  value={twoFaCode}
+                  onChange={(e) => setTwoFaCode(e.target.value)}
+                  placeholder="123456"
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-center font-mono text-xl font-black tracking-[0.3em] focus:outline-none focus:border-blue-600"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={twoFaSubmitting || twoFaCode.trim().length < 6}
+                className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs cursor-pointer"
+              >
+                {twoFaSubmitting ? "Vérification..." : "Déverrouiller l'administration SaaS"}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="p-8 text-center text-xs text-slate-500">
@@ -248,6 +531,52 @@ export const MasterAdminDashboard: React.FC = () => {
 
   return (
     <div className="space-y-5 font-sans">
+      {/* Bandeau de sécurité 2FA actif + bouton Verrouiller */}
+      <div className="p-3 rounded-2xl bg-[#0A1628] text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="flex items-center gap-2 font-bold">
+          <ShieldCheck className="w-4 h-4 text-blue-400" />
+          Session Master SaaS protégée par Google Authenticator (2FA active • 30 min)
+        </span>
+        <button
+          type="button"
+          onClick={handleLock2fa}
+          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Lock className="w-3.5 h-3.5 text-blue-300" />
+          <span>Verrouiller 2FA</span>
+        </button>
+      </div>
+
+      {/* Affichage unique des 8 codes de secours après première activation */}
+      {recoveryCodesOnce && (
+        <div className="p-4 rounded-2xl bg-blue-50 border-2 border-blue-600 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-black text-[#0A1628]">
+              Conservez ces 8 codes de secours (affichage unique)
+            </h4>
+            <button
+              type="button"
+              onClick={() => setRecoveryCodesOnce(null)}
+              className="px-2.5 py-1 rounded-lg bg-[#0A1628] text-white text-[11px] font-bold cursor-pointer"
+            >
+              J&apos;ai sauvegardé
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-700">
+            En cas de perte de votre téléphone, chacun de ces codes permet de déverrouiller la console SaaS une seule fois :
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {recoveryCodesOnce.map((rc) => (
+              <code
+                key={rc}
+                className="px-2.5 py-1.5 rounded-lg bg-white border border-blue-200 font-mono font-bold text-center text-[#0A1628]"
+              >
+                {rc}
+              </code>
+            ))}
+          </div>
+        </div>
+      )}
       {toastMsg && (
         <div className="p-3 rounded-xl bg-[#0A1628] text-white text-xs font-bold flex items-center gap-2 shadow-lg">
           <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />

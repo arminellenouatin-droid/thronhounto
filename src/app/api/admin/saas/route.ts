@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { resolveUserPhoto } from "@/lib/avatar";
 import { DEFAULT_SAAS_PRICING, getLiveSaasPricing, SaasPricingConfig } from "@/lib/saasPricing";
+import { hasValidAdmin2faSession } from "@/lib/totp";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,19 @@ export async function GET() {
   if (!session || session.role !== "master_admin") {
     return NextResponse.json(
       { success: false, error: "Accès réservé exclusivement à l'administrateur Master du SaaS." },
+      { status: 403 }
+    );
+  }
+
+  // Step-Up 2FA obligatoire (Google Authenticator) pour accéder à l'administration SaaS
+  const has2fa = await hasValidAdmin2faSession(String(session.id));
+  if (!has2fa) {
+    return NextResponse.json(
+      {
+        success: false,
+        requires2fa: true,
+        error: "Vérification Google Authenticator (2FA) requise pour accéder à la gestion du SaaS.",
+      },
       { status: 403 }
     );
   }
@@ -132,6 +146,17 @@ export async function POST(request: Request) {
     if (!session || session.role !== "master_admin") {
       return NextResponse.json(
         { success: false, error: "Action réservée exclusivement au Master Admin du SaaS." },
+        { status: 403 }
+      );
+    }
+    const has2fa = await hasValidAdmin2faSession(String(session.id));
+    if (!has2fa) {
+      return NextResponse.json(
+        {
+          success: false,
+          requires2fa: true,
+          error: "Vérification Google Authenticator (2FA) requise pour cette action d'administration.",
+        },
         { status: 403 }
       );
     }
