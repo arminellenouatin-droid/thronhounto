@@ -497,6 +497,9 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   >([]);
   const [followedTempleIds, setFollowedTempleIds] = useState<Set<string>>(new Set());
   const [envolAds, setEnvolAds] = useState<EnvolAfricaAd[]>([]);
+  const [boostedShowcase, setBoostedShowcase] = useState<
+    { id: string; source: "thronhi" | "nouyin"; title: string; subtitle: string; imageUrl?: string; videoUrl?: string; priceLabel: string; href: string }[]
+  >([]);
 
   useEffect(() => {
     fetch("/api/ads/envol?placement=togoun", { cache: "no-store" })
@@ -505,6 +508,45 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
         if (data?.success && Array.isArray(data.ads)) setEnvolAds(data.ads);
       })
       .catch(() => {});
+
+    Promise.all([
+      fetch("/api/marketplace", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/nouyin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([mData, nData]) => {
+      const items: { id: string; source: "thronhi" | "nouyin"; title: string; subtitle: string; imageUrl?: string; videoUrl?: string; priceLabel: string; href: string }[] = [];
+      if (mData?.success && Array.isArray(mData.products)) {
+        mData.products
+          .filter((p: any) => p.isBoosted)
+          .forEach((p: any) => {
+            items.push({
+              id: `thronhi-${p.id}`,
+              source: "thronhi",
+              title: p.titre,
+              subtitle: p.vendeurNom || "Thronhi",
+              imageUrl: p.imageUrl,
+              priceLabel: `${Number(p.prixFCFA || 0).toLocaleString("fr-FR")} F CFA`,
+              href: "/?tab=thronhi",
+            });
+          });
+      }
+      if (nData?.success && Array.isArray(nData.medias)) {
+        nData.medias
+          .filter((m: any) => m.isBoosted)
+          .forEach((m: any) => {
+            items.push({
+              id: `nouyin-${m.id}`,
+              source: "nouyin",
+              title: m.titre,
+              subtitle: m.intervenant || "Nouyin thronton",
+              imageUrl: m.imageUrl,
+              videoUrl: m.type === "video" ? m.mediaUrl : undefined,
+              priceLabel: m.type === "video" ? "Vidéo Nouyin" : "Audio MP3 Nouyin",
+              href: "/?tab=nouyin",
+            });
+          });
+      }
+      setBoostedShowcase(items);
+    });
   }, []);
 
   useEffect(() => {
@@ -2545,25 +2587,66 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         </section>
                       )}
 
-                      {((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 3) && (
-                        <section className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
-                              Thronhi • Produits Boostés
-                            </span>
-                            <h3 className="text-sm font-extrabold text-[#0A1628]">
-                              Vitrine des produits boostés de la communauté
-                            </h3>
-                            <p className="text-xs text-slate-500">
-                              Publiez et boostez vos articles sur Thronhi pour qu&apos;ils s&apos;affichent dans ce carrousel.
-                            </p>
+                      {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 3) ||
+                        (boostedShowcase.length > 0 && visiblePosts.length < 6 && postIndex === Math.min(2, visiblePosts.length - 1))) && (
+                        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-wider text-blue-600">
+                                Thronhi &amp; Nouyin • Boostés ★
+                              </span>
+                              <h3 className="text-sm font-extrabold text-[#0A1628]">
+                                Produits &amp; Médias mis en avant
+                              </h3>
+                            </div>
+                            <a
+                              href="/?tab=thronhi"
+                              className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold whitespace-nowrap"
+                            >
+                              Voir Thronhi
+                            </a>
                           </div>
-                          <a
-                            href="/?tab=thronhi"
-                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap text-center"
-                          >
-                            Voir Thronhi
-                          </a>
+                          {boostedShowcase.length === 0 ? (
+                            <p className="text-xs text-slate-500">
+                              Publiez et boostez vos articles sur Thronhi ou vos médias sur Nouyin pour qu&apos;ils s&apos;affichent ici.
+                            </p>
+                          ) : (
+                            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                              {boostedShowcase.map((item) => (
+                                <a
+                                  key={item.id}
+                                  href={item.href}
+                                  className="min-w-[200px] max-w-[200px] snap-start rounded-2xl border border-slate-200 hover:border-blue-500 bg-slate-50 overflow-hidden flex flex-col justify-between transition-all"
+                                >
+                                  <div className="relative h-28 bg-[#0A1628] overflow-hidden">
+                                    {item.videoUrl && (!item.imageUrl || item.imageUrl.includes("images.unsplash.com")) ? (
+                                      <video
+                                        src={`${item.videoUrl}#t=0.5`}
+                                        muted
+                                        playsInline
+                                        preload="metadata"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <img
+                                        src={item.imageUrl || "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80"}
+                                        alt={item.title}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    )}
+                                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-black uppercase">
+                                      {item.source === "nouyin" ? "Nouyin ★" : "Thronhi ★"}
+                                    </span>
+                                  </div>
+                                  <div className="p-2.5 space-y-1">
+                                    <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{item.title}</p>
+                                    <p className="text-[10px] text-slate-500 truncate">{item.subtitle}</p>
+                                    <p className="text-xs font-extrabold text-blue-700">{item.priceLabel}</p>
+                                  </div>
+                                </a>
+                              ))}
+                            </div>
+                          )}
                         </section>
                       )}
                     </React.Fragment>

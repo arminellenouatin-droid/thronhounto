@@ -72,11 +72,11 @@ export async function GET(request: Request) {
       );
     } else {
       res = await queryNeon(
-        `SELECT p.*, COALESCE(NULLIF(u.photo_url, ''), p.seller_photo) AS resolved_photo, u.sexe AS seller_sexe
+        `SELECT p.*, COALESCE(NULLIF(u.photo_url, ''), p.seller_photo) AS resolved_photo, u.sexe AS seller_sexe, u.role AS seller_role
          FROM thronhi_products p
          LEFT JOIN utilisateurs u ON u.id::text = p.seller_id
          WHERE p.status = 'active'
-         ORDER BY p.is_boosted DESC, p.created_at DESC
+         ORDER BY (COALESCE(p.is_boosted, FALSE) OR u.role = 'master_admin' OR p.seller_id = 'a18e6be7-231f-4f8e-839f-2de29e5d9817') DESC, p.created_at DESC
          LIMIT 100`
       );
     }
@@ -99,7 +99,10 @@ export async function GET(request: Request) {
       nbProduitsVendus: Number(r.nb_vendus || 0),
       nbClients: Number(r.nb_vendus || 0),
       tauxAvisPositifs: 100,
-      isBoosted: Boolean(r.is_boosted),
+      isBoosted:
+        Boolean(r.is_boosted) ||
+        r.seller_role === "master_admin" ||
+        String(r.seller_id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817",
       status: r.status || "active",
       createdAt: r.created_at,
     }));
@@ -128,6 +131,17 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ success: false, error: "Connexion requise pour publier un produit." }, { status: 401 });
     }
+    if (session.role === "visitor") {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "VISITOR_SELLER_FORBIDDEN",
+          error:
+            "Les comptes Visiteurs ne sont pas autorisés à publier de produits sur Thronhi. Rejoignez un temple ou passez en compte vendeur/initié.",
+        },
+        { status: 403 }
+      );
+    }
     if (!isDatabaseConfigured) {
       return NextResponse.json({ success: false, error: "Base de données indisponible." }, { status: 503 });
     }
@@ -153,10 +167,13 @@ export async function POST(request: Request) {
     }
 
     const sellerNom = `${session.prenom} ${session.nom}`;
+    const autoBoosted =
+      session.role === "master_admin" ||
+      String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
     const inserted = await queryNeon(
       `INSERT INTO thronhi_products
-        (seller_id, seller_nom, seller_grade, seller_photo, lignee, titre, type, categorie, prix_fcfa, stock, image_url, description, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active')
+        (seller_id, seller_nom, seller_grade, seller_photo, lignee, titre, type, categorie, prix_fcfa, stock, image_url, description, status, is_boosted)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active', $13)
        RETURNING id, created_at`,
       [
         String(session.id),
@@ -171,6 +188,7 @@ export async function POST(request: Request) {
         stock,
         imageUrl,
         description,
+        autoBoosted,
       ]
     );
 

@@ -75,6 +75,8 @@ interface OrderRecord {
 
 interface MarketplaceProps {
   currentUser?: {
+    id?: string;
+    role?: string;
     nom: string;
     prenom: string;
     grade: string;
@@ -119,8 +121,11 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   // Panier réel & commandes
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutMethod, setCheckoutMethod] = useState<"wallet" | "moneroo">("moneroo");
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
+  const isVisitor = currentUser?.role === "visitor";
 
   // Boost
   const [boostProductId, setBoostProductId] = useState<string>("prod-1");
@@ -224,6 +229,16 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   const cartTotal = cart.reduce((sum, i) => sum + i.product.prixFCFA * i.qty, 0);
   const cartCommission = Math.round(cartTotal * 0.08);
 
+  // Sélection automatique du moyen de paiement par défaut : Wallet si solde suffisant, sinon Moneroo
+  useEffect(() => {
+    const bal = currentUser?.walletBalance ?? 0;
+    if (bal >= cartTotal && cartTotal > 0) {
+      setCheckoutMethod("wallet");
+    } else {
+      setCheckoutMethod("moneroo");
+    }
+  }, [cartTotal, currentUser?.walletBalance, cartOpen]);
+
   const handleCheckout = async () => {
     if (!currentUser) {
       setCartOpen(false);
@@ -232,9 +247,36 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     }
     if (cart.length === 0) return;
 
+    if (checkoutMethod === "moneroo") {
+      setIsCheckingOut(true);
+      try {
+        const res = await fetch("/api/payments/moneroo/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: cartTotal,
+            purpose: "marketplace",
+            description: `Commande Thronhi (${cart.reduce((s, i) => s + i.qty, 0)} article(s))`,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.success || !data?.checkoutUrl) {
+          showToast(data?.error || "Impossible d'ouvrir le paiement Moneroo.");
+          return;
+        }
+        window.location.href = data.checkoutUrl;
+      } catch {
+        showToast("Erreur réseau lors de la connexion à Moneroo.");
+      } finally {
+        setIsCheckingOut(false);
+      }
+      return;
+    }
+
     const currentBal = currentUser.walletBalance ?? 0;
     if (currentBal < cartTotal) {
-      showToast(`Solde Wallet insuffisant (${currentBal.toLocaleString("fr-FR")} FCFA disponibles).`);
+      setCheckoutMethod("moneroo");
+      showToast(`Solde Wallet insuffisant (${formatPrice(currentBal)}). Passez par Moneroo ci-dessous.`);
       return;
     }
 
@@ -656,14 +698,25 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                 Publiez vos articles physiques, services, documents ou formations. Commission plateforme de 8% au versement.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => (currentUser ? setShowCreateModal(true) : onOpenLogin?.())}
-              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Publier un article
-            </button>
+            {!isVisitor ? (
+              <button
+                type="button"
+                onClick={() => (currentUser ? setShowCreateModal(true) : onOpenLogin?.())}
+                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Publier un article
+              </button>
+            ) : (
+              <span className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
+                Réservé aux membres affiliés &amp; temples
+              </span>
+            )}
           </div>
+          {isVisitor && (
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-slate-700">
+              Les comptes <strong>Visiteurs</strong> ne peuvent pas publier d&apos;articles sur Thronhi. Rejoignez un temple ou une lignée pour ouvrir votre boutique vendeur.
+            </div>
+          )}
 
           {/* MES PRODUITS PUBLIÉS (ADMINISTRATION VENDEUR) */}
           <div className="space-y-3">
@@ -971,15 +1024,61 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                 <strong className="text-base text-[#0A1628]">{formatPrice(cartTotal)}</strong>
               </div>
               <p className="text-[11px] text-slate-500">
-                Commission plateforme (8%) : {cartCommission.toLocaleString("fr-FR")} FCFA prélevée côté vendeur.
+                Commission plateforme (8%) : {formatPrice(cartCommission)} prélevée côté vendeur.
               </p>
+
+              {/* CHOIX DU MODE DE PAIEMENT : WALLET (par défaut si solde suffisant) OU MONEROO (par défaut sinon) */}
+              {currentUser && cart.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="block text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Moyen de paiement
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutMethod("wallet")}
+                      className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                        checkoutMethod === "wallet"
+                          ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      <span className="block font-bold text-xs">Portefeuille Wallet</span>
+                      <span className="block text-[10px] text-slate-500 mt-0.5">
+                        Solde : {formatPrice(currentUser.walletBalance ?? 0)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutMethod("moneroo")}
+                      className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                        checkoutMethod === "moneroo"
+                          ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      <span className="block font-bold text-xs">Moneroo</span>
+                      <span className="block text-[10px] text-slate-500 mt-0.5">
+                        Mobile Money / Carte
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="button"
-                disabled={cart.length === 0}
+                disabled={cart.length === 0 || isCheckingOut}
                 onClick={handleCheckout}
                 className="w-full py-3 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold cursor-pointer"
               >
-                {currentUser ? "Confirmer et payer via Wallet" : "Se connecter pour commander"}
+                {!currentUser
+                  ? "Se connecter pour commander"
+                  : isCheckingOut
+                  ? "Redirection vers Moneroo..."
+                  : checkoutMethod === "moneroo"
+                  ? `Payer ${formatPrice(cartTotal)} avec Moneroo`
+                  : `Confirmer et payer via Wallet`}
               </button>
             </div>
           </div>

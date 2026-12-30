@@ -108,8 +108,9 @@ const TEMPLE_PLANS: PlanOption[] = [
 
 export const SubscriptionPaywallModal: React.FC<{
   currentUserRole?: string;
+  walletBalance?: number;
   onBalanceUpdate?: (newBal: number) => void;
-}> = ({ currentUserRole, onBalanceUpdate }) => {
+}> = ({ currentUserRole, walletBalance = 0, onBalanceUpdate }) => {
   const { formatPrice } = useLocaleCurrency();
   const [isOpen, setIsOpen] = useState(false);
   const [detail, setDetail] = useState<PaywallTriggerDetail>({});
@@ -313,38 +314,77 @@ export const SubscriptionPaywallModal: React.FC<{
                 </div>
               </div>
 
-              {/* BOUTONS DE PAIEMENT DIRECT (MONEROO OU WALLET) */}
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  disabled={loadingMethod !== null}
-                  onClick={handlePayWithMoneroo}
-                  className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  {loadingMethod === "moneroo" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <CreditCard className="w-4 h-4" />
-                  )}
-                  <span>
-                    Payer {formatPrice(activePlan.priceXof)} via Moneroo (Mobile Money / Carte)
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={loadingMethod !== null}
-                  onClick={handlePayWithWallet}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#0A1628] hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  {loadingMethod === "wallet" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Wallet className="w-4 h-4 text-blue-400" />
-                  )}
-                  <span>Payer immédiatement avec mon solde Wallet</span>
-                </button>
-              </div>
+              {/* BOUTONS DE PAIEMENT DIRECT (WALLET PAR DÉFAUT SI SOLDE SUFFISANT, SINON MONEROO PAR DÉFAUT) */}
+              {(() => {
+                const walletSufficient = walletBalance >= activePlan.priceXof;
+                return (
+                  <div className="space-y-2 pt-1">
+                    {walletSufficient ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={loadingMethod !== null}
+                          onClick={handlePayWithWallet}
+                          className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                        >
+                          {loadingMethod === "wallet" ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Wallet className="w-4 h-4" />
+                          )}
+                          <span>
+                            Payer {formatPrice(activePlan.priceXof)} avec mon Wallet ({formatPrice(walletBalance)} dispo)
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loadingMethod !== null}
+                          onClick={handlePayWithMoneroo}
+                          className="w-full py-2.5 px-4 rounded-xl bg-[#0A1628] hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                        >
+                          {loadingMethod === "moneroo" ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <CreditCard className="w-4 h-4 text-blue-400" />
+                          )}
+                          <span>Ou payer via Moneroo (Mobile Money / Carte)</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={loadingMethod !== null}
+                          onClick={handlePayWithMoneroo}
+                          className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                        >
+                          {loadingMethod === "moneroo" ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <CreditCard className="w-4 h-4" />
+                          )}
+                          <span>
+                            Payer {formatPrice(activePlan.priceXof)} via Moneroo (Mobile Money / Carte)
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loadingMethod !== null}
+                          onClick={handlePayWithWallet}
+                          className="w-full py-2.5 px-4 rounded-xl bg-[#0A1628] hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                        >
+                          {loadingMethod === "wallet" ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Wallet className="w-4 h-4 text-blue-400" />
+                          )}
+                          <span>Ou utiliser mon Wallet ({formatPrice(walletBalance)} dispo)</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           )}
 

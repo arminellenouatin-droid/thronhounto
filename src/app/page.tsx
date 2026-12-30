@@ -1171,6 +1171,7 @@ export default function Home() {
       {/* 11. MODALE D'ACTIVATION DE DROITS & PAIEMENT MONEROO / WALLET */}
       <SubscriptionPaywallModal
         currentUserRole={currentUser?.role}
+        walletBalance={currentUser?.walletBalance ?? 0}
         onBalanceUpdate={handleBalanceUpdate}
       />
     </main>

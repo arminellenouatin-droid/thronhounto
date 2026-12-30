@@ -52,12 +52,15 @@ export interface NouyinItem {
   description: string;
   prixMinuteFCFA: number;
   prixTelechargementFCFA: number;
+  isBoosted?: boolean;
 }
 
 interface BibliothequeProps {
   userPlan?: string;
   walletBalance?: number;
   currentUser?: {
+    id?: string;
+    role?: string;
     nom: string;
     prenom: string;
     grade: string;
@@ -102,6 +105,14 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
 
   // Paiement / téléchargement
   const [showPayModal, setShowPayModal] = useState<{ item: NouyinItem; action: "telechargement" } | null>(null);
+  const [downloadPayMethod, setDownloadPayMethod] = useState<"wallet" | "moneroo">("moneroo");
+  const isVisitor = currentUser?.role === "visitor";
+
+  useEffect(() => {
+    if (!showPayModal) return;
+    const cost = showPayModal.item.prixTelechargementFCFA;
+    setDownloadPayMethod(walletBalance >= cost ? "wallet" : "moneroo");
+  }, [showPayModal, walletBalance]);
 
   // Dépôt de média
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -111,6 +122,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
   const [newDuree, setNewDuree] = useState(15);
   const [newIntervenant, setNewIntervenant] = useState("");
   const [newFileUrl, setNewFileUrl] = useState("");
+  const [newThumbUrl, setNewThumbUrl] = useState("");
   const [mediaUploadProgress, setMediaUploadProgress] = useState<number | null>(null);
 
   // Toast
@@ -252,16 +264,85 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
     showToast(`Téléchargement lancé (${cost.toLocaleString("fr-FR")} FCFA — 75% éditeur / 25% plateforme).`);
   };
 
+  const captureVideoThumbnailFile = (videoFile: File): Promise<File | null> => {
+    return new Promise((resolve) => {
+      try {
+        const video = document.createElement("video");
+        const objectUrl = URL.createObjectURL(videoFile);
+        video.src = objectUrl;
+        video.muted = true;
+        video.playsInline = true;
+        video.crossOrigin = "anonymous";
+
+        const cleanup = () => URL.revokeObjectURL(objectUrl);
+
+        video.onloadedmetadata = () => {
+          const seekTarget = Number.isFinite(video.duration) && video.duration > 1 ? Math.min(1.2, video.duration / 4) : 0.2;
+          video.currentTime = seekTarget;
+        };
+
+        video.onseeked = () => {
+          try {
+            const w = video.videoWidth || 640;
+            const h = video.videoHeight || 360;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.min(800, w);
+            canvas.height = Math.round((canvas.width / w) * h);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              cleanup();
+              return resolve(null);
+            }
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(
+              (blob) => {
+                cleanup();
+                if (!blob) return resolve(null);
+                resolve(new File([blob], `thumb-${Date.now()}.jpg`, { type: "image/jpeg" }));
+              },
+              "image/jpeg",
+              0.82
+            );
+          } catch {
+            cleanup();
+            resolve(null);
+          }
+        };
+
+        video.onerror = () => {
+          cleanup();
+          resolve(null);
+        };
+      } catch {
+        resolve(null);
+      }
+    });
+  };
+
   const handleMediaFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setNewType(file.type.startsWith("video/") ? "video" : "audio");
+    const isVideoFile = file.type.startsWith("video/");
+    setNewType(isVideoFile ? "video" : "audio");
+    setNewThumbUrl("");
     setMediaUploadProgress(1);
     try {
       const { fileUrl } = await uploadFileToR2(file, "medias", (pct) => {
         setMediaUploadProgress(pct);
       });
       setNewFileUrl(fileUrl);
+
+      // Capture automatique de la vraie miniature de la vidéo uploadée vers R2
+      if (isVideoFile) {
+        const thumbFile = await captureVideoThumbnailFile(file);
+        if (thumbFile) {
+          const uploadedThumb = await uploadFileToR2(thumbFile, "medias").catch(() => null);
+          if (uploadedThumb?.fileUrl) {
+            setNewThumbUrl(uploadedThumb.fileUrl);
+          }
+        }
+      }
+
       setMediaUploadProgress(100);
       showToast("Téléversement terminé (100 %) !");
     } catch (err: any) {
@@ -292,6 +373,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
           dureeMinutes: Number(newDuree || 10),
           intervenant: newIntervenant.trim() || `${currentUser.prenom} ${currentUser.nom}`,
           mediaUrl: newFileUrl,
+          imageUrl: newThumbUrl || undefined,
           description: "Enregistrement déposé dans la médiathèque Nouyin thronton.",
         }),
       });
@@ -355,7 +437,11 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
       }
       return true;
     })
-    .sort((a, b) => b.nbEcoutesVues + b.nbTelechargements * 2 - (a.nbEcoutesVues + a.nbTelechargements * 2));
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.isBoosted)) - Number(Boolean(a.isBoosted)) ||
+        b.nbEcoutesVues + b.nbTelechargements * 2 - (a.nbEcoutesVues + a.nbTelechargements * 2)
+    );
 
   const handleSkipTrack = (direction: -1 | 1) => {
     if (!activeItem || filteredMedias.length === 0) return;
@@ -384,16 +470,18 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
             <h1 className="font-serif font-bold text-xl sm:text-2xl text-white">Nouyin thronton</h1>
           </div>
 
-          {/* Bouton rapide Créer MP3 / MP4 toujours visible (mobile & desktop) + Recherche/Filtre */}
+          {/* Bouton rapide Créer MP3 / MP4 (masqué pour les comptes Visiteurs) + Recherche/Filtre */}
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
-              className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-sm"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Créer</span>
-            </button>
+            {!isVisitor && (
+              <button
+                type="button"
+                onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
+                className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Créer</span>
+              </button>
+            )}
           {activeTab === "mediatheque" && (
             <div className="flex sm:hidden items-center gap-1.5">
               <button
@@ -571,7 +659,17 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                   }`}
                 >
                   <div className="relative h-44 bg-[#090A0F] overflow-hidden">
-                    <img src={item.imageUrl} alt={item.titre} className="w-full h-full object-cover opacity-85" />
+                    {item.type === "video" && (!item.imageUrl || item.imageUrl.includes("images.unsplash.com")) ? (
+                      <video
+                        src={`${item.mediaUrl}#t=0.5`}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover opacity-90"
+                      />
+                    ) : (
+                      <img src={item.imageUrl} alt={item.titre} className="w-full h-full object-cover opacity-85" />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
                     <button
@@ -594,6 +692,11 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                       <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase">
                         {item.type === "video" ? "Vidéo" : "Audio"}
                       </span>
+                      {item.isBoosted && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#0A1628] border border-blue-400 text-blue-300 text-[10px] font-black uppercase">
+                          Boosté ★
+                        </span>
+                      )}
                     </div>
 
                     <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-semibold flex items-center gap-1">
@@ -686,14 +789,25 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                 Déposez des audios MP3 ou vidéos HD. Partage 75% éditeur / 25% plateforme.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
-              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Déposer un média
-            </button>
+            {!isVisitor ? (
+              <button
+                type="button"
+                onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
+                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Déposer un média
+              </button>
+            ) : (
+              <span className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
+                Réservé aux membres affiliés &amp; temples
+              </span>
+            )}
           </div>
+          {isVisitor && (
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-slate-700">
+              Les comptes <strong>Visiteurs</strong> ne peuvent pas publier d&apos;audios ou de vidéos sur Nouyin thronton. Rejoignez un temple ou une lignée pour devenir éditeur.
+            </div>
+          )}
 
           {/* MES DIFFUSIONS PUBLIÉES (ADMINISTRATION CRÉATEUR) */}
           <div className="space-y-3 pt-2 border-t border-slate-100">
@@ -789,21 +903,48 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
         </div>
       )}
 
-      {/* LECTEUR RÉEL AUDIO / VIDÉO ACTIF */}
-      {activeItem && (
-        <div className="fixed bottom-16 md:bottom-4 left-2 right-2 md:left-1/2 md:-translate-x-1/2 md:max-w-2xl z-50 bg-[#0A1628] text-white p-4 rounded-2xl shadow-2xl border border-slate-700 space-y-3">
-          {activeItem.type === "video" ? (
+      {/* LECTEUR RÉEL AUDIO / VIDÉO ACTIF (PLEIN ÉCRAN AVEC BOUTON FERMER VISIBLE POUR VIDÉOS) */}
+      {activeItem && activeItem.type === "video" && (
+        <div className="fixed inset-0 z-[75] bg-black/95 flex flex-col items-center justify-center p-3 sm:p-6">
+          <div className="w-full max-w-4xl flex items-center justify-between gap-3 pb-3">
+            <div className="min-w-0 text-white">
+              <p className="font-bold text-sm sm:text-base truncate">{activeItem.titre}</p>
+              <p className="text-xs text-blue-300 truncate">{activeItem.intervenant}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof document !== "undefined" && document.fullscreenElement) {
+                  document.exitFullscreen().catch(() => {});
+                }
+                setIsPlaying(false);
+                setActiveItem(null);
+              }}
+              className="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+              aria-label="Fermer la vidéo"
+            >
+              <X className="w-4 h-4" />
+              <span>Fermer</span>
+            </button>
+          </div>
+          <div className="relative w-full max-w-4xl flex-1 flex items-center justify-center overflow-hidden rounded-2xl bg-black border border-slate-800">
             <video
               ref={videoRef}
               src={activeItem.mediaUrl}
-              poster={activeItem.imageUrl}
+              poster={activeItem.imageUrl && !activeItem.imageUrl.includes("images.unsplash.com") ? activeItem.imageUrl : undefined}
               controls
+              autoPlay
               playsInline
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
-              className="w-full max-h-56 rounded-xl bg-black"
+              className="w-full h-full max-h-[78vh] object-contain bg-black"
             />
-          ) : (
+          </div>
+        </div>
+      )}
+
+      {activeItem && activeItem.type === "audio" && (
+        <div className="fixed bottom-16 md:bottom-4 left-2 right-2 md:left-1/2 md:-translate-x-1/2 md:max-w-2xl z-50 bg-[#0A1628] text-white p-4 rounded-2xl shadow-2xl border border-slate-700 space-y-3">
             <audio
               ref={audioRef}
               src={activeItem.mediaUrl}
@@ -811,7 +952,6 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
               onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
               onEnded={() => setIsPlaying(false)}
             />
-          )}
 
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -950,14 +1090,73 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
               <span>Montant :</span>
               <span className="text-blue-700">{showPayModal.item.prixTelechargementFCFA.toLocaleString("fr-FR")} FCFA</span>
             </div>
+            {currentUser && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDownloadPayMethod("wallet")}
+                  className={`p-2 rounded-xl border-2 text-left cursor-pointer ${
+                    downloadPayMethod === "wallet"
+                      ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                      : "border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  <span className="block font-bold text-xs">Wallet</span>
+                  <span className="block text-[10px] text-slate-500">{walletBalance.toLocaleString("fr-FR")} F</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDownloadPayMethod("moneroo")}
+                  className={`p-2 rounded-xl border-2 text-left cursor-pointer ${
+                    downloadPayMethod === "moneroo"
+                      ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                      : "border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  <span className="block font-bold text-xs">Moneroo</span>
+                  <span className="block text-[10px] text-slate-500">Mobile Money / Carte</span>
+                </button>
+              </div>
+            )}
             <button
               type="button"
-              onClick={handleConfirmDownload}
+              onClick={async () => {
+                if (!currentUser) {
+                  setShowPayModal(null);
+                  onOpenLogin?.();
+                  return;
+                }
+                if (downloadPayMethod === "moneroo") {
+                  try {
+                    const res = await fetch("/api/payments/moneroo/initialize", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        amount: showPayModal.item.prixTelechargementFCFA,
+                        purpose: "marketplace",
+                        description: `Téléchargement Nouyin : ${showPayModal.item.titre}`,
+                      }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok && d?.success && d?.checkoutUrl) {
+                      window.location.href = d.checkoutUrl;
+                      return;
+                    }
+                    showToast(d?.error || "Impossible d'ouvrir Moneroo.");
+                  } catch {
+                    showToast("Erreur réseau Moneroo.");
+                  }
+                  return;
+                }
+                handleConfirmDownload();
+              }}
               className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer"
             >
-              {currentUser
-                ? `Télécharger (${walletBalance.toLocaleString("fr-FR")} F dispo)`
-                : "Se connecter pour télécharger"}
+              {!currentUser
+                ? "Se connecter pour télécharger"
+                : downloadPayMethod === "moneroo"
+                ? "Payer avec Moneroo et télécharger"
+                : `Télécharger via Wallet (${walletBalance.toLocaleString("fr-FR")} F dispo)`}
             </button>
           </div>
         </div>

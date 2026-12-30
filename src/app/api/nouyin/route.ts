@@ -30,10 +30,12 @@ async function ensureNouyinTable() {
         nb_ecoutes_vues INTEGER DEFAULT 1,
         nb_telechargements INTEGER DEFAULT 0,
         likes_count INTEGER DEFAULT 0,
+        is_boosted BOOLEAN DEFAULT FALSE,
         status VARCHAR(20) DEFAULT 'active',
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await queryNeon(`ALTER TABLE nouyin_media ADD COLUMN IF NOT EXISTS is_boosted BOOLEAN DEFAULT FALSE`).catch(() => {});
     nouyinTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensureNouyinTable:", err?.message || err);
@@ -53,11 +55,18 @@ export async function GET(request: Request) {
     const res =
       mine && session
         ? await queryNeon(
-            `SELECT * FROM nouyin_media WHERE creator_id = $1 ORDER BY created_at DESC LIMIT 100`,
+            `SELECT m.*, u.role AS creator_role FROM nouyin_media m
+             LEFT JOIN utilisateurs u ON u.id::text = m.creator_id
+             WHERE m.creator_id = $1
+             ORDER BY m.created_at DESC LIMIT 100`,
             [String(session.id)]
           )
         : await queryNeon(
-            `SELECT * FROM nouyin_media WHERE status = 'active' ORDER BY created_at DESC LIMIT 100`
+            `SELECT m.*, u.role AS creator_role FROM nouyin_media m
+             LEFT JOIN utilisateurs u ON u.id::text = m.creator_id
+             WHERE m.status = 'active'
+             ORDER BY (COALESCE(m.is_boosted, FALSE) OR u.role = 'master_admin' OR m.creator_id = 'a18e6be7-231f-4f8e-839f-2de29e5d9817') DESC, m.created_at DESC
+             LIMIT 100`
           );
 
     const medias = (res.rows || []).map((r: any) => ({
@@ -70,10 +79,11 @@ export async function GET(request: Request) {
       intervenant: r.intervenant || r.creator_nom || "Éditeur Thron",
       editeurLignee: r.lignee || "Communauté Thron",
       imageUrl:
-        r.image_url ||
-        (r.type === "video"
-          ? "https://images.unsplash.com/photo-1544427920-c49ccfb85579?w=800&auto=format&fit=crop&q=80"
-          : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80"),
+        r.image_url && !String(r.image_url).includes("images.unsplash.com")
+          ? r.image_url
+          : r.type === "video"
+          ? ""
+          : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
       mediaUrl: r.media_url,
       nbEcoutesVues: Number(r.nb_ecoutes_vues || 1),
       nbTelechargements: Number(r.nb_telechargements || 0),
@@ -84,6 +94,10 @@ export async function GET(request: Request) {
       description: r.description || "",
       prixMinuteFCFA: Number(r.prix_minute_fcfa || (r.type === "video" ? 35 : 15)),
       prixTelechargementFCFA: Number(r.prix_telechargement_fcfa || (r.type === "video" ? 2000 : 1000)),
+      isBoosted:
+        Boolean(r.is_boosted) ||
+        r.creator_role === "master_admin" ||
+        String(r.creator_id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817",
       status: r.status || "active",
       createdAt: r.created_at,
     }));
@@ -111,6 +125,17 @@ export async function POST(request: Request) {
     const session = await getServerSession();
     if (!session) {
       return NextResponse.json({ success: false, error: "Connexion requise pour publier un média." }, { status: 401 });
+    }
+    if (session.role === "visitor") {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "VISITOR_CREATOR_FORBIDDEN",
+          error:
+            "Les comptes Visiteurs ne sont pas autorisés à publier de médias sur Nouyin thronton. Affiliez-vous à un temple ou une lignée pour devenir éditeur.",
+        },
+        { status: 403 }
+      );
     }
     if (!isDatabaseConfigured) {
       return NextResponse.json({ success: false, error: "Base de données indisponible." }, { status: 503 });
@@ -144,11 +169,14 @@ export async function POST(request: Request) {
 
     const prixMinute = type === "video" ? 35 : 15;
     const prixDownload = type === "video" ? 2000 : 1000;
+    const autoBoosted =
+      session.role === "master_admin" ||
+      String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
 
     const inserted = await queryNeon(
       `INSERT INTO nouyin_media
-        (creator_id, creator_nom, lignee, titre, type, categorie, duree_minutes, intervenant, image_url, media_url, description, prix_minute_fcfa, prix_telechargement_fcfa, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active')
+        (creator_id, creator_nom, lignee, titre, type, categorie, duree_minutes, intervenant, image_url, media_url, description, prix_minute_fcfa, prix_telechargement_fcfa, status, is_boosted)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14)
        RETURNING id, created_at`,
       [
         String(session.id),
@@ -164,6 +192,7 @@ export async function POST(request: Request) {
         description,
         prixMinute,
         prixDownload,
+        autoBoosted,
       ]
     );
 
