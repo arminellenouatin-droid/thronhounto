@@ -123,6 +123,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutMethod, setCheckoutMethod] = useState<"wallet" | "moneroo">("moneroo");
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
   const isVisitor = currentUser?.role === "visitor";
@@ -248,6 +249,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     if (cart.length === 0) return;
 
     if (checkoutMethod === "moneroo") {
+      setCheckoutError(null);
       setIsCheckingOut(true);
       try {
         const res = await fetch("/api/payments/moneroo/initialize", {
@@ -261,12 +263,16 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.success || !data?.checkoutUrl) {
-          showToast(data?.error || "Impossible d'ouvrir le paiement Moneroo.");
+          const err = data?.error || "Impossible d'ouvrir le paiement Moneroo.";
+          setCheckoutError(err);
+          showToast(err);
           return;
         }
         window.location.href = data.checkoutUrl;
       } catch {
-        showToast("Erreur réseau lors de la connexion à Moneroo.");
+        const err = "Erreur réseau lors de la connexion à Moneroo.";
+        setCheckoutError(err);
+        showToast(err);
       } finally {
         setIsCheckingOut(false);
       }
@@ -1063,6 +1069,12 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                       </span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {checkoutError && (
+                <div className="p-3 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+                  {checkoutError}
                 </div>
               )}
 
