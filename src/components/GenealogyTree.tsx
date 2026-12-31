@@ -230,8 +230,12 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
 
   useEffect(() => {
     loadLiveGenealogy();
-    // Actualisation automatique toutes les 30s pour refléter immédiatement les nouveaux comptes/validations
-    const interval = setInterval(loadLiveGenealogy, 30000);
+    // Actualisation douce toutes les 2 min uniquement si l'onglet est visible (économie quota Neon gratuit)
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        loadLiveGenealogy();
+      }
+    }, 120000);
     return () => clearInterval(interval);
   }, [loadLiveGenealogy, currentUser?.id, currentUserPhoto]);
 

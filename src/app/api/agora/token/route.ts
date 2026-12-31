@@ -34,13 +34,22 @@ export async function GET(request: Request) {
       );
     }
 
-    // 3. Diffuser en direct (host) exige une session authentifiée côté serveur
+    // 3. Diffuser en direct (host) exige une session authentifiée NON-visiteur côté serveur (AUD-04)
     if (requestedRole === "host") {
       const session = await getServerSession();
       if (!session) {
         return NextResponse.json(
           { success: false, error: "Connexion requise pour démarrer un direct." },
           { status: 401 }
+        );
+      }
+      if (session.role === "visitor") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Les comptes Visiteurs ne sont pas autorisés à diffuser en direct.",
+          },
+          { status: 403 }
         );
       }
     }
@@ -67,7 +76,7 @@ export async function GET(request: Request) {
         channelName,
         uid,
         role: requestedRole === "host" ? AGORA_ROLE_PUBLISHER : AGORA_ROLE_SUBSCRIBER,
-        expireSeconds: 3600,
+        expireSeconds: 1800,
       });
     } else if (tempToken) {
       dynamicToken = tempToken;

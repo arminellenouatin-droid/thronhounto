@@ -175,7 +175,13 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       { success: true, posts, hasMore, nextOffset: offset + posts.length },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      {
+        headers: {
+          "Cache-Control": viewerId
+            ? "private, no-store, max-age=0"
+            : "public, s-maxage=20, stale-while-revalidate=60",
+        },
+      }
     );
   } catch (error: any) {
     console.error("Erreur GET /api/posts:", error?.message || error);

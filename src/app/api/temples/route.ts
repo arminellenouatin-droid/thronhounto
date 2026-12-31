@@ -61,7 +61,7 @@ export async function GET(request: Request) {
         success: true,
         temples,
       },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } }
     );
   } catch (error: any) {
     console.error("Erreur /api/temples:", error?.message || error);

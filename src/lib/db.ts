@@ -31,9 +31,23 @@ export async function queryNeon(sqlQuery: string, params: any[] = []) {
   }
 }
 
+let sharedPool: Pool | null = null;
+
+function getSharedPool(): Pool {
+  if (!sharedPool) {
+    sharedPool = new Pool({
+      connectionString,
+      max: 5,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 8000,
+    });
+  }
+  return sharedPool;
+}
+
 /**
  * Exécute un bloc d'opérations dans une transaction PostgreSQL atomique (BEGIN ... COMMIT / ROLLBACK)
- * Conforme à la règle permanente R-SEC-02.
+ * Conforme à la règle permanente R-SEC-02. Réutilise un pool singleton pour économiser les connexions Neon.
  */
 export async function withTransaction<T>(
   fn: (query: (sqlQuery: string, params?: any[]) => Promise<{ rows: any[] }>) => Promise<T>
@@ -42,7 +56,7 @@ export async function withTransaction<T>(
     throw new Error("Base de données non configurée pour les transactions atomiques.");
   }
 
-  const pool = new Pool({ connectionString });
+  const pool = getSharedPool();
   const client = await pool.connect();
 
   try {
@@ -64,6 +78,5 @@ export async function withTransaction<T>(
     throw error;
   } finally {
     client.release();
-    await pool.end();
   }
 }

@@ -314,6 +314,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   };
   const [feedFilter, setFeedFilter] = useState<"tout" | "videos_lives" | "lignee">("tout");
   const [localSearch, setLocalSearch] = useState("");
+  const [showLocalSearch, setShowLocalSearch] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -484,7 +485,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         fetchStories();
       }
-    }, 30000);
+    }, 120000);
     return () => {
       active = false;
       clearInterval(interval);
@@ -1524,30 +1525,55 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
 
         {/* COLONNE CENTRALE (MAX 672PX — ESTHÉTIQUE YALOLA ÉPURÉE) */}
         <div className="w-full max-w-[672px] mx-auto space-y-4">
-          {/* EN-TÊTE TOGOUN THRONTON + NAVIGATION MOBILE/TABLETTE */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#0A1628] tracking-tight">
+          {/* EN-TÊTE TOGOUN THRONTON + ICÔNE RECHERCHE SUR LA MÊME LIGNE */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#0A1628] tracking-tight truncate">
                   Togoun thronton
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Réseau social communautaire des lignées, temples et fidèles Thron
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowLocalSearch((v) => !v)}
+                aria-label="Rechercher sur Togoun thronton"
+                title="Rechercher sur Togoun thronton"
+                className={`p-2 rounded-full border transition-colors cursor-pointer flex-shrink-0 ${
+                  showLocalSearch || localSearch
+                    ? "bg-[#0A1628] text-white border-[#0A1628]"
+                    : "bg-slate-100 hover:bg-slate-200 text-[#0A1628] border-slate-200"
+                }`}
+              >
+                <Search className="w-4 h-4" />
+              </button>
             </div>
 
-            {/* Recherche locale mobile */}
-            <div className="relative lg:hidden">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
-                placeholder="Rechercher sur Togoun thronton..."
-                className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100 text-xs text-[#090A0F] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:bg-white border border-transparent focus:border-blue-500"
-              />
-            </div>
+            {showLocalSearch && (
+              <div className="relative animate-in fade-in duration-150">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={localSearch}
+                  onChange={(e) => setLocalSearch(e.target.value)}
+                  placeholder="Rechercher sur Togoun thronton..."
+                  className="w-full pl-10 pr-9 py-2 rounded-full bg-slate-100 text-xs text-[#090A0F] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:bg-white border border-transparent focus:border-blue-500"
+                />
+                {localSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setLocalSearch("")}
+                    aria-label="Effacer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-[#0A1628] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* ================================================================ */}

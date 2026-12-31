@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   MessageSquare,
   Bookmark,
@@ -861,106 +862,115 @@ export const Header: React.FC<HeaderProps> = ({
           </>
         )}
 
-        {/* MODALE STATISTIQUES GLOBALES DU SITE & PERSONNELLES DU COMPTE */}
-        {statsModalOpen && (
-          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-            <div className="bg-white text-[#0A1628] rounded-3xl w-full max-w-lg p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-5 my-8">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
-                    Données en direct • THRON HOUNTO
-                  </span>
-                  <h3 className="font-bold text-base sm:text-lg text-[#0A1628] flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5 text-blue-600" /> Statistiques Globales &amp; Compte
-                  </h3>
+        {/* MODALE STATISTIQUES GLOBALES DU SITE & PERSONNELLES DU COMPTE (PORTAL AU PREMIER PLAN) */}
+        {statsModalOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+              onClick={() => setStatsModalOpen(false)}
+            >
+              <div
+                className="bg-white text-[#0A1628] rounded-3xl w-full max-w-lg p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-5 my-auto max-h-[90vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+                      Données en direct • THRON HOUNTO
+                    </span>
+                    <h3 className="font-bold text-base sm:text-lg text-[#0A1628] flex items-center gap-2">
+                      <BarChart3 className="w-5 h-5 text-blue-600" /> Statistiques Globales &amp; Compte
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStatsModalOpen(false)}
+                    className="p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
+
+                {/* 1. Statistiques Globales du site */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Statistiques globales de la plateforme
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {[
+                      { label: "Membres & Abonnés", val: statsSummary.global.membres },
+                      { label: "Lignées officielles", val: statsSummary.global.lignees },
+                      { label: "Temples inscrits", val: statsSummary.global.temples },
+                      { label: "Hounnons & Têtes", val: statsSummary.global.hounnons },
+                      { label: "Publications Togoun", val: statsSummary.global.publications },
+                      { label: "Pays représentés", val: statsSummary.global.pays },
+                    ].map((s) => (
+                      <div key={s.label} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span className="text-lg font-black text-[#0A1628] block leading-none">
+                          {s.val.toLocaleString("fr-FR")}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-500 mt-1 block">{s.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Statistiques personnelles du compte */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Statistiques personnelles de votre compte
+                  </h4>
+                  {isLoggedIn ? (
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
+                        <span className="text-lg font-black text-blue-700 block leading-none">
+                          {statsSummary.personal.publications}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Publications</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
+                        <span className="text-lg font-black text-blue-700 block leading-none">
+                          {statsSummary.personal.vuesTotales.toLocaleString("fr-FR")}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vues totales</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
+                        <span className="text-lg font-black text-blue-700 block leading-none">
+                          {statsSummary.personal.videos}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vidéos Tognon</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">
+                      <span>Connectez-vous pour voir vos statistiques personnelles.</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatsModalOpen(false);
+                          onOpenLogin?.();
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer"
+                      >
+                        Connexion
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setStatsModalOpen(false)}
-                  className="p-2 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer"
-                  aria-label="Fermer"
+                  className="w-full py-2.5 rounded-xl bg-[#0A1628] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  Fermer
                 </button>
               </div>
-
-              {/* 1. Statistiques Globales du site */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Statistiques globales de la plateforme
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {[
-                    { label: "Membres & Abonnés", val: statsSummary.global.membres },
-                    { label: "Lignées officielles", val: statsSummary.global.lignees },
-                    { label: "Temples inscrits", val: statsSummary.global.temples },
-                    { label: "Hounnons & Têtes", val: statsSummary.global.hounnons },
-                    { label: "Publications Togoun", val: statsSummary.global.publications },
-                    { label: "Pays représentés", val: statsSummary.global.pays },
-                  ].map((s) => (
-                    <div key={s.label} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                      <span className="text-lg font-black text-[#0A1628] block leading-none">
-                        {s.val.toLocaleString("fr-FR")}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-500 mt-1 block">{s.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* 2. Statistiques personnelles du compte */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Statistiques personnelles de votre compte
-                </h4>
-                {isLoggedIn ? (
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                      <span className="text-lg font-black text-blue-700 block leading-none">
-                        {statsSummary.personal.publications}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Publications</span>
-                    </div>
-                    <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                      <span className="text-lg font-black text-blue-700 block leading-none">
-                        {statsSummary.personal.vuesTotales.toLocaleString("fr-FR")}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vues totales</span>
-                    </div>
-                    <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                      <span className="text-lg font-black text-blue-700 block leading-none">
-                        {statsSummary.personal.videos}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vidéos Tognon</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">
-                    <span>Connectez-vous pour voir vos statistiques personnelles.</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStatsModalOpen(false);
-                        onOpenLogin?.();
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer"
-                    >
-                      Connexion
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setStatsModalOpen(false)}
-                className="w-full py-2.5 rounded-xl bg-[#0A1628] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
-              >
-                Fermer
-              </button>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body
+          )}
 
         {/* 2ᵉ LIGNE MOBILE : THRONHI (Écouter, Catalogue, Vendre, Commandes, Règles + Profil) */}
         {activeTab === "thronhi" && onThronhiSubTabChange && (

@@ -1,31 +1,30 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { Header } from "@/components/Header";
 import { BottomNav, NavTab } from "@/components/BottomNav";
-import { GenealogyTree } from "@/components/GenealogyTree";
 import { TogounFeed } from "@/components/TogounFeed";
-import { TognonVideoFeed } from "@/components/TognonVideoFeed";
-import { TogounVideoImmersionView } from "@/components/TogounVideoImmersionView";
-import { Marketplace } from "@/components/Marketplace";
-import { BibliothequeAndZindo } from "@/components/BibliothequeAndZindo";
-import { AtinsaMessenger } from "@/components/AtinsaMessenger";
-import { ToolsHub } from "@/components/ToolsHub";
-import { LandingPage } from "@/components/LandingPage";
-import { RegistrationModal, type PreselectedTempleContext } from "@/components/RegistrationModal";
-import { LoginModal } from "@/components/LoginModal";
 import { GoogleOneTapAndPush } from "@/components/GoogleOneTapAndPush";
 import { SubscriptionPaywallModal } from "@/components/SubscriptionPaywallModal";
-import { LivesAgora } from "@/components/LivesAgora";
-import {
-  MasterAdminDashboard,
-  LineageAdminDashboard,
-  SellerDashboard,
-  VisitorCommunityView,
-} from "@/components/RoleDashboards";
-import { LigneeLandingView } from "@/components/LigneeLandingView";
-import { SocialShareModal } from "@/components/SocialShareModal";
-import { UserProfileDashboard } from "@/components/UserProfileDashboard";
+import type { PreselectedTempleContext } from "@/components/RegistrationModal";
+
+const GenealogyTree = dynamic(() => import("@/components/GenealogyTree").then((m) => m.GenealogyTree), { ssr: false });
+const TognonVideoFeed = dynamic(() => import("@/components/TognonVideoFeed").then((m) => m.TognonVideoFeed), { ssr: false });
+const Marketplace = dynamic(() => import("@/components/Marketplace").then((m) => m.Marketplace), { ssr: false });
+const BibliothequeAndZindo = dynamic(() => import("@/components/BibliothequeAndZindo").then((m) => m.BibliothequeAndZindo), { ssr: false });
+const AtinsaMessenger = dynamic(() => import("@/components/AtinsaMessenger").then((m) => m.AtinsaMessenger), { ssr: false });
+const ToolsHub = dynamic(() => import("@/components/ToolsHub").then((m) => m.ToolsHub), { ssr: false });
+const LandingPage = dynamic(() => import("@/components/LandingPage").then((m) => m.LandingPage), { ssr: false });
+const RegistrationModal = dynamic(() => import("@/components/RegistrationModal").then((m) => m.RegistrationModal), { ssr: false });
+const LoginModal = dynamic(() => import("@/components/LoginModal").then((m) => m.LoginModal), { ssr: false });
+const LivesAgora = dynamic(() => import("@/components/LivesAgora").then((m) => m.LivesAgora), { ssr: false });
+const MasterAdminDashboard = dynamic(() => import("@/components/RoleDashboards").then((m) => m.MasterAdminDashboard), { ssr: false });
+const LineageAdminDashboard = dynamic(() => import("@/components/RoleDashboards").then((m) => m.LineageAdminDashboard), { ssr: false });
+const SellerDashboard = dynamic(() => import("@/components/RoleDashboards").then((m) => m.SellerDashboard), { ssr: false });
+const LigneeLandingView = dynamic(() => import("@/components/LigneeLandingView").then((m) => m.LigneeLandingView), { ssr: false });
+const SocialShareModal = dynamic(() => import("@/components/SocialShareModal").then((m) => m.SocialShareModal), { ssr: false });
+const UserProfileDashboard = dynamic(() => import("@/components/UserProfileDashboard").then((m) => m.UserProfileDashboard), { ssr: false });
 import {
   Bell,
   Wallet,
@@ -303,7 +302,11 @@ export default function Home() {
       }
     };
     fetchNotifs();
-    const interval = setInterval(fetchNotifs, 25000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchNotifs();
+      }
+    }, 90000);
     return () => {
       active = false;
       clearInterval(interval);
