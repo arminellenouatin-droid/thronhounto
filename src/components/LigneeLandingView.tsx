@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { VoiceGuideButton } from "./VoiceGuideButton";
+import type { PreselectedTempleContext } from "./RegistrationModal";
 
 // ============================================================================
 // DONNÉES DES 10 PREMIÈRES TÊTES DE LA LIGNÉE (POUR L'ANIMATION EN FONDU)
@@ -111,6 +112,11 @@ export interface SubscribedLineage {
   horaires: string;
   templesCount: number;
   description: string;
+  rawTempleId?: string;
+  courantId?: string;
+  ligneeId?: string;
+  gradeResponsable?: string;
+  responsableUserId?: string;
 }
 
 export const LIGNEES_ABONNEES: SubscribedLineage[] = [
@@ -249,7 +255,7 @@ interface LigneeLandingViewProps {
   };
   onOpenConsultationModal?: () => void;
   onOpenDonationModal?: () => void;
-  onOpenMemberRegistration?: () => void;
+  onOpenMemberRegistration?: (temple?: PreselectedTempleContext) => void;
   onNavigateToCotisations?: () => void;
   onNavigateToTontines?: () => void;
 }
@@ -281,6 +287,11 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
         if (cancelled || !data?.success || !Array.isArray(data.temples)) return;
         const dbTemples: SubscribedLineage[] = data.temples.map((t: any) => ({
           id: `db-${t.id}`,
+          rawTempleId: String(t.id),
+          courantId: t.courant_id ? String(t.courant_id) : undefined,
+          ligneeId: t.lignee_id ? String(t.lignee_id) : undefined,
+          gradeResponsable: t.grade_responsable || "Hounnon",
+          responsableUserId: t.responsable_user_id ? String(t.responsable_user_id) : undefined,
           nom: t.nom,
           entityType: "temple",
           ligneeParente: t.lignee_nom || "Lignée Mantinkpon ò",
@@ -820,7 +831,26 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                   <div className="pt-4 flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={onOpenMemberRegistration}
+                      onClick={() => {
+                        if (!onOpenMemberRegistration) return;
+                        const extractedGrade =
+                          item.gradeResponsable ||
+                          (item.superieurTitre || "").split("•")[0].trim() ||
+                          "Hounnon";
+                        onOpenMemberRegistration({
+                          id: item.rawTempleId || item.id.replace(/^db-/, ""),
+                          nom: item.nom,
+                          courantId: item.courantId,
+                          courantNom: item.courant,
+                          ligneeId: item.ligneeId,
+                          ligneeNom: item.ligneeParente || "Lignée Mantinkpon ò",
+                          responsableNom: item.superieurNom,
+                          responsableUserId: item.responsableUserId,
+                          responsableGrade: extractedGrade,
+                          pays: item.pays,
+                          commune: item.commune || item.ville,
+                        });
+                      }}
                       className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-1 cursor-pointer btn-press"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Devenir membre
@@ -931,13 +961,42 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                <button
+                  onClick={() => {
+                    const detail = selectedLineageForDetail;
+                    setSelectedLineageForDetail(null);
+                    if (onOpenMemberRegistration && detail) {
+                      const extractedGrade =
+                        detail.gradeResponsable ||
+                        (detail.superieurTitre || "").split("•")[0].trim() ||
+                        "Hounnon";
+                      onOpenMemberRegistration({
+                        id: detail.rawTempleId || detail.id.replace(/^db-/, ""),
+                        nom: detail.nom,
+                        courantId: detail.courantId,
+                        courantNom: detail.courant,
+                        ligneeId: detail.ligneeId,
+                        ligneeNom: detail.ligneeParente || "Lignée Mantinkpon ò",
+                        responsableNom: detail.superieurNom,
+                        responsableUserId: detail.responsableUserId,
+                        responsableGrade: extractedGrade,
+                        pays: detail.pays,
+                        commune: detail.commune || detail.ville,
+                      });
+                    }
+                  }}
+                  className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow btn-press"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Devenir membre
+                </button>
+
                 <button
                   onClick={() => {
                     setSelectedLineageForDetail(null);
                     if (onOpenConsultationModal) onOpenConsultationModal();
                   }}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-[#0A1628] hover:bg-blue-900 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer btn-press"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-[#0A1628] hover:bg-blue-900 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer btn-press"
                 >
                   <MessageSquare className="w-4 h-4 text-blue-400" /> Faire une consultation
                 </button>
@@ -947,9 +1006,9 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                     setSelectedLineageForDetail(null);
                     if (onOpenDonationModal) onOpenDonationModal();
                   }}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow btn-press"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-[#0A1628] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer btn-press"
                 >
-                  <Heart className="w-4 h-4" /> Faire un don au temple
+                  <Heart className="w-4 h-4 text-blue-600" /> Faire un don
                 </button>
               </div>
             </div>

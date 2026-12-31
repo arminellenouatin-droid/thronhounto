@@ -28,6 +28,7 @@ export async function GET(request: Request) {
               t.branche_parente_nom, t.pays, t.departement, t.commune,
               t.arrondissement, t.quartier, t.lien_localisation,
               l.nom AS lignee_nom,
+              l.courant_id AS courant_id,
               c.nom AS courant_nom,
               u.id::text AS responsable_user_id,
               u.photo_url AS responsable_photo,

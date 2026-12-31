@@ -12,7 +12,7 @@ import { BibliothequeAndZindo } from "@/components/BibliothequeAndZindo";
 import { AtinsaMessenger } from "@/components/AtinsaMessenger";
 import { ToolsHub } from "@/components/ToolsHub";
 import { LandingPage } from "@/components/LandingPage";
-import { RegistrationModal } from "@/components/RegistrationModal";
+import { RegistrationModal, type PreselectedTempleContext } from "@/components/RegistrationModal";
 import { LoginModal } from "@/components/LoginModal";
 import { GoogleOneTapAndPush } from "@/components/GoogleOneTapAndPush";
 import { SubscriptionPaywallModal } from "@/components/SubscriptionPaywallModal";
@@ -168,6 +168,7 @@ export default function Home() {
   // Modales
   const [loginOpen, setLoginOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [preselectedTempleForReg, setPreselectedTempleForReg] = useState<PreselectedTempleContext | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [walletViewOpen, setWalletViewOpen] = useState(false);
@@ -732,7 +733,10 @@ export default function Home() {
                       if (!currentUser) setLoginOpen(true);
                       else setDonationModalOpen(true);
                     }}
-                    onOpenMemberRegistration={() => setRegisterOpen(true)}
+                    onOpenMemberRegistration={(temple) => {
+                      setPreselectedTempleForReg(temple || null);
+                      setRegisterOpen(true);
+                    }}
                     onNavigateToCotisations={() => {
                       handleTabChange("outils");
                       updatePermalink("outils", { tool: "tontines" });
@@ -801,10 +805,15 @@ export default function Home() {
       {/* 4. MODALE D'INSCRIPTION */}
       <RegistrationModal
         isOpen={registerOpen}
-        onClose={() => setRegisterOpen(false)}
+        preselectedTemple={preselectedTempleForReg}
+        onClose={() => {
+          setRegisterOpen(false);
+          setPreselectedTempleForReg(null);
+        }}
         onSuccess={handleRegistrationSuccess}
         onSwitchToLogin={() => {
           setRegisterOpen(false);
+          setPreselectedTempleForReg(null);
           setLoginOpen(true);
         }}
       />

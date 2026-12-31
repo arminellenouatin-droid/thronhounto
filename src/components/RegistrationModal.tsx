@@ -14,6 +14,10 @@ import {
   Compass,
   Building2,
   GitBranch,
+  Filter,
+  MapPin,
+  Search,
+  RotateCcw,
 } from "lucide-react";
 import { COURANTS_OFFICIELS, LIGNEE_MANTINKPON_O, TEMPLES_OFFICIELS } from "@/lib/data";
 import {
@@ -25,11 +29,26 @@ import {
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { GoogleLoginButton } from "./GoogleOneTapAndPush";
 
+export interface PreselectedTempleContext {
+  id: string;
+  nom: string;
+  courantId?: string;
+  courantNom?: string;
+  ligneeId?: string;
+  ligneeNom: string;
+  responsableNom: string;
+  responsableUserId?: string;
+  responsableGrade: string;
+  pays?: string;
+  commune?: string;
+}
+
 interface RegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (userData: any) => void;
   onSwitchToLogin?: () => void;
+  preselectedTemple?: PreselectedTempleContext | null;
 }
 
 export type RegistrationType = "membre" | "chef" | "visiteur";
@@ -38,11 +57,24 @@ interface LiveTempleItem {
   id: string;
   nom: string;
   courantId: string;
+  courantNom?: string;
+  ligneeId?: string;
   ligneeNom: string;
   responsableNom: string;
   responsableUserId?: string;
   responsableGrade: string;
+  pays?: string;
   commune?: string;
+}
+
+function normMatch(value?: string | null): string {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^lignee\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 interface LiveHeadItem {
@@ -57,19 +89,28 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   onClose,
   onSuccess,
   onSwitchToLogin,
+  preselectedTemple = null,
 }) => {
   const [profileType, setProfileType] = useState<RegistrationType | null>(null);
   const [step, setStep] = useState<number>(1);
+  const [isUsingPreselectedTemple, setIsUsingPreselectedTemple] = useState<boolean>(false);
 
   // Données live chargées depuis Neon (/api/temples et /api/genealogy)
   const [liveTemples, setLiveTemples] = useState<LiveTempleItem[]>([]);
   const [liveHeads, setLiveHeads] = useState<LiveHeadItem[]>([]);
+  const [isLoadingTemples, setIsLoadingTemples] = useState<boolean>(false);
 
   // Étape 2 Membre : Courant -> Lignée -> Temple -> Genre
   const [selectedCourantId, setSelectedCourantId] = useState<string>(COURANTS_OFFICIELS[0].id);
   const [selectedLignee, setSelectedLignee] = useState<string>(LIGNEE_MANTINKPON_O.nom);
   const [selectedTempleId, setSelectedTempleId] = useState<string>("");
   const [sexe, setSexe] = useState<"homme" | "femme">("homme");
+
+  // Filtres pour la sélection du temple (Grade, Pays, Ville, Recherche)
+  const [templeFilterGrade, setTempleFilterGrade] = useState<string>("all");
+  const [templeFilterPays, setTempleFilterPays] = useState<string>("all");
+  const [templeFilterVille, setTempleFilterVille] = useState<string>("all");
+  const [templeSearchQuery, setTempleSearchQuery] = useState<string>("");
 
   // Étape 3 Membre : Grade (plafonné au grade de la tête) + Liens de famille (cases à cocher)
   const [selectedGradeId, setSelectedGradeId] = useState<string>("h_hounvi");
@@ -100,8 +141,38 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [registeredUser, setRegisteredUser] = useState<any>(null);
 
+  // Synchronisation automatique si la modale est ouverte depuis "Devenir membre" d'un temple précis
   useEffect(() => {
     if (!isOpen) return;
+    if (preselectedTemple) {
+      setIsUsingPreselectedTemple(true);
+      setProfileType("membre");
+      setStep(1);
+      setSelectedLignee(preselectedTemple.ligneeNom || LIGNEE_MANTINKPON_O.nom);
+      setSelectedTempleId(preselectedTemple.id);
+      if (preselectedTemple.courantId) {
+        const matchedCourant = COURANTS_OFFICIELS.find(
+          (c) =>
+            c.id === preselectedTemple.courantId ||
+            normMatch(c.nom) === normMatch(preselectedTemple.courantNom)
+        );
+        if (matchedCourant) setSelectedCourantId(matchedCourant.id);
+      } else if (preselectedTemple.courantNom) {
+        const matchedCourant = COURANTS_OFFICIELS.find(
+          (c) => normMatch(c.nom) === normMatch(preselectedTemple.courantNom)
+        );
+        if (matchedCourant) setSelectedCourantId(matchedCourant.id);
+      }
+      setErrorMsg("");
+      setIsCompleted(false);
+    } else {
+      setIsUsingPreselectedTemple(false);
+    }
+  }, [isOpen, preselectedTemple]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setIsLoadingTemples(true);
     fetch("/api/temples", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -110,29 +181,39 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             id: String(t.id),
             nom: t.nom || "Temple Thron",
             courantId: t.courant_id || COURANTS_OFFICIELS[0].id,
+            courantNom: t.courant_nom || COURANTS_OFFICIELS[0].nom,
+            ligneeId: t.lignee_id ? String(t.lignee_id) : undefined,
             ligneeNom: t.lignee_nom || LIGNEE_MANTINKPON_O.nom,
             responsableNom: t.responsable_nom || "Tête de Temple",
             responsableUserId: t.responsable_user_id ? String(t.responsable_user_id) : undefined,
             responsableGrade: t.grade_responsable || "Hounnon",
+            pays: t.pays || "Bénin",
             commune: t.commune || "",
           }));
           setLiveTemples(mapped);
-          if (!selectedTempleId && mapped[0]) setSelectedTempleId(mapped[0].id);
+          if (!selectedTempleId && !preselectedTemple && mapped[0]) {
+            setSelectedTempleId(mapped[0].id);
+          }
         } else {
           const fallback: LiveTempleItem[] = TEMPLES_OFFICIELS.map((t) => ({
             id: t.id,
             nom: t.nom,
             courantId: COURANTS_OFFICIELS[0].id,
+            courantNom: COURANTS_OFFICIELS[0].nom,
             ligneeNom: LIGNEE_MANTINKPON_O.nom,
             responsableNom: t.responsableNom,
             responsableGrade: (t as any).gradeResponsable || (t as any).grade || "Hounnon",
+            pays: t.pays || "Bénin",
             commune: t.commune,
           }));
           setLiveTemples(fallback);
-          if (!selectedTempleId && fallback[0]) setSelectedTempleId(fallback[0].id);
+          if (!selectedTempleId && !preselectedTemple && fallback[0]) {
+            setSelectedTempleId(fallback[0].id);
+          }
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsLoadingTemples(false));
 
     fetch("/api/genealogy", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -155,30 +236,155 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       .catch(() => {});
   }, [isOpen]);
 
+  const selectedCourantObj = useMemo(
+    () => COURANTS_OFFICIELS.find((c) => c.id === selectedCourantId) || COURANTS_OFFICIELS[0],
+    [selectedCourantId]
+  );
+
+  const templeMatchesCourant = (t: LiveTempleItem): boolean => {
+    if (!t.courantId && !t.courantNom) {
+      return selectedCourantId === COURANTS_OFFICIELS[0].id;
+    }
+    if (t.courantId === selectedCourantId) return true;
+    if (t.courantNom && normMatch(t.courantNom) === normMatch(selectedCourantObj.nom)) return true;
+    // Compatibilité avec les IDs courants de Neon (ex. c_alafia / courant-1)
+    if (
+      selectedCourantId === COURANTS_OFFICIELS[0].id &&
+      (normMatch(t.courantId).includes("alafia") || normMatch(t.courantId).includes("deka"))
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   // Cascade dynamique : Courant -> Lignées -> Temples
   const ligneesForCourant = useMemo(() => {
-    const set = new Set<string>();
-    liveTemples
-      .filter((t) => !t.courantId || t.courantId === selectedCourantId || selectedCourantId === COURANTS_OFFICIELS[0].id)
-      .forEach((t) => set.add(t.ligneeNom));
-    if (set.size === 0 && selectedCourantId === COURANTS_OFFICIELS[0].id) {
-      set.add(LIGNEE_MANTINKPON_O.nom);
+    const byKey = new Map<string, string>();
+    liveTemples.filter(templeMatchesCourant).forEach((t) => {
+      const k = normMatch(t.ligneeNom);
+      if (k && !byKey.has(k)) byKey.set(k, t.ligneeNom);
+    });
+    if (byKey.size === 0 && selectedCourantId === COURANTS_OFFICIELS[0].id) {
+      byKey.set(normMatch(LIGNEE_MANTINKPON_O.nom), LIGNEE_MANTINKPON_O.nom);
     }
-    return Array.from(set);
-  }, [liveTemples, selectedCourantId]);
+    return Array.from(byKey.values());
+  }, [liveTemples, selectedCourantId, selectedCourantObj]);
+
+  // Auto-synchroniser la lignée sélectionnée si celle en cours n'est plus dans la liste du courant
+  useEffect(() => {
+    if (ligneesForCourant.length > 0) {
+      const match = ligneesForCourant.find((l) => normMatch(l) === normMatch(selectedLignee));
+      if (!match) {
+        setSelectedLignee(ligneesForCourant[0]);
+      } else if (match !== selectedLignee) {
+        setSelectedLignee(match);
+      }
+    }
+  }, [ligneesForCourant, selectedLignee]);
 
   const templesForLignee = useMemo(() => {
-    return liveTemples.filter(
-      (t) =>
-        (!selectedLignee || t.ligneeNom === selectedLignee) &&
-        (!t.courantId || t.courantId === selectedCourantId || selectedCourantId === COURANTS_OFFICIELS[0].id)
-    );
-  }, [liveTemples, selectedLignee, selectedCourantId]);
+    const wantedLignee = normMatch(selectedLignee);
+    return liveTemples.filter((t) => {
+      if (!templeMatchesCourant(t)) return false;
+      if (!wantedLignee) return true;
+      return (
+        normMatch(t.ligneeNom) === wantedLignee ||
+        (t.ligneeId ? normMatch(t.ligneeId) === wantedLignee : false)
+      );
+    });
+  }, [liveTemples, selectedLignee, selectedCourantId, selectedCourantObj]);
 
-  const activeTemple = useMemo(
-    () => templesForLignee.find((t) => t.id === selectedTempleId) || templesForLignee[0] || null,
-    [templesForLignee, selectedTempleId]
-  );
+  // Options dynamiques pour les filtres (Grade, Pays, Ville)
+  const availableTempleGrades = useMemo(() => {
+    const grades = Array.from(
+      new Set(templesForLignee.map((t) => t.responsableGrade).filter(Boolean))
+    );
+    return grades.sort((a, b) => getMaleGradeRank(a) - getMaleGradeRank(b));
+  }, [templesForLignee]);
+
+  const availableTemplePays = useMemo(() => {
+    return Array.from(
+      new Set(templesForLignee.map((t) => (t.pays || "").trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [templesForLignee]);
+
+  const availableTempleVilles = useMemo(() => {
+    return Array.from(
+      new Set(
+        templesForLignee
+          .filter((t) => templeFilterPays === "all" || (t.pays || "").trim() === templeFilterPays)
+          .map((t) => (t.commune || "").trim())
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [templesForLignee, templeFilterPays]);
+
+  const filteredTemplesForLignee = useMemo(() => {
+    const q = normMatch(templeSearchQuery);
+    return templesForLignee.filter((t) => {
+      if (templeFilterGrade !== "all" && normMatch(t.responsableGrade) !== normMatch(templeFilterGrade)) {
+        return false;
+      }
+      if (templeFilterPays !== "all" && (t.pays || "").trim() !== templeFilterPays) {
+        return false;
+      }
+      if (templeFilterVille !== "all" && (t.commune || "").trim() !== templeFilterVille) {
+        return false;
+      }
+      if (q) {
+        const hay = normMatch(`${t.nom} ${t.responsableNom} ${t.responsableGrade} ${t.commune || ""} ${t.pays || ""}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [templesForLignee, templeFilterGrade, templeFilterPays, templeFilterVille, templeSearchQuery]);
+
+  // Synchroniser le temple sélectionné dès que la liste filtrée change
+  useEffect(() => {
+    if (isUsingPreselectedTemple) return;
+    if (filteredTemplesForLignee.length > 0) {
+      if (!filteredTemplesForLignee.some((t) => t.id === selectedTempleId)) {
+        setSelectedTempleId(filteredTemplesForLignee[0].id);
+      }
+    }
+  }, [filteredTemplesForLignee, selectedTempleId, isUsingPreselectedTemple]);
+
+  const activeTemple = useMemo<LiveTempleItem | null>(() => {
+    if (isUsingPreselectedTemple && preselectedTemple) {
+      const enriched = liveTemples.find(
+        (t) =>
+          t.id === preselectedTemple.id ||
+          normMatch(t.nom) === normMatch(preselectedTemple.nom) ||
+          normMatch(t.responsableNom) === normMatch(preselectedTemple.responsableNom)
+      );
+      if (enriched) return enriched;
+      return {
+        id: preselectedTemple.id,
+        nom: preselectedTemple.nom,
+        courantId: preselectedTemple.courantId || COURANTS_OFFICIELS[0].id,
+        courantNom: preselectedTemple.courantNom || COURANTS_OFFICIELS[0].nom,
+        ligneeId: preselectedTemple.ligneeId,
+        ligneeNom: preselectedTemple.ligneeNom || LIGNEE_MANTINKPON_O.nom,
+        responsableNom: preselectedTemple.responsableNom,
+        responsableUserId: preselectedTemple.responsableUserId,
+        responsableGrade: preselectedTemple.responsableGrade || "Hounnon",
+        pays: preselectedTemple.pays || "Bénin",
+        commune: preselectedTemple.commune || "",
+      };
+    }
+    return (
+      filteredTemplesForLignee.find((t) => t.id === selectedTempleId) ||
+      filteredTemplesForLignee[0] ||
+      templesForLignee[0] ||
+      null
+    );
+  }, [isUsingPreselectedTemple, preselectedTemple, liveTemples, filteredTemplesForLignee, templesForLignee, selectedTempleId]);
+
+  const hasActiveTempleFilters =
+    templeFilterGrade !== "all" ||
+    templeFilterPays !== "all" ||
+    templeFilterVille !== "all" ||
+    templeSearchQuery.trim().length > 0;
 
   // Liste des grades autorisés selon Genre ET plafonnée au grade de la tête du temple choisi
   const availableGrades = useMemo(() => {
@@ -203,6 +409,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     setRegisteredUser(null);
     setPassword("");
     setSelectedFamilyLinks([]);
+    setTempleFilterGrade("all");
+    setTempleFilterPays("all");
+    setTempleFilterVille("all");
+    setTempleSearchQuery("");
+    setIsUsingPreselectedTemple(false);
   };
 
   const toggleFamilyLink = (linkId: string) => {
@@ -277,11 +488,15 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         {/* EN-TÊTE */}
         <div className="text-center mb-5">
           <h3 className="font-serif text-xl sm:text-2xl font-black text-[#0A1628]">
-            Inscription à THRON HOUNTO
+            {isUsingPreselectedTemple && activeTemple
+              ? `Devenir membre — ${activeTemple.nom}`
+              : "Inscription à THRON HOUNTO"}
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
             {isCompleted
               ? "Votre compte a été enregistré"
+              : isUsingPreselectedTemple && activeTemple
+              ? `Adhésion sous ${activeTemple.responsableNom} (${activeTemple.responsableGrade}) — Étape ${step} sur 3`
               : profileType === null
               ? "Choisissez votre profil pour démarrer étape par étape"
               : profileType === "membre"
@@ -431,63 +646,205 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
           <div className="space-y-4 text-xs">
             {step === 1 && (
               <div className="space-y-3.5">
-                <div>
-                  <label className="block font-bold text-[#0A1628] mb-1">1. Choisissez votre Courant</label>
-                  <select
-                    value={selectedCourantId}
-                    onChange={(e) => {
-                      setSelectedCourantId(e.target.value);
-                      setSelectedTempleId("");
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
-                  >
-                    {COURANTS_OFFICIELS.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nom}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {isUsingPreselectedTemple && activeTemple ? (
+                  /* PARCOURS CONTEXTUALISÉ DEPUIS LA FICHE D'UN TEMPLE */
+                  <div className="rounded-2xl border-2 border-blue-600/30 bg-blue-50/70 p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase">
+                          <Building2 className="w-3 h-3" /> Temple sélectionné
+                        </span>
+                        <h4 className="font-black text-sm text-[#0A1628] mt-1.5">
+                          {activeTemple.nom}
+                        </h4>
+                        <p className="text-[11px] font-semibold text-blue-800">
+                          Tête : {activeTemple.responsableNom} ({activeTemple.responsableGrade})
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsUsingPreselectedTemple(false)}
+                        className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer flex-shrink-0"
+                      >
+                        Changer
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 pt-1 border-t border-blue-200/70">
+                      <span className="font-semibold text-[#0A1628]">{activeTemple.ligneeNom}</span>
+                      {(activeTemple.commune || activeTemple.pays) && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-blue-600" />
+                          {[activeTemple.commune, activeTemple.pays].filter(Boolean).join(", ")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  /* PARCOURS GÉNÉRAL : COURANT -> LIGNÉE -> TEMPLE AVEC FILTRES */
+                  <>
+                    <div>
+                      <label className="block font-bold text-[#0A1628] mb-1">1. Choisissez votre Courant</label>
+                      <select
+                        value={selectedCourantId}
+                        onChange={(e) => {
+                          setSelectedCourantId(e.target.value);
+                          setSelectedTempleId("");
+                          setTempleFilterGrade("all");
+                          setTempleFilterPays("all");
+                          setTempleFilterVille("all");
+                          setTempleSearchQuery("");
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                      >
+                        {COURANTS_OFFICIELS.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nom}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-[#0A1628] mb-1">2. Choisissez la Lignée</label>
+                      <select
+                        value={selectedLignee}
+                        onChange={(e) => {
+                          setSelectedLignee(e.target.value);
+                          setSelectedTempleId("");
+                          setTempleFilterGrade("all");
+                          setTempleFilterPays("all");
+                          setTempleFilterVille("all");
+                          setTempleSearchQuery("");
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                      >
+                        {ligneesForCourant.length > 0 ? (
+                          ligneesForCourant.map((l) => (
+                            <option key={l} value={l}>
+                              {l}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">Aucune lignée enregistrée pour ce courant</option>
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="font-bold text-[#0A1628] flex items-center gap-1.5">
+                          <span>3. Choisissez le Temple</span>
+                          <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">
+                            {isLoadingTemples ? "Chargement..." : `${filteredTemplesForLignee.length} / ${templesForLignee.length}`}
+                          </span>
+                        </label>
+                        {hasActiveTempleFilters && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTempleFilterGrade("all");
+                              setTempleFilterPays("all");
+                              setTempleFilterVille("all");
+                              setTempleSearchQuery("");
+                            }}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" /> Réinitialiser
+                          </button>
+                        )}
+                      </div>
+
+                      {/* FILTRES RAPIDES : GRADE, PAYS, VILLE & RECHERCHE */}
+                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          <Filter className="w-3 h-3 text-blue-600" /> Filtrer les temples
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <select
+                            aria-label="Filtrer par grade"
+                            value={templeFilterGrade}
+                            onChange={(e) => setTempleFilterGrade(e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-[#0A1628]"
+                          >
+                            <option value="all">Tous les grades</option>
+                            {availableTempleGrades.map((g) => (
+                              <option key={g} value={g}>
+                                {g}
+                              </option>
+                            ))}
+                          </select>
+
+                          <select
+                            aria-label="Filtrer par pays"
+                            value={templeFilterPays}
+                            onChange={(e) => {
+                              setTempleFilterPays(e.target.value);
+                              setTempleFilterVille("all");
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-[#0A1628]"
+                          >
+                            <option value="all">Tous les pays</option>
+                            {availableTemplePays.map((p) => (
+                              <option key={p} value={p}>
+                                {p}
+                              </option>
+                            ))}
+                          </select>
+
+                          <select
+                            aria-label="Filtrer par ville"
+                            value={templeFilterVille}
+                            onChange={(e) => setTempleFilterVille(e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-[#0A1628]"
+                          >
+                            <option value="all">Toutes les villes</option>
+                            {availableTempleVilles.map((v) => (
+                              <option key={v} value={v}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={templeSearchQuery}
+                            onChange={(e) => setTempleSearchQuery(e.target.value)}
+                            placeholder="Rechercher un temple ou un chef (ex: Gbédossou, Atchèdédji...)"
+                            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] text-[#0A1628] placeholder:text-slate-400"
+                          />
+                        </div>
+                      </div>
+
+                      <select
+                        value={activeTemple?.id || ""}
+                        onChange={(e) => setSelectedTempleId(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold text-[#0A1628]"
+                      >
+                        {filteredTemplesForLignee.length > 0 ? (
+                          filteredTemplesForLignee.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.nom} — {t.responsableNom} ({t.responsableGrade}){t.commune ? ` • ${t.commune}` : ""}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">
+                            {isLoadingTemples
+                              ? "Chargement des temples..."
+                              : "Aucun temple ne correspond à ces filtres"}
+                          </option>
+                        )}
+                      </select>
+                    </div>
+                  </>
+                )}
 
                 <div>
-                  <label className="block font-bold text-[#0A1628] mb-1">2. Choisissez la Lignée</label>
-                  <select
-                    value={selectedLignee}
-                    onChange={(e) => {
-                      setSelectedLignee(e.target.value);
-                      setSelectedTempleId("");
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
-                  >
-                    {ligneesForCourant.length > 0 ? (
-                      ligneesForCourant.map((l) => (
-                        <option key={l} value={l}>
-                          {l}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">Aucune lignée enregistrée pour ce courant</option>
-                    )}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[#0A1628] mb-1">3. Choisissez le Temple</label>
-                  <select
-                    value={activeTemple?.id || ""}
-                    onChange={(e) => setSelectedTempleId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
-                  >
-                    {templesForLignee.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.nom} — Tête : {t.responsableNom} ({t.responsableGrade})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[#0A1628] mb-1.5">4. Votre Genre</label>
+                  <label className="block font-bold text-[#0A1628] mb-1.5">
+                    {isUsingPreselectedTemple ? "Choisissez votre Genre" : "4. Votre Genre"}
+                  </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -515,17 +872,20 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 pt-2">
+                  {!isUsingPreselectedTemple && (
+                    <button
+                      type="button"
+                      onClick={() => setProfileType(null)}
+                      className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> Retour
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setProfileType(null)}
-                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" /> Retour
-                  </button>
-                  <button
-                    type="button"
+                    disabled={!activeTemple}
                     onClick={() => setStep(2)}
-                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>Continuer vers le Grade</span>
                     <ArrowRight className="w-4 h-4" />
