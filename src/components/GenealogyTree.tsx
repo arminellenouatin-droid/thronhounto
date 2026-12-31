@@ -492,46 +492,46 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
       </div>
 
       {/* ZONE SUPÉRIEURE TACTILE : ARRIÈRE-PARRAIN (GAUCHE) & PARRAIN DIRECT (DROITE) */}
-      <div className="relative bg-[#0A1628] text-white rounded-3xl p-5 sm:p-7 shadow-xl border border-white/10 overflow-hidden">
+      <div className="relative bg-[#0A1628] text-white rounded-3xl p-4 sm:p-7 shadow-xl border border-white/10 overflow-hidden">
         <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-blue-600/15 blur-2xl pointer-events-none" />
         <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-blue-500/10 blur-2xl pointer-events-none" />
 
-        <div className="relative z-10 grid grid-cols-3 items-center gap-3">
+        <div className="relative z-10 grid grid-cols-3 items-center gap-2 sm:gap-3">
           {/* HAUT GAUCHE : ARRIÈRE-PARRAIN */}
-          <div className="flex flex-col items-center text-center">
+          <div className="flex flex-col items-center text-center min-w-0">
             {arriereParrain ? (
               <button
                 type="button"
                 onClick={() => handleActivateNode(arriereParrain)}
-                className="flex flex-col items-center group transition-transform active:scale-95 cursor-pointer"
+                className="flex flex-col items-center group transition-transform active:scale-95 cursor-pointer max-w-full"
                 title={`Cliquer pour centrer sur ${arriereParrain.nomComplet}`}
               >
                 <div className="relative">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors bg-[#0A1628]">
+                  <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors bg-[#0A1628]">
                     <img
                       src={resolveUserPhoto(arriereParrain.photoUrl, arriereParrain.sexe)}
                       alt={arriereParrain.nomComplet}
                       className="w-full h-full object-cover rounded-full"
                     />
                   </div>
-                  <span className="absolute -bottom-1 -right-1 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center shadow">
-                    <ChevronUp className="w-4 h-4" />
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 sm:w-6 sm:h-6 bg-blue-600 text-white rounded-full flex items-center justify-center shadow">
+                    <ChevronUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </span>
                 </div>
-                <span className="mt-2 text-[10px] font-extrabold uppercase tracking-wider text-blue-300">
+                <span className="mt-2 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-blue-300 truncate max-w-full">
                   Arrière-Parrain
                 </span>
-                <span className="text-xs font-bold text-white line-clamp-2 max-w-[130px] leading-tight mt-0.5 group-hover:text-blue-200">
+                <span className="text-[11px] sm:text-xs font-bold text-white line-clamp-2 max-w-[100px] sm:max-w-[130px] leading-tight mt-0.5 group-hover:text-blue-200">
                   {arriereParrain.nomComplet}
                 </span>
-                <span className="text-[10px] text-slate-400">{arriereParrain.grade}</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-400 truncate max-w-[100px] sm:max-w-[130px]">{arriereParrain.grade}</span>
               </button>
             ) : (
               <div className="flex flex-col items-center opacity-50">
-                <div className="w-14 h-14 rounded-full border border-dashed border-slate-500 flex items-center justify-center">
-                  <Crown className="w-5 h-5 text-slate-400" />
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-dashed border-slate-500 flex items-center justify-center">
+                  <Crown className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
                 </div>
-                <span className="mt-2 text-[10px] uppercase font-bold text-slate-400">
+                <span className="mt-2 text-[9px] sm:text-[10px] uppercase font-bold text-slate-400">
                   Sommet atteint
                 </span>
               </div>
@@ -539,53 +539,53 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
           </div>
 
           {/* CENTRE : COURANT & LIGNÉE */}
-          <div className="text-center space-y-1">
-            <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[10px] font-bold uppercase tracking-wider">
+          <div className="text-center space-y-1 min-w-0 px-1">
+            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider max-w-full truncate">
               Thron Kpéto Déka Alafia
             </span>
-            <h2 className="text-sm sm:text-xl font-black text-white leading-tight">
+            <h2 className="text-xs sm:text-xl font-black text-white leading-tight break-words">
               Lignée Mantinkpon ò
             </h2>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-[10px] sm:text-[11px] text-slate-300 hidden sm:block">
               Cliquez sur une photo pour monter ou descendre dans l&apos;arbre
             </p>
           </div>
 
           {/* HAUT DROITE : PARRAIN DIRECT */}
-          <div className="flex flex-col items-center text-center">
+          <div className="flex flex-col items-center text-center min-w-0">
             {parrainDirect ? (
               <button
                 type="button"
                 onClick={() => handleActivateNode(parrainDirect)}
-                className="flex flex-col items-center group transition-transform active:scale-95 cursor-pointer"
+                className="flex flex-col items-center group transition-transform active:scale-95 cursor-pointer max-w-full"
                 title={`Cliquer pour centrer sur ${parrainDirect.nomComplet}`}
               >
                 <div className="relative">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors bg-[#0A1628]">
+                  <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full border-2 border-blue-400 p-0.5 overflow-hidden shadow-lg group-hover:border-white transition-colors bg-[#0A1628]">
                     <img
                       src={resolveUserPhoto(parrainDirect.photoUrl, parrainDirect.sexe)}
                       alt={parrainDirect.nomComplet}
                       className="w-full h-full object-cover rounded-full"
                     />
                   </div>
-                  <span className="absolute -bottom-1 -left-1 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center shadow">
-                    <ChevronUp className="w-4 h-4" />
+                  <span className="absolute -bottom-1 -left-1 w-5 h-5 sm:w-6 sm:h-6 bg-blue-600 text-white rounded-full flex items-center justify-center shadow">
+                    <ChevronUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </span>
                 </div>
-                <span className="mt-2 text-[10px] font-extrabold uppercase tracking-wider text-blue-300">
+                <span className="mt-2 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-blue-300 truncate max-w-full">
                   Parrain Direct
                 </span>
-                <span className="text-xs font-bold text-white line-clamp-2 max-w-[130px] leading-tight mt-0.5 group-hover:text-blue-200">
+                <span className="text-[11px] sm:text-xs font-bold text-white line-clamp-2 max-w-[100px] sm:max-w-[130px] leading-tight mt-0.5 group-hover:text-blue-200">
                   {parrainDirect.nomComplet}
                 </span>
-                <span className="text-[10px] text-slate-400">{parrainDirect.grade}</span>
+                <span className="text-[9px] sm:text-[10px] text-slate-400 truncate max-w-[100px] sm:max-w-[130px]">{parrainDirect.grade}</span>
               </button>
             ) : (
               <div className="flex flex-col items-center opacity-50">
-                <div className="w-14 h-14 rounded-full border border-dashed border-slate-500 flex items-center justify-center">
-                  <Crown className="w-5 h-5 text-slate-400" />
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-dashed border-slate-500 flex items-center justify-center">
+                  <Crown className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
                 </div>
-                <span className="mt-2 text-[10px] uppercase font-bold text-slate-400">
+                <span className="mt-2 text-[9px] sm:text-[10px] uppercase font-bold text-slate-400">
                   Fondateur
                 </span>
               </div>
@@ -737,11 +737,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
                       );
                     })}
                   </div>
-                ) : (
-                  <p className="text-xs text-slate-500">
-                    Aucun titre rattaché en dessous de {activeNode.nomComplet} pour le moment.
-                  </p>
-                )}
+                ) : null}
 
                 {/* DÉTAIL TACTILE DU TITRE SÉLECTIONNÉ DANS LE CARROUSEL */}
                 {activeGroup && (
@@ -789,33 +785,21 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
         </div>
       </div>
 
-      {/* SOUS-BRANCHES DIRECTES EN DESSOUS (PHOTOS TACTILES POUR DESCENDRE) */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
-              Descendance Spirituelle Directe
-            </span>
-            <h3 className="text-base sm:text-lg font-bold text-[#0A1628] flex items-center gap-2">
-              <Users className="w-4 h-4 text-blue-600" />
-              Branches en dessous de {activeNode.nomComplet} ({subBranches.length})
-            </h3>
+      {/* SOUS-BRANCHES DIRECTES EN DESSOUS (MASQUÉ S'IL N'Y A AUCUNE BRANCHE SOUS CE MEMBRE) */}
+      {subBranches.length > 0 && (
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
+                Descendance Spirituelle Directe
+              </span>
+              <h3 className="text-base sm:text-lg font-bold text-[#0A1628] flex items-center gap-2">
+                <Users className="w-4 h-4 text-blue-600" />
+                Branches en dessous de {activeNode.nomComplet} ({subBranches.length})
+              </h3>
+            </div>
           </div>
-        </div>
 
-        {subBranches.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2">
-            <Sparkles className="w-6 h-6 text-slate-400 mx-auto" />
-            <p className="text-sm font-bold text-[#0A1628]">
-              Aucune sous-branche validée en dessous pour le moment
-            </p>
-            <p className="text-xs text-slate-500">
-              {isHeadOfBranch
-                ? "Créez une nouvelle branche directement avec le bouton « Créer une sous-branche » ou validez une demande d'affiliation."
-                : "Les nouveaux membres validés sous cette tête apparaîtront ici automatiquement."}
-            </p>
-          </div>
-        ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {subBranches.map((child) => (
               <button
@@ -854,8 +838,8 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
               </button>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* MODALE CRÉATION D'UNE SOUS-BRANCHE SOUS LA TÊTE CONNECTÉE */}
       {createBranchOpen && (

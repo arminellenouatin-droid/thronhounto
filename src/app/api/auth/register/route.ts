@@ -179,8 +179,17 @@ export async function POST(request: Request) {
         resolvedMaitreId = body.targetHeadId;
       } else if (templeId && serverRole !== "visitor") {
         const masterRes = await queryNeon(
-          `SELECT id FROM utilisateurs
-           WHERE temple_id = $1 AND role IN ('lineage_admin', 'master_admin')
+          `SELECT u.id
+           FROM utilisateurs u
+           LEFT JOIN temples t ON t.id = $1
+           WHERE (u.temple_id = $1 AND u.role IN ('lineage_admin', 'master_admin'))
+              OR (
+                t.responsable_nom IS NOT NULL
+                AND u.role IN ('lineage_admin', 'master_admin')
+                AND LENGTH(TRIM(u.nom)) >= 4
+                AND LOWER(t.responsable_nom) LIKE '%' || LOWER(TRIM(u.nom)) || '%'
+              )
+           ORDER BY (u.temple_id = $1) DESC, u.created_at ASC
            LIMIT 1`,
           [templeId]
         );

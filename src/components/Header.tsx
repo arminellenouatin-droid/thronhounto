@@ -324,7 +324,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               {langMenuOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-[#090A0F] border border-slate-700 rounded-2xl shadow-2xl p-3.5 z-50 text-xs space-y-3 animate-fade-in">
+                <div className="fixed sm:absolute right-3 sm:right-0 top-14 sm:top-auto sm:mt-2 w-[min(18rem,calc(100vw-1.5rem))] max-h-[80vh] overflow-y-auto bg-[#090A0F] border border-slate-700 rounded-2xl shadow-2xl p-3.5 z-50 text-xs space-y-3 animate-fade-in">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 block">

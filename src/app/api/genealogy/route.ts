@@ -75,6 +75,7 @@ export async function GET(request: Request) {
               u.grade_id, g.nom AS grade_nom,
               u.lignee_id, l.nom AS lignee_nom,
               u.temple_id, t.nom AS temple_nom,
+              COALESCE(u.maitre_id, u.pere_direct_id, head_u.id) AS resolved_maitre_id,
               u.maitre_id, u.pere_direct_id,
               u.photo_url, u.statut_validation, u.geolocalisation_adresse,
               u.email, u.telephone, u.created_at
@@ -82,13 +83,34 @@ export async function GET(request: Request) {
        LEFT JOIN grades g ON g.id = u.grade_id
        LEFT JOIN lignees l ON l.id = u.lignee_id
        LEFT JOIN temples t ON t.id = u.temple_id
+       LEFT JOIN LATERAL (
+         SELECT u2.id
+         FROM utilisateurs u2
+         WHERE u.temple_id IS NOT NULL
+           AND u2.id <> u.id
+           AND (
+             (u2.temple_id = u.temple_id AND u2.role IN ('lineage_admin', 'master_admin'))
+             OR (
+               t.responsable_nom IS NOT NULL
+               AND u2.role IN ('lineage_admin', 'master_admin')
+               AND LENGTH(TRIM(u2.nom)) >= 4
+               AND LOWER(t.responsable_nom) LIKE '%' || LOWER(TRIM(u2.nom)) || '%'
+             )
+           )
+         ORDER BY (u2.temple_id = u.temple_id) DESC, u2.created_at ASC
+         LIMIT 1
+       ) head_u ON true
        WHERE u.lignee_id IS NOT NULL
        ORDER BY u.created_at ASC`
     );
 
     const rows = res.rows || [];
     const validatedNodes = rows
-      .filter((r: any) => r.statut_validation === "valide")
+      .filter(
+        (r: any) =>
+          r.statut_validation === "valide" ||
+          (session && String(r.id) === String(session.id))
+      )
       .map((r: any) => {
         const gradeLabel = r.grade_nom || r.grade_id || "Membre";
         const fullName =
@@ -97,6 +119,14 @@ export async function GET(request: Request) {
             : r.nom?.toUpperCase() === "DAVAKAN" && r.prenom?.toLowerCase().includes("quentin")
               ? "Hounnon Sèmèvo (Quentin DAVAKAN)"
               : `${r.prenom || ""} ${r.nom || ""}`.trim();
+
+        const effectiveMaitreId = r.resolved_maitre_id
+          ? String(r.resolved_maitre_id)
+          : r.maitre_id
+            ? String(r.maitre_id)
+            : r.pere_direct_id
+              ? String(r.pere_direct_id)
+              : null;
 
         return {
           id: String(r.id),
@@ -113,8 +143,9 @@ export async function GET(request: Request) {
           templeId: r.temple_id || null,
           localisation: r.geolocalisation_adresse || "Bénin",
           photoUrl: resolveUserPhoto(r.photo_url, r.sexe),
-          maitreId: r.maitre_id ? String(r.maitre_id) : null,
-          pereDirectId: r.pere_direct_id ? String(r.pere_direct_id) : null,
+          maitreId: effectiveMaitreId,
+          pereDirectId: r.pere_direct_id ? String(r.pere_direct_id) : effectiveMaitreId,
+          statutValidation: r.statut_validation || "valide",
         };
       });
 

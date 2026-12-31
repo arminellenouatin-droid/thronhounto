@@ -16,6 +16,12 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   color: rgb(var(--foreground-rgb));
   background: rgb(var(--background-rgb));

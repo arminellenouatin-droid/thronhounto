@@ -232,41 +232,39 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 md:p-6 animate-in fade-in duration-200 font-sans">
-      <div className="bg-slate-50 w-full max-w-6xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[94vh]">
+    <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-1.5 sm:p-4 md:p-6 animate-in fade-in duration-200 font-sans">
+      <div className="bg-slate-50 w-full max-w-6xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[94vh] max-w-full">
         
         {/* ==================================================================== */}
-        {/* 1. TOP BAR ÉPURÉE TIDWELL                                             */}
+        {/* 1. TOP BAR ÉPURÉE TIDWELL (SANS DÉBORDEMENT MOBILE)                   */}
         {/* ==================================================================== */}
-        <div className="bg-white px-4 sm:px-6 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+        <div className="bg-white px-3 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-2 flex-shrink-0">
           {/* Breadcrumb & Identité */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-blue-800 p-0.5 shadow-sm ring-1 ring-slate-200">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-blue-800 p-0.5 shadow-sm ring-1 ring-slate-200 flex-shrink-0">
               <img
                 src={currentUser.photoUrl}
                 alt=""
                 className="w-full h-full object-cover rounded-[14px]"
               />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-serif font-black text-slate-900 text-sm sm:text-base leading-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h3 className="font-serif font-black text-slate-900 text-xs sm:text-base leading-tight truncate">
                   {currentUser.prenom} {currentUser.nom}
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-extrabold uppercase border border-blue-200">
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-extrabold uppercase border border-blue-200 flex-shrink-0">
                   {currentUser.grade}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                <span>{currentUser.lignee}</span>
-                <span>•</span>
-                <span>{currentUser.temple}</span>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate mt-0.5">
+                {currentUser.lignee} • {currentUser.temple}
               </p>
             </div>
           </div>
 
           {/* Boutons d'action rapides : Menu profil (avec Déconnexion) + Fermer */}
-          <div className="flex items-center gap-2 relative">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 relative">
             <button
               onClick={() => setActiveTab("profile")}
               className="hidden sm:flex px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors items-center gap-1.5 cursor-pointer"
@@ -278,12 +276,12 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
             <button
               type="button"
               onClick={() => setProfileMenuOpen((v) => !v)}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 transition-colors cursor-pointer flex items-center gap-1.5"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 transition-colors cursor-pointer flex items-center gap-1"
               title="Menu du profil"
               aria-label="Ouvrir le menu du profil"
             >
-              <Menu className="w-5 h-5" />
-              <span className="text-xs font-bold sm:hidden">Menu</span>
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-[11px] font-bold sm:hidden">Menu</span>
             </button>
 
             <button
@@ -293,11 +291,16 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
               title="Fermer l'espace de gestion"
               aria-label="Fermer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
 
             {profileMenuOpen && (
-              <div className="absolute right-0 top-12 w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2 z-50 space-y-1 animate-in fade-in duration-150">
+              <>
+                <div
+                  className="fixed inset-0 z-[65] bg-black/25 sm:bg-transparent"
+                  onClick={() => setProfileMenuOpen(false)}
+                />
+                <div className="fixed right-3 top-16 sm:top-20 w-[min(17.5rem,calc(100vw-1.5rem))] max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl p-2 z-[70] space-y-1 animate-in fade-in duration-150">
                 <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
                   Navigation du profil
                 </div>
@@ -413,6 +416,7 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
                   </button>
                 </div>
               </div>
+              </>
             )}
           </div>
         </div>
@@ -553,7 +557,7 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
           </aside>
 
           {/* ZONE PRINCIPALE CONTENU */}
-          <main className="flex-1 p-3 sm:p-5 md:p-6 overflow-y-auto space-y-5 bg-slate-50">
+          <main className="flex-1 min-w-0 p-3 sm:p-5 md:p-6 overflow-y-auto overflow-x-hidden space-y-5 bg-slate-50">
             
             {/* ============================================================== */}
             {/* TAB 1 : VUE D'ENSEMBLE TIDEWELL                                 */}
