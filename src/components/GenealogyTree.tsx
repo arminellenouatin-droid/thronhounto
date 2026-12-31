@@ -188,6 +188,10 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
   const [bLienLocalisation, setBLienLocalisation] = useState("");
   const [isSubmittingBranch, setIsSubmittingBranch] = useState(false);
   const [branchError, setBranchError] = useState("");
+  const [requestAffOpen, setRequestAffOpen] = useState(false);
+  const [reqPosition, setReqPosition] = useState<string>("Vidjidji");
+  const [reqGradeId, setReqGradeId] = useState<string>("h_atinkindouvi");
+  const [isSubmittingAff, setIsSubmittingAff] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -443,6 +447,15 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Ma fiche
+            </button>
+          )}
+          {currentUser && currentUser.id !== activeNode.id && (
+            <button
+              type="button"
+              onClick={() => setRequestAffOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0A1628] hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-blue-400" /> M&apos;inscrire sous cette tête
             </button>
           )}
           {isHeadOfBranch && (
@@ -977,6 +990,111 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
           </form>
         </div>
       )}
+
+      {/* MODALE DEMANDE D'AFFILIATION DEPUIS UN COMPTE EXISTANT (VISITEUR / MEMBRE -> TÊTE) */}
+      {requestAffOpen && (() => {
+        const gLower = (activeNode.grade || "").toLowerCase();
+        const spouseLabel = gLower.includes("togb")
+          ? "Togbési (Épouse de Togbé)"
+          : gLower.includes("hounnongangan")
+          ? "Hounnongangansi (Épouse de Hounnongangan)"
+          : gLower.includes("hounnongan")
+          ? "Hounnongansi (Épouse de Hounnongan)"
+          : gLower.includes("hounnon")
+          ? "Hounnonsi (Épouse de Hounnon)"
+          : "Assi (Épouse)";
+
+        const handleSubmitAffiliation = async (e: React.FormEvent) => {
+          e.preventDefault();
+          setIsSubmittingAff(true);
+          try {
+            const res = await fetch("/api/genealogy", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "request_affiliation",
+                targetHeadId: activeNode.id,
+                position: reqPosition,
+                gradeId: reqGradeId,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data?.success) {
+              showToast(data?.error || "Impossible d'envoyer la demande.");
+              return;
+            }
+            setRequestAffOpen(false);
+            showToast(data.message || "Demande envoyée pour validation par la tête.");
+          } catch {
+            showToast("Erreur réseau lors de l'envoi.");
+          } finally {
+            setIsSubmittingAff(false);
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+            <form
+              onSubmit={handleSubmitAffiliation}
+              className="bg-white rounded-3xl p-6 max-w-md w-full border border-slate-200 space-y-4 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="font-bold text-sm text-[#0A1628]">
+                    M&apos;inscrire sous {activeNode.nomComplet}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Validation officielle requise par {activeNode.nomComplet}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRequestAffOpen(false)}
+                  className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-bold text-[#0A1628]">Votre position sous cette tête</label>
+                <select
+                  value={reqPosition}
+                  onChange={(e) => {
+                    const pos = e.target.value;
+                    setReqPosition(pos);
+                    if (pos === "Assi") setReqGradeId("f_hounonsi");
+                    else if (pos === "Kpindjigan") setReqGradeId("h_kpindjigan");
+                    else if (pos === "Hounnon") setReqGradeId("h_hounnon");
+                    else if (pos === "Hounnongan") setReqGradeId("h_hounnongan");
+                    else setReqGradeId("h_atinkindouvi");
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                >
+                  <option value="Hounvi">Fidèle (Hounvi)</option>
+                  <option value="Assi">{spouseLabel}</option>
+                  <option value="Vidjidji">Enfant / Fils / Fille (Vi / Vidjidji)</option>
+                  <option value="Kpindjigan">Kpindjigan</option>
+                  <option value="Hounnon">Hounnon (habilité à avoir un temple)</option>
+                  <option value="Hounnongan">Hounnongan (habilité à avoir un temple)</option>
+                </select>
+              </div>
+
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-slate-700 leading-relaxed">
+                Votre demande sera transmise directement à <strong>{activeNode.nomComplet}</strong>. Votre position deviendra officielle sur l&apos;arbre dès sa validation.
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmittingAff}
+                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+              >
+                {isSubmittingAff ? "Envoi en cours..." : "Envoyer ma demande d'inscription"}
+              </button>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 };

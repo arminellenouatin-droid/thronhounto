@@ -9,6 +9,7 @@ import {
   verifySameOrigin,
 } from "@/lib/auth";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,7 +32,8 @@ const ALLOWED_BRANCH_GRADES = new Set([
   "f_konfonon",
 ]);
 
-const HEAD_ELIGIBLE_GRADES = new Set([
+// Grades habilités à posséder un temple et souscrire aux formules de temple (nouveautaf.docx)
+const TEMPLE_ELIGIBLE_GRADES = new Set([
   "h_hounnon",
   "h_hounnongan",
   "h_hounnongangan",
@@ -40,6 +42,10 @@ const HEAD_ELIGIBLE_GRADES = new Set([
   "h_togbegan",
   "h_togbegagangan",
   "h_togbegan_daho",
+]);
+
+const HEAD_ELIGIBLE_GRADES = new Set([
+  ...TEMPLE_ELIGIBLE_GRADES,
   "f_hounonsi",
   "f_konfonon",
 ]);
@@ -172,18 +178,8 @@ export async function POST(request: Request) {
     const session = await getServerSession();
     if (!session || !isValidUuid(session.id)) {
       return NextResponse.json(
-        { success: false, error: "Connexion requise pour créer une sous-branche." },
+        { success: false, error: "Connexion requise pour cette opération." },
         { status: 401 }
-      );
-    }
-
-    if (session.role !== "lineage_admin" && session.role !== "master_admin") {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Seule une tête de branche ou un responsable de temple peut créer une sous-branche directement.",
-        },
-        { status: 403 }
       );
     }
 
@@ -197,6 +193,79 @@ export async function POST(request: Request) {
     await ensureAuthColumns();
 
     const body = await request.json();
+
+    // CAS 1 : DEMANDE D'AFFILIATION DEPUIS UN COMPTE EXISTANT (ex: Visiteur -> Fils/Vidjidji, Femme/Assi, Fidèle/Hounvi, Kpindjigan, Hounnon...)
+    // Reste en attente jusqu'à validation officielle par la tête concernée.
+    if (body.action === "request_affiliation") {
+      const targetHeadId = String(body.targetHeadId || "").trim();
+      const position = String(body.position || "Hounvi").trim();
+      const requestedGradeId = ALLOWED_BRANCH_GRADES.has(String(body.gradeId || ""))
+        ? String(body.gradeId)
+        : position === "Assi"
+        ? "f_hounonsi"
+        : position === "Kpindjigan"
+        ? "h_kpindjigan"
+        : "h_atinkindouvi";
+
+      if (!isValidUuid(targetHeadId)) {
+        return NextResponse.json({ success: false, error: "Tête de rattachement invalide." }, { status: 400 });
+      }
+      if (targetHeadId === session.id) {
+        return NextResponse.json({ success: false, error: "Vous ne pouvez pas vous rattacher à vous-même." }, { status: 400 });
+      }
+
+      const headRes = await queryNeon(
+        `SELECT id, nom, prenom, lignee_id FROM utilisateurs WHERE id = $1 LIMIT 1`,
+        [targetHeadId]
+      );
+      const head = headRes.rows?.[0];
+      if (!head) {
+        return NextResponse.json({ success: false, error: "Tête introuvable dans l'arbre." }, { status: 404 });
+      }
+
+      const dbAffiliation = ["Hounvi", "Assi", "Vidjidji", "Tete"].includes(position)
+        ? position
+        : TEMPLE_ELIGIBLE_GRADES.has(requestedGradeId)
+        ? "Tete"
+        : "Hounvi";
+
+      await queryNeon(
+        `UPDATE utilisateurs
+         SET maitre_id = $1,
+             pere_direct_id = $1,
+             lignee_id = COALESCE($2, 'mantinkpon-o'),
+             affiliation = $3,
+             grade_id = $4,
+             statut_validation = 'en_attente'
+         WHERE id = $5`,
+        [targetHeadId, head.lignee_id || "mantinkpon-o", dbAffiliation, requestedGradeId, session.id]
+      );
+
+      await dispatchSiteNotification({
+        targetUserId: targetHeadId,
+        type: "affiliation_request",
+        title: `Demande d'affiliation (${dbAffiliation})`,
+        body: `${session.prenom} ${session.nom} demande à être rattaché(e) sous votre branche. Ouvrez l'Arbre pour valider.`,
+        targetTab: "lignee",
+        url: "/?tab=lignee",
+      }).catch(() => {});
+
+      return NextResponse.json({
+        success: true,
+        message: `Votre demande d'inscription (${dbAffiliation}) sous ${head.prenom} ${head.nom} a été envoyée. Elle sera officielle dès sa validation.`,
+      });
+    }
+
+    // CAS 2 : CRÉATION DIRECTE D'UNE SOUS-BRANCHE PAR UNE TÊTE (lineage_admin / master_admin)
+    if (session.role !== "lineage_admin" && session.role !== "master_admin") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Seule une tête de branche ou un responsable de temple peut créer une sous-branche directement.",
+        },
+        { status: 403 }
+      );
+    }
     const nom = String(body.nom || "").trim().slice(0, 100);
     const prenom = String(body.prenom || "").trim().slice(0, 100);
     const email = String(body.email || "").trim().toLowerCase().slice(0, 150);
@@ -248,7 +317,7 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .join(", ");
 
-    if (templeNom) {
+    if (templeNom && TEMPLE_ELIGIBLE_GRADES.has(gradeId)) {
       createdTempleId = `temple-${Date.now()}-${nom.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16)}`;
       await queryNeon(
         `INSERT INTO temples (id, nom, lignee_id, responsable_nom, grade_responsable, branche_parente_nom, pays, departement, commune, arrondissement, quartier, lien_localisation)
@@ -269,10 +338,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const isHead = HEAD_ELIGIBLE_GRADES.has(gradeId);
-    const assignedRole = isHead ? "lineage_admin" : "member";
-    const assignedTypeCompte = isHead ? "hounto" : "membre_lignee";
-    const assignedAffiliation = isHead ? "Tete" : "Hounvi";
+    const isTempleEligible = TEMPLE_ELIGIBLE_GRADES.has(gradeId);
+    const assignedRole = isTempleEligible ? "lineage_admin" : "member";
+    const assignedTypeCompte = isTempleEligible ? "hounto" : "membre_lignee";
+    const requestedAff = String(body.affiliation || "");
+    const assignedAffiliation = ["Hounvi", "Assi", "Vidjidji", "Tete"].includes(requestedAff)
+      ? requestedAff
+      : isTempleEligible
+      ? "Tete"
+      : "Hounvi";
     const passwordHash = hashPassword(password);
 
     const inserted = await queryNeon(
@@ -359,7 +433,7 @@ export async function PATCH(request: Request) {
     }
 
     const targetRes = await queryNeon(
-      "SELECT id, nom, prenom, maitre_id, pere_direct_id FROM utilisateurs WHERE id = $1 LIMIT 1",
+      "SELECT id, nom, prenom, role, grade_id, maitre_id, pere_direct_id FROM utilisateurs WHERE id = $1 LIMIT 1",
       [targetUserId]
     );
     const target = targetRes.rows[0];
@@ -377,10 +451,32 @@ export async function PATCH(request: Request) {
       );
     }
 
-    await queryNeon(
-      "UPDATE utilisateurs SET statut_validation = $1 WHERE id = $2",
-      [action, targetUserId]
-    );
+    if (action === "valide" && target.role === "visitor") {
+      const nextRole = TEMPLE_ELIGIBLE_GRADES.has(String(target.grade_id || ""))
+        ? "lineage_admin"
+        : "member";
+      await queryNeon(
+        "UPDATE utilisateurs SET statut_validation = 'valide', role = $1, type_compte = $2 WHERE id = $3",
+        [nextRole, nextRole === "lineage_admin" ? "hounto" : "membre_lignee", targetUserId]
+      );
+    } else {
+      await queryNeon(
+        "UPDATE utilisateurs SET statut_validation = $1 WHERE id = $2",
+        [action, targetUserId]
+      );
+    }
+
+    await dispatchSiteNotification({
+      targetUserId,
+      type: "affiliation_result",
+      title: action === "valide" ? "Affiliation validée !" : "Demande d'affiliation refusée",
+      body:
+        action === "valide"
+          ? `${session.prenom} ${session.nom} a officiellement validé votre rattachement dans l'arbre généalogique.`
+          : `Votre demande de rattachement sous ${session.prenom} ${session.nom} n'a pas été retenue.`,
+      targetTab: "lignee",
+      url: "/?tab=lignee",
+    }).catch(() => {});
 
     return NextResponse.json({
       success: true,
