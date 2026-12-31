@@ -485,61 +485,18 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
         </section>
       )}
 
-      {/* FIL D'ARIANE HIÉRARCHIQUE TACTILE + BOUTON CRÉER UNE SOUS-BRANCHE */}
-      <div className="bg-white rounded-2xl px-4 py-3 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <Crown className="w-4 h-4 text-blue-600 flex-shrink-0" />
-          {location.path.map((stepNode, idx) => {
-            const isCurrent = stepNode.id === activeNode.id;
-            return (
-              <React.Fragment key={stepNode.id}>
-                {idx > 0 && <span className="text-slate-400">›</span>}
-                <button
-                  type="button"
-                  onClick={() => handleActivateNode(stepNode)}
-                  className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
-                    isCurrent
-                      ? "bg-[#0A1628] text-white font-bold"
-                      : "text-slate-600 hover:bg-slate-100 font-medium"
-                  }`}
-                >
-                  {stepNode.nomComplet}
-                </button>
-              </React.Fragment>
-            );
-          })}
+      {/* BOUTON CRÉER UNE SOUS-BRANCHE — UNIQUEMENT POUR LES COMPTES TÊTE (TEMPLE OU LIGNÉE) */}
+      {isHeadOfBranch && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setCreateBranchOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5" /> Créer une sous-branche
+          </button>
         </div>
-
-        <div className="flex items-center gap-2">
-          {activeNode.id !== initialUserNodeId && (
-            <button
-              type="button"
-              onClick={() => setActiveNodeId(initialUserNodeId)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Ma fiche
-            </button>
-          )}
-          {currentUser && currentUser.id !== activeNode.id && (
-            <button
-              type="button"
-              onClick={() => setRequestAffOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0A1628] hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-            >
-              <Users className="w-3.5 h-3.5 text-blue-400" /> M&apos;inscrire sous cette tête
-            </button>
-          )}
-          {isHeadOfBranch && (
-            <button
-              type="button"
-              onClick={() => setCreateBranchOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-            >
-              <UserPlus className="w-3.5 h-3.5" /> Créer une sous-branche
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* ZONE SUPÉRIEURE TACTILE : ARRIÈRE-PARRAIN (GAUCHE) & PARRAIN DIRECT (DROITE) */}
       <div className="relative bg-[#0A1628] text-white rounded-3xl p-4 sm:p-7 shadow-xl border border-white/10 overflow-hidden">

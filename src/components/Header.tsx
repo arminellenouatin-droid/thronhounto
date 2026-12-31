@@ -145,23 +145,56 @@ export const Header: React.FC<HeaderProps> = ({
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [hideTopRowOnScroll, setHideTopRowOnScroll] = useState(false);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [statsSummary, setStatsSummary] = useState<{
     global: {
-      membres: number;
-      lignees: number;
-      temples: number;
-      hounnons: number;
-      publications: number;
-      pays: number;
+      onlineCount: number;
+      totalUsers: number;
+      courantsCount: number;
+      ligneesCount: number;
+      templesCount: number;
+      paysCount: number;
+      postsCount: number;
+      videosCount: number;
+      productsCount: number;
+      nouyinCount: number;
+      tontinesCount: number;
     };
+    community: {
+      scopeLabel: string;
+      ligneeName: string;
+      templeName: string;
+      fidelesCount: number;
+      hounnonsCount: number;
+      hounnongansCount: number;
+      templesCount: number;
+      tontinesCount: number;
+    } | null;
     personal: {
-      publications: number;
-      vuesTotales: number;
-      videos: number;
-    };
+      postsCount: number;
+      videosCount: number;
+      viewsTotal: number;
+      productsCount: number;
+      nouyinCount: number;
+      tontinesCount: number;
+      walletBalanceFCFA: number;
+    } | null;
   }>({
-    global: { membres: totalMembersCount, lignees: 1, temples: 0, hounnons: 0, publications: 0, pays: 1 },
-    personal: { publications: 0, vuesTotales: 0, videos: 0 },
+    global: {
+      onlineCount: 1,
+      totalUsers: totalMembersCount,
+      courantsCount: 3,
+      ligneesCount: 1,
+      templesCount: 0,
+      paysCount: 1,
+      postsCount: 0,
+      videosCount: 0,
+      productsCount: 0,
+      nouyinCount: 0,
+      tontinesCount: 0,
+    },
+    community: null,
+    personal: null,
   });
 
   // Mobile Togoun : pendant le scroll, la 1re ligne d'en-tête s'efface et seule la 2e ligne reste fixe ;
@@ -194,38 +227,29 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [activeTab]);
 
-  // Charger les statistiques globales + personnelles quand on ouvre la modale Statistiques
+  // Charger les 3 volets de statistiques réelles (THRON HOUNTO, Lignée & Temple, Personnelles) depuis /api/stats/overview
   useEffect(() => {
     if (!statsModalOpen) return;
-    Promise.all([
-      fetch("/api/stats/members", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch("/api/posts?limit=50", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([sData, pData]) => {
-      const postsList = Array.isArray(pData?.posts) ? pData.posts : [];
-      const myPosts = userName
-        ? postsList.filter((p: any) =>
-            String(p.author_nom || "").toLowerCase().includes(userName.toLowerCase())
-          )
-        : [];
-      const myViews = myPosts.reduce((acc: number, p: any) => acc + Number(p.views_count || 1), 0);
-      const myVideos = myPosts.filter((p: any) => Boolean(p.video_url)).length;
-      setStatsSummary({
-        global: {
-          membres: Number(sData?.fidelesCount ?? sData?.count ?? totalMembersCount),
-          lignees: Number(sData?.ligneesCount ?? 1),
-          temples: Number(sData?.templesCount ?? 0),
-          hounnons: Number(sData?.hounnonsCount ?? 0),
-          publications: Number(sData?.postsCount ?? postsList.length),
-          pays: Number(sData?.paysCount ?? 1),
-        },
-        personal: {
-          publications: myPosts.length,
-          vuesTotales: myViews,
-          videos: myVideos,
-        },
+    let active = true;
+    setStatsLoading(true);
+    fetch("/api/stats/overview", { cache: "no-store", credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.success) return;
+        setStatsSummary({
+          global: data.global || statsSummary.global,
+          community: data.community || null,
+          personal: data.personal || null,
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStatsLoading(false);
       });
-    });
-  }, [statsModalOpen, totalMembersCount, userName]);
+    return () => {
+      active = false;
+    };
+  }, [statsModalOpen]);
 
   const handleQuickCreatePost = () => {
     if (!isLoggedIn) {
@@ -647,6 +671,29 @@ export const Header: React.FC<HeaderProps> = ({
             </>
           )}
 
+          {activeTab === "lignee" && isLoggedIn && onLineageViewModeChange && (
+            <div className="flex items-center gap-1 border-r border-slate-700 pr-3 mr-1">
+              {[
+                { id: "landing" as const, label: "Landing Lignée" },
+                { id: "tree" as const, label: "Arbre Tactile" },
+                { id: "dashboard" as const, label: "Gestion & Annonces" },
+              ].map((lBtn) => (
+                <button
+                  key={lBtn.id}
+                  type="button"
+                  onClick={() => onLineageViewModeChange(lBtn.id)}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    lineageViewMode === lBtn.id
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "text-slate-300 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  {lBtn.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* 1. Message Atinsa */}
           <button
             onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}
@@ -893,23 +940,33 @@ export const Header: React.FC<HeaderProps> = ({
                   </button>
                 </div>
 
-                {/* 1. Statistiques Globales du site */}
+                {statsLoading && (
+                  <p className="text-xs text-blue-600 font-semibold text-center py-1">
+                    Chargement des données réelles en direct...
+                  </p>
+                )}
+
+                {/* 1. Statistiques THRON HOUNTO (Toute la communauté) */}
                 <div className="space-y-2">
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Statistiques globales de la plateforme
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-700">
+                    Statistiques THRON HOUNTO (Communauté globale)
                   </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {[
-                      { label: "Membres & Abonnés", val: statsSummary.global.membres },
-                      { label: "Lignées officielles", val: statsSummary.global.lignees },
-                      { label: "Temples inscrits", val: statsSummary.global.temples },
-                      { label: "Hounnons & Têtes", val: statsSummary.global.hounnons },
-                      { label: "Publications Togoun", val: statsSummary.global.publications },
-                      { label: "Pays représentés", val: statsSummary.global.pays },
+                      { label: "Personnes en ligne", val: statsSummary.global.onlineCount },
+                      { label: "Communauté totale", val: statsSummary.global.totalUsers },
+                      { label: "Courants", val: statsSummary.global.courantsCount },
+                      { label: "Lignées", val: statsSummary.global.ligneesCount },
+                      { label: "Temples", val: statsSummary.global.templesCount },
+                      { label: "Pays", val: statsSummary.global.paysCount },
+                      { label: "Posts Togoun", val: statsSummary.global.postsCount },
+                      { label: "Vidéos Tognon", val: statsSummary.global.videosCount },
+                      { label: "Produits Thronhi", val: statsSummary.global.productsCount },
+                      { label: "Médias Nouyin", val: statsSummary.global.nouyinCount },
                     ].map((s) => (
-                      <div key={s.label} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                        <span className="text-lg font-black text-[#0A1628] block leading-none">
-                          {s.val.toLocaleString("fr-FR")}
+                      <div key={s.label} className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span className="text-base sm:text-lg font-black text-[#0A1628] block leading-none">
+                          {Number(s.val || 0).toLocaleString("fr-FR")}
                         </span>
                         <span className="text-[10px] font-semibold text-slate-500 mt-1 block">{s.label}</span>
                       </div>
@@ -917,31 +974,53 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Statistiques personnelles du compte */}
+                {/* 2. Statistiques Lignée & Temple (si rattaché à une lignée / un temple) */}
+                {statsSummary.community && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0A1628]">
+                      Statistiques Lignée &amp; Temple ({statsSummary.community.scopeLabel})
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {[
+                        { label: "Fidèles & Membres", val: statsSummary.community.fidelesCount },
+                        { label: "Hounnons", val: statsSummary.community.hounnonsCount },
+                        { label: "Hounnongans", val: statsSummary.community.hounnongansCount },
+                        { label: "Temples de la lignée", val: statsSummary.community.templesCount },
+                        { label: "Tontines actives", val: statsSummary.community.tontinesCount },
+                      ].map((s) => (
+                        <div key={s.label} className="p-2.5 rounded-2xl bg-blue-50/80 border border-blue-200">
+                          <span className="text-base sm:text-lg font-black text-[#0A1628] block leading-none">
+                            {Number(s.val || 0).toLocaleString("fr-FR")}
+                          </span>
+                          <span className="text-[10px] font-semibold text-blue-800 mt-1 block">{s.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Statistiques personnelles du compte */}
                 <div className="space-y-2">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                     Statistiques personnelles de votre compte
                   </h4>
-                  {isLoggedIn ? (
-                    <div className="grid grid-cols-3 gap-2.5">
-                      <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                        <span className="text-lg font-black text-blue-700 block leading-none">
-                          {statsSummary.personal.publications}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Publications</span>
-                      </div>
-                      <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                        <span className="text-lg font-black text-blue-700 block leading-none">
-                          {statsSummary.personal.vuesTotales.toLocaleString("fr-FR")}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vues totales</span>
-                      </div>
-                      <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                        <span className="text-lg font-black text-blue-700 block leading-none">
-                          {statsSummary.personal.videos}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vidéos Tognon</span>
-                      </div>
+                  {isLoggedIn && statsSummary.personal ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {[
+                        { label: "Mes publications", val: statsSummary.personal.postsCount },
+                        { label: "Mes vidéos", val: statsSummary.personal.videosCount },
+                        { label: "Vues totales", val: statsSummary.personal.viewsTotal },
+                        { label: "Mes produits Thronhi", val: statsSummary.personal.productsCount },
+                        { label: "Mes médias Nouyin", val: statsSummary.personal.nouyinCount },
+                        { label: "Mes tontines", val: statsSummary.personal.tontinesCount },
+                      ].map((s) => (
+                        <div key={s.label} className="p-2.5 rounded-2xl bg-slate-100 border border-slate-200">
+                          <span className="text-base sm:text-lg font-black text-blue-700 block leading-none">
+                            {Number(s.val || 0).toLocaleString("fr-FR")}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-600 mt-1 block">{s.label}</span>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">

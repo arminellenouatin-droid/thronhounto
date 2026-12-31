@@ -470,12 +470,12 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
             <h1 className="font-serif font-bold text-xl sm:text-2xl text-white">Nouyin thronton</h1>
           </div>
 
-          {/* Bouton rapide Créer MP3 / MP4 (masqué pour les comptes Visiteurs) + Recherche/Filtre */}
+          {/* Bouton rapide Créer MP3 / MP4 (strictement masqué pour les visiteurs et non-connectés) + Recherche/Filtre */}
           <div className="flex items-center gap-1.5">
-            {!isVisitor && (
+            {Boolean(currentUser && !isVisitor && currentUser.role !== "visitor") && (
               <button
                 type="button"
-                onClick={() => (currentUser ? setShowUploadModal(true) : onOpenLogin?.())}
+                onClick={() => setShowUploadModal(true)}
                 className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -648,7 +648,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
           </div>
 
           {/* Grille des médias */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
             {filteredMedias.map((item) => {
               const isCurrent = activeItem?.id === item.id;
               return (

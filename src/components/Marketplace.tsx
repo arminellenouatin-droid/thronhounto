@@ -606,7 +606,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
 
       {/* 2. CATALOGUE */}
       {activeTab === "catalogue" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
           {filteredProducts.map((p) => {
             const isFav = wishlistIds.has(p.id);
             return (

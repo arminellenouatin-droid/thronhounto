@@ -658,60 +658,9 @@ export default function Home() {
               />
             )}
 
-            {/* 5. LIGNÉE (LANDING PAGE DE LA LIGNÉE / COURANTS SACRÉS SELON LES CONSIGNES STRICTES) */}
+            {/* 5. LIGNÉE (LANDING PAGE DE LA LIGNÉE / ARBRE TACTILE / GESTION — PILOTÉS PAR LA 2E LIGNE D'EN-TÊTE) */}
             {activeTab === "lignee" && (
               <div className="space-y-4">
-                {/* Barre de navigation interne Desktop (xl+) — sur mobile/tablette pilotée par la 2ᵉ ligne du Header */}
-                {currentUser?.isMemberOfLignee && (
-                  <div className="hidden xl:flex max-w-5xl mx-auto px-3 sm:px-6 items-center justify-between bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-slate-200 shadow-sm">
-                    <div className="flex items-center gap-2">
-                      <Crown className="w-5 h-5 text-blue-600" />
-                      <span className="text-xs font-bold text-[#0A1628]">
-                        {currentUser?.role === "lineage_admin"
-                          ? `Espace Maître de Lignée • ${currentUser.lignee}`
-                          : `Lignée Sacrée • ${currentUser.lignee}`}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleLineageModeChange("landing")}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer btn-press ${
-                          lineageViewMode === "landing"
-                            ? "bg-[#0A1628] text-white shadow"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        Landing Lignée
-                      </button>
-
-                      <button
-                        onClick={() => handleLineageModeChange("tree")}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer btn-press ${
-                          lineageViewMode === "tree"
-                            ? "bg-[#0A1628] text-white shadow"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        Arbre Tactile
-                      </button>
-
-                      {(currentUser?.role === "lineage_admin" || currentUser?.role === "master_admin") && (
-                        <button
-                          onClick={() => handleLineageModeChange("dashboard")}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer btn-press ${
-                            lineageViewMode === "dashboard"
-                              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                          }`}
-                        >
-                          Gestion & Annonces
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
                 {/* Affichage du mode sélectionné */}
                 {currentUser?.isMemberOfLignee && lineageViewMode === "tree" ? (
                   <GenealogyTree

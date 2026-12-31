@@ -297,6 +297,18 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
     paysCount: 1,
   });
 
+  const [communityOverview, setCommunityOverview] = useState<{
+    scopeLabel: string;
+    fidelesCount: number;
+    hounnonsCount: number;
+    hounnongansCount: number;
+    templesCount: number;
+    tontinesCount: number;
+  } | null>(null);
+  const [communityAnnouncements, setCommunityAnnouncements] = useState<
+    { id: string; authorNom: string; content: string; createdAt: string; location?: string }[]
+  >([]);
+
   useEffect(() => {
     let active = true;
     fetch("/api/stats/members", { cache: "no-store" })
@@ -313,10 +325,36 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
         });
       })
       .catch(() => {});
+
+    if (isMember) {
+      fetch("/api/stats/overview", { cache: "no-store", credentials: "include" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data?.success || !data.community) return;
+          setCommunityOverview(data.community);
+        })
+        .catch(() => {});
+
+      fetch("/api/posts?limit=10", { cache: "no-store", credentials: "include" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data?.success || !Array.isArray(data.posts)) return;
+          setCommunityAnnouncements(
+            data.posts.slice(0, 6).map((p: any) => ({
+              id: String(p.id),
+              authorNom: p.author_nom || "Communauté Thron",
+              content: p.content || "",
+              createdAt: p.created_at || "",
+              location: p.location || "",
+            }))
+          );
+        })
+        .catch(() => {});
+    }
     return () => {
       active = false;
     };
-  }, []);
+  }, [isMember]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1046,161 +1084,107 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
   }
 
   // ==========================================================================
-  // 2. CAS MEMBRE (FIDÈLE DÉJÀ AFFILIÉ À SA LIGNÉE)
+  // 2. CAS MEMBRE (FIDÈLE DÉJÀ AFFILIÉ À SON TEMPLE / SA LIGNÉE)
   // ==========================================================================
+  const activeCommunityName =
+    communityOverview?.scopeLabel || currentUser?.temple || currentUser?.lignee || "Votre communauté";
+
   return (
-    <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-6 space-y-10 animate-in fade-in duration-500">
+    <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 space-y-6 animate-in fade-in duration-500">
       {/* ==================================================================== */}
-      {/* 1. LES PLUS GRANDES LIGNÉES PAR COURANT (DONNÉES RÉELLES UNIQUEMENT) */}
-      {/* ==================================================================== */}
-      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-[#0A1628] via-[#0F1E36] to-[#0A1628] text-white p-6 sm:p-10 shadow-2xl border border-white/10 space-y-6">
-        <div className="text-center">
-          <span className="inline-block px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-400/30 text-[11px] font-black uppercase tracking-widest mb-1">
-            Classement Officiel • 3 Courants Thron
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-100 to-blue-400">
-            Les Plus Grandes Lignées par Courant
-          </h2>
-          <p className="text-xs text-slate-300 mt-1 max-w-xl mx-auto">
-            Classement en direct des lignées officiellement enregistrées au sein de chacun des trois courants spirituels Thron.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            "Thron Kpéto Déka Alafia",
-            "Thron kpétové",
-            "Thron gokaodja kpéto déka",
-          ].map((courantNom, cIdx) => {
-            const ligneesDuCourant = directoryItems.filter(
-              (item) => item.entityType === "lignee" && item.courant === courantNom
-            );
-            const templesDuCourant = directoryItems.filter(
-              (item) => item.entityType === "temple" && item.courant === courantNom
-            );
-
-            return (
-              <div
-                key={courantNom}
-                className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-5 flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 block">
-                        Courant {cIdx + 1}
-                      </span>
-                      <h3 className="text-base font-extrabold text-white leading-tight">
-                        {courantNom}
-                      </h3>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-blue-600/30 border border-blue-400/40 text-[10px] font-bold text-blue-200">
-                      {ligneesDuCourant.length} lignée{ligneesDuCourant.length > 1 ? "s" : ""}
-                    </span>
-                  </div>
-
-                  {ligneesDuCourant.length === 0 ? (
-                    <div className="py-6 text-center space-y-1.5">
-                      <p className="text-xs font-semibold text-slate-300">
-                        Aucune lignée encore inscrite dans ce courant
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        Les lignées inscrites apparaîtront ici automatiquement par ordre d&apos;effectif.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {ligneesDuCourant.map((lig, idx) => (
-                        <div
-                          key={lig.id}
-                          className="p-3.5 rounded-2xl bg-[#0A1628]/80 border border-blue-400/30 space-y-2"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center flex-shrink-0">
-                              #{idx + 1}
-                            </span>
-                            <img
-                              src={lig.superieurPhoto}
-                              alt={lig.superieurNom}
-                              className="w-10 h-10 rounded-xl object-cover border border-blue-400 flex-shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-bold text-white truncate">{lig.nom}</h4>
-                              <p className="text-[11px] text-blue-200 truncate">{lig.superieurNom}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-300 pt-1 border-t border-white/10">
-                            <span>{templesDuCourant.length} temple(s) actif(s)</span>
-                            <span className="text-blue-300 font-bold">{lig.pays}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {templesDuCourant.length > 0 && (
-                  <div className="pt-2 border-t border-white/10 space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block">
-                      Temples rattachés ({templesDuCourant.length})
-                    </span>
-                    <div className="space-y-1">
-                      {templesDuCourant.map((tmp) => (
-                        <div
-                          key={tmp.id}
-                          className="text-[11px] text-slate-200 flex items-center justify-between gap-2 bg-white/5 rounded-lg px-2.5 py-1.5"
-                        >
-                          <span className="truncate font-medium">{tmp.nom}</span>
-                          <span className="text-[10px] text-blue-300 flex-shrink-0">{tmp.ville}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ==================================================================== */}
-      {/* 2. STATISTIQUES OFFICIELLES DE LA LIGNÉE (CONSIGNE DOCUMENT)         */}
+      {/* 1. STATISTIQUES RÉELLES DU TEMPLE / DE LA LIGNÉE DE LA TÊTE ACTIVE   */}
       {/* ==================================================================== */}
       <div className="space-y-3">
         <div className="text-center">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-            Dénombrement Officiel du Trône
+          <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
+            Statistiques en direct • Votre Communauté
           </span>
-          <h3 className="font-serif text-lg font-bold text-thron-navy">
-            Statistiques de la Lignée Mantinkpon ò
+          <h3 className="font-serif text-lg sm:text-xl font-bold text-[#0A1628]">
+            {activeCommunityName}
           </h3>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-[#0A1628] block">1 450</span>
+            <span className="text-2xl sm:text-3xl font-black text-[#0A1628] block">
+              {(communityOverview?.fidelesCount ?? 0).toLocaleString("fr-FR")}
+            </span>
             <span className="text-xs font-bold text-slate-700 block mt-1">Nombre de fidèles</span>
-            <span className="text-[10px] text-slate-400">Arbre tactile actif</span>
+            <span className="text-[10px] text-slate-400">Rattachés dans l&apos;arbre</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-blue-600 block">28</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-600 block">
+              {(communityOverview?.hounnonsCount ?? 0).toLocaleString("fr-FR")}
+            </span>
             <span className="text-xs font-bold text-slate-700 block mt-1">Hounnons (Hn)</span>
-            <span className="text-[10px] text-slate-400">Détenteurs d'un Hounto</span>
+            <span className="text-[10px] text-slate-400">Détenteurs d&apos;un Hounto</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-slate-800 block">6</span>
-            <span className="text-xs font-bold text-slate-700 block mt-1">Hounnongan (Hng)</span>
+            <span className="text-2xl sm:text-3xl font-black text-slate-800 block">
+              {(communityOverview?.hounnongansCount ?? 0).toLocaleString("fr-FR")}
+            </span>
+            <span className="text-xs font-bold text-slate-700 block mt-1">Hounnongans (Hng)</span>
             <span className="text-[10px] text-slate-400">Grands Dignitaires</span>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-center">
-            <span className="text-2xl sm:text-3xl font-black text-blue-600 block">12</span>
+            <span className="text-2xl sm:text-3xl font-black text-blue-600 block">
+              {(communityOverview?.templesCount ?? 0).toLocaleString("fr-FR")}
+            </span>
             <span className="text-xs font-bold text-slate-700 block mt-1">Temples rattachés</span>
-            <span className="text-[10px] text-slate-400">Calavi, Ouidah, Cotonou</span>
+            <span className="text-[10px] text-slate-400">{currentUser?.lignee || "Votre lignée"}</span>
           </div>
         </div>
+      </div>
+
+      {/* ==================================================================== */}
+      {/* 2. ANNONCES & PUBLICATIONS DESTINÉES À VOTRE COMMUNAUTÉ              */}
+      {/* ==================================================================== */}
+      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
+              Annonces &amp; Actualités de votre communauté
+            </span>
+            <h4 className="font-bold text-base text-[#0A1628]">
+              Annonces destinées à {activeCommunityName}
+            </h4>
+          </div>
+          <a href="/?tab=togoun" className="text-xs font-bold text-blue-600 hover:underline flex-shrink-0">
+            Voir sur Togoun
+          </a>
+        </div>
+
+        {communityAnnouncements.length === 0 ? (
+          <p className="text-xs text-slate-500 py-3">
+            Aucune annonce récente publiée pour votre communauté pour le moment.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {communityAnnouncements.map((ann) => (
+              <div key={ann.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0A1628] truncate">{ann.authorNom}</span>
+                  {ann.createdAt && (
+                    <span className="text-[10px] text-slate-400 flex-shrink-0">
+                      {new Date(ann.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                  {ann.content || "Publication média de votre communauté."}
+                </p>
+                {ann.location && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700">
+                    <MapPin className="w-3 h-3" /> {ann.location}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ==================================================================== */}
