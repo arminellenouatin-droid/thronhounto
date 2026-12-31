@@ -167,6 +167,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
   currentUserPhoto,
 }) => {
   const [rootTree, setRootTree] = useState<SpiritualNode>(() => buildFallbackRootTree());
+  const [treeLoadedFromDb, setTreeLoadedFromDb] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<PendingRequestItem[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -200,22 +201,28 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
 
   const loadLiveGenealogy = useCallback(async () => {
     try {
-      const res = await fetch("/api/genealogy");
+      const res = await fetch("/api/genealogy", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (data?.success && Array.isArray(data.nodes) && data.nodes.length > 0) {
         setRootTree(buildTreeFromDbRows(data.nodes));
+        setTreeLoadedFromDb(true);
       }
       if (data?.success && Array.isArray(data.pendingRequests)) {
         setPendingRequests(data.pendingRequests);
       }
     } catch {
       // Conserve l'arbre de secours si hors-ligne
+    } finally {
+      setTreeLoadedFromDb(true);
     }
   }, []);
 
   useEffect(() => {
     loadLiveGenealogy();
+    // Actualisation automatique toutes les 30s pour refléter immédiatement les nouveaux comptes/validations
+    const interval = setInterval(loadLiveGenealogy, 30000);
+    return () => clearInterval(interval);
   }, [loadLiveGenealogy, currentUser?.id, currentUserPhoto]);
 
   const initialUserNodeId = useMemo(() => {
@@ -348,6 +355,14 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
   };
 
   const gradesForSexe = bSexe === "femme" ? GRADES_FEMMES : GRADES_HOMMES;
+
+  if (!treeLoadedFromDb) {
+    return (
+      <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-12 text-center text-xs text-slate-500">
+        Chargement de l&apos;arbre généalogique en direct...
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-6">

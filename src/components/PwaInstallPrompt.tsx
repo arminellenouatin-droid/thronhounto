@@ -9,6 +9,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_KEY = "thron_pwa_dismissed_at";
+const INSTALLED_KEY = "thron_pwa_installed_v1";
 const DISMISS_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
 export const PwaInstallPrompt: React.FC = () => {
@@ -27,12 +28,36 @@ export const PwaInstallPrompt: React.FC = () => {
       });
     }
 
-    // 2. Vérifier si déjà installée en mode standalone
+    // 2. Vérifier si déjà installée en mode standalone ou mémorisée comme installée
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as any).standalone === true;
-    setIsStandalone(standalone);
-    if (standalone) return;
+    let alreadyInstalled = standalone;
+    try {
+      if (localStorage.getItem(INSTALLED_KEY) === "1") {
+        alreadyInstalled = true;
+      }
+    } catch {
+      // ignore
+    }
+    setIsStandalone(alreadyInstalled);
+    if (alreadyInstalled) return;
+
+    // Vérifier aussi via getInstalledRelatedApps (Chrome Android / Desktop)
+    if (typeof (navigator as any).getInstalledRelatedApps === "function") {
+      (navigator as any)
+        .getInstalledRelatedApps()
+        .then((apps: any[]) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            try {
+              localStorage.setItem(INSTALLED_KEY, "1");
+            } catch {}
+            setIsStandalone(true);
+            setShowBanner(false);
+          }
+        })
+        .catch(() => {});
+    }
 
     // Vérifier le délai de masquage (24h)
     try {
@@ -61,6 +86,9 @@ export const PwaInstallPrompt: React.FC = () => {
     };
 
     const handleAppInstalled = () => {
+      try {
+        localStorage.setItem(INSTALLED_KEY, "1");
+      } catch {}
       setShowBanner(false);
       setDeferredPrompt(null);
       setIsStandalone(true);
@@ -80,6 +108,10 @@ export const PwaInstallPrompt: React.FC = () => {
     await deferredPrompt.prompt();
     const choice = await deferredPrompt.userChoice;
     if (choice.outcome === "accepted") {
+      try {
+        localStorage.setItem(INSTALLED_KEY, "1");
+      } catch {}
+      setIsStandalone(true);
       setShowBanner(false);
       setDeferredPrompt(null);
     }

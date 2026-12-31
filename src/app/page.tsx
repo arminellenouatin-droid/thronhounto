@@ -279,6 +279,7 @@ export default function Home() {
 
   // État utilisateur connecté : null au chargement (mode visiteur par défaut sans utilisateur pré-connecté)
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   // Chargement et synchronisation automatique des notifications réelles (/api/notifications)
   useEffect(() => {
@@ -328,7 +329,7 @@ export default function Home() {
   // Restauration sécurisée d'une session serveur existante (cookie HttpOnly)
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data?.authenticated && data.user) {
@@ -337,6 +338,9 @@ export default function Home() {
       })
       .catch(() => {
         // Reste en mode visiteur si aucune session valide
+      })
+      .finally(() => {
+        if (active) setAuthChecked(true);
       });
     return () => {
       active = false;
@@ -443,6 +447,7 @@ export default function Home() {
           {activeTab !== "tognon" && (
             <Header
               isLoggedIn={currentUser !== null}
+              authReady={authChecked}
               currentLigneeName={
                 !currentUser
                   ? undefined

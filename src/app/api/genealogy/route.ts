@@ -11,6 +11,8 @@ import {
 import { resolveUserPhoto } from "@/lib/avatar";
 import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 
+export const dynamic = "force-dynamic";
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ALLOWED_BRANCH_GRADES = new Set([
@@ -139,11 +141,14 @@ export async function GET(request: Request) {
         }));
     }
 
-    return NextResponse.json({
-      success: true,
-      nodes: validatedNodes,
-      pendingRequests,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        nodes: validatedNodes,
+        pendingRequests,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (error: any) {
     console.error("Erreur GET /api/genealogy:", error?.message || error);
     return NextResponse.json(

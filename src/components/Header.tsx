@@ -51,6 +51,7 @@ interface HeaderProps {
   currentLigneeName?: string;
   courantName?: string;
   isLoggedIn?: boolean;
+  authReady?: boolean;
   onOpenLogin?: () => void;
   onOpenRegister?: () => void;
   onOpenMessenger?: () => void;
@@ -92,6 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentLigneeName,
   courantName,
   isLoggedIn = false,
+  authReady = true,
   onOpenLogin,
   onOpenRegister,
   onOpenMessenger,
@@ -276,8 +278,8 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </button>
               </div>
-            ) : (
-              /* Boutons Se connecter / S'inscrire pour visiteur non connecté */
+            ) : authReady ? (
+              /* Boutons Se connecter / S'inscrire uniquement pour visiteur réellement non connecté */
               <div className="flex items-center gap-1 sm:gap-2">
                 <button
                   type="button"
@@ -298,7 +300,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="hidden sm:inline">{t("auth.register", "S'inscrire")}</span>
                 </button>
               </div>
-            )}
+            ) : null}
 
             {/* Sélecteur de Drapeau, Pays, Devise & Langue (Auto + Surcharge Manuelle) */}
             <div className="relative">

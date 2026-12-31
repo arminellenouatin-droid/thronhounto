@@ -169,7 +169,7 @@ export const GoogleOneTapAndPush: React.FC<{
   }, [currentUser, onGoogleLoginSuccess]);
 
   // 2. FIREBASE CLOUD MESSAGING (FCM) WEB PUSH
-  const registerFcmToken = async () => {
+  const registerFcmToken = async (silent = false) => {
     if (
       typeof window === "undefined" ||
       !("Notification" in window) ||
@@ -182,11 +182,19 @@ export const GoogleOneTapAndPush: React.FC<{
     }
 
     try {
-      const perm = await Notification.requestPermission();
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
       if (perm !== "granted") {
         setShowPushPrompt(false);
         return;
       }
+
+      try {
+        localStorage.setItem("thron_push_accepted_v1", "1");
+      } catch {}
+      setShowPushPrompt(false);
 
       const qs = new URLSearchParams(FB_CONFIG).toString();
       const swReg = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${qs}`);
@@ -210,9 +218,10 @@ export const GoogleOneTapAndPush: React.FC<{
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: fcmToken }),
         });
-        setShowPushPrompt(false);
-        setPushSubscribedMsg("Notifications Push Firebase activées !");
-        setTimeout(() => setPushSubscribedMsg(null), 3500);
+        if (!silent) {
+          setPushSubscribedMsg("Notifications activées !");
+          setTimeout(() => setPushSubscribedMsg(null), 3000);
+        }
       }
     } catch {
       setShowPushPrompt(false);
@@ -227,10 +236,15 @@ export const GoogleOneTapAndPush: React.FC<{
     if (typeof window === "undefined" || !("Notification" in window)) return;
 
     if (Notification.permission === "granted") {
-      registerFcmToken();
-    } else if (Notification.permission === "default") {
-      const dismissed = sessionStorage.getItem("thron_push_prompt_dismissed");
-      if (!dismissed) {
+      setShowPushPrompt(false);
+      registerFcmToken(true);
+      return;
+    }
+
+    if (Notification.permission === "default") {
+      const alreadyAccepted = localStorage.getItem("thron_push_accepted_v1") === "1";
+      const dismissed = sessionStorage.getItem("thron_push_prompt_dismissed") === "1";
+      if (!alreadyAccepted && !dismissed) {
         const t = setTimeout(() => setShowPushPrompt(true), 2500);
         return () => clearTimeout(t);
       }
@@ -369,7 +383,7 @@ export const GoogleOneTapAndPush: React.FC<{
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={registerFcmToken}
+              onClick={() => registerFcmToken(false)}
               className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer"
             >
               Activer les notifications
