@@ -1,23 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { LocaleCurrencyProvider } from "@/lib/localeCurrency";
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const lora = Lora({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-serif",
-  display: "swap",
-});
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://thron.site").replace(/\/$/, "");
 const RAW_GA_ID = (
@@ -197,7 +182,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${plusJakarta.variable} ${lora.variable} scroll-smooth`}>
+    <html lang="fr" className="scroll-smooth">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        />
+      </head>
       <body className="font-sans antialiased min-h-screen bg-[#F8FAFC] text-[#090A0F] selection:bg-blue-600/20 selection:text-[#0A1628]">
         <script
           type="application/ld+json"

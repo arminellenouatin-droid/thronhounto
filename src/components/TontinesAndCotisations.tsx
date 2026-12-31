@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Coins,
   CreditCard,
@@ -25,9 +25,21 @@ import {
   X
 } from "lucide-react";
 
+interface TontineParticipant {
+  id: string;
+  userId: string;
+  userNom: string;
+  ordreTour: number;
+  totalVerseFCFA: number;
+  nbToursPayes: number;
+  aRecuPot: boolean;
+}
+
 interface Tontine {
   id: string;
   nom: string;
+  typeTontine: "rotative" | "periodique" | "ceremonie";
+  modeRecouvrement: "manuel" | "automatique";
   typeEntite: "lignee" | "temple";
   nomEntite: string;
   templeAffilie?: string;
@@ -35,10 +47,13 @@ interface Tontine {
   grade: string;
   quotePart: number;
   montantTotalARamasser: number;
+  soldeCollecteFCFA: number;
+  soldeReverseFCFA: number;
   periodicite: "hebdomadaire" | "bimensuelle" | "mensuelle";
   nbParticipantsAttendus: number;
   nbParticipantsInscrits: number;
   dateDemarrage: string;
+  beneficiaireCeremonie?: string;
   statut: "ouverte" | "en_cours" | "terminee" | "bloquee";
   categoriesEligibles: string[];
   bureau: {
@@ -48,6 +63,9 @@ interface Tontine {
   };
   reglementDocumentNom?: string;
   aDesPlaintes?: boolean;
+  participants: TontineParticipant[];
+  isOrganizer: boolean;
+  isParticipant: boolean;
 }
 
 interface Cotisation {
@@ -91,105 +109,261 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<"tontines" | "cotisations" | "dons">("tontines");
 
-  // Liste des tontines (vide par défaut, alimentée par les créations réelles)
+  // Liste des tontines chargée en direct depuis Neon (/api/tontines)
   const [tontines, setTontines] = useState<Tontine[]>([]);
+  const [canCreateTontine, setCanCreateTontine] = useState<boolean>(
+    currentUserRole === "lineage_admin" || currentUserRole === "master_admin"
+  );
+  const [createBlockReason, setCreateBlockReason] = useState<string | null>(null);
+  const [isLoadingTontines, setIsLoadingTontines] = useState<boolean>(false);
+  const [busyTontineId, setBusyTontineId] = useState<string | null>(null);
 
   // Modal création tontine
   const [createTontineOpen, setCreateTontineOpen] = useState(false);
   const [newTontineName, setNewTontineName] = useState("");
-  const [newTontineEntityType, setNewTontineEntityType] = useState<"lignee" | "temple">("lignee");
-  const [newTontineTemple, setNewTontineTemple] = useState("Temple Alafia Abomey-Calavi");
-  const [newTontinePart, setNewTontinePart] = useState(20000);
+  const [newTontineType, setNewTontineType] = useState<"rotative" | "periodique" | "ceremonie">("rotative");
+  const [newTontineMode, setNewTontineMode] = useState<"manuel" | "automatique">("automatique");
+  const [newTontineBeneficiaireCeremonie, setNewTontineBeneficiaireCeremonie] = useState("");
+  const [newTontineEntityType, setNewTontineEntityType] = useState<"lignee" | "temple">("temple");
+  const [newTontineTemple, setNewTontineTemple] = useState(currentUserTemple || "Temple Thron");
+  const [newTontinePart, setNewTontinePart] = useState(10000);
   const [newTontineExpectedCount, setNewTontineExpectedCount] = useState(10);
   const [newTontinePeriodicity, setNewTontinePeriodicity] = useState<"hebdomadaire" | "bimensuelle" | "mensuelle">("mensuelle");
-  const [newTontineStartDate, setNewTontineStartDate] = useState("2026-11-15");
-  const [newTontinePresident, setNewTontinePresident] = useState("Hounnon Mahugnon DOSSOU");
-  const [newTontineSecretary, setNewTontineSecretary] = useState("Dah MONSIA Gbèdan");
-  const [newTontineTreasurer, setNewTontineTreasurer] = useState("Hounvi Bienvenu KPODÉKON");
-  const [newTontineCategories, setNewTontineCategories] = useState("Membres initiés, Dignitaires et Assi");
-  const [newTontineRulesFileName, setNewTontineRulesFileName] = useState("Reglement_Tontine_Hounto_2026.pdf");
+  const [newTontineStartDate, setNewTontineStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [newTontinePresident, setNewTontinePresident] = useState("");
+  const [newTontineSecretary, setNewTontineSecretary] = useState("");
+  const [newTontineTreasurer, setNewTontineTreasurer] = useState("");
+  const [newTontineCategories, setNewTontineCategories] = useState("Membres du temple et de la lignée");
+  const [newTontineRulesFileName, setNewTontineRulesFileName] = useState("");
   const [creationNotificationMsg, setCreationNotificationMsg] = useState<string | null>(null);
 
-  // Vérification de grade pour création : au moins Hounnon ou Hounonsi
   const isGradeEligibleToCreate =
-    currentUserGrade === "Hounnon" ||
-    currentUserGrade === "Hounonsi" ||
-    currentUserGrade === "Togbegan daho" ||
-    currentUserGrade === "Hounnongan" ||
-    currentUserRole === "master_admin";
+    currentUserRole === "lineage_admin" || currentUserRole === "master_admin";
 
-  // Simulation état blocage si plaintes
-  const [isEntityBlocked, setIsEntityBlocked] = useState(false);
+  const loadTontines = useCallback(async () => {
+    setIsLoadingTontines(true);
+    try {
+      const res = await fetch("/api/tontines", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.tontines)) {
+        setCanCreateTontine(Boolean(data.canCreate));
+        setCreateBlockReason(data.createBlockReason || null);
+        setTontines(
+          data.tontines.map((t: any) => ({
+            id: String(t.id),
+            nom: t.nom,
+            typeTontine: t.typeTontine || "rotative",
+            modeRecouvrement: t.modeRecouvrement || "automatique",
+            typeEntite: t.typeEntite === "lignee" ? "lignee" : "temple",
+            nomEntite: t.nomEntite || currentUserTemple || currentUserLignee,
+            organisateur: t.organisateurNom || "Responsable",
+            grade: t.organisateurGrade || "Hounnon",
+            quotePart: Number(t.quotePartFCFA || 0),
+            montantTotalARamasser: Number(t.quotePartFCFA || 0) * Number(t.nbParticipantsAttendus || 10),
+            soldeCollecteFCFA: Number(t.soldeCollecteFCFA || 0),
+            soldeReverseFCFA: Number(t.soldeReverseFCFA || 0),
+            periodicite: t.periodicite || "mensuelle",
+            nbParticipantsAttendus: Number(t.nbParticipantsAttendus || 10),
+            nbParticipantsInscrits: Array.isArray(t.participants) ? t.participants.length : 1,
+            dateDemarrage: t.dateDemarrage || "",
+            beneficiaireCeremonie: t.beneficiaireCeremonie || "",
+            statut: t.statut || "ouverte",
+            categoriesEligibles: [],
+            bureau: {
+              president: t.bureau?.president || t.organisateurNom || "Responsable",
+              secretaire: t.bureau?.secretaire || "Non défini",
+              tresorier: t.bureau?.tresorier || "Non défini",
+            },
+            reglementDocumentNom: t.reglementNom || undefined,
+            participants: Array.isArray(t.participants) ? t.participants : [],
+            isOrganizer: Boolean(t.isOrganizer),
+            isParticipant: Boolean(t.isParticipant),
+          }))
+        );
+      }
+    } catch {
+      // ignore
+    } finally {
+      setIsLoadingTontines(false);
+    }
+  }, [currentUserLignee, currentUserTemple]);
 
-  // Soumission de la création de tontine
-  const handleCreateTontine = (e: React.FormEvent) => {
+  useEffect(() => {
+    loadTontines();
+  }, [loadTontines]);
+
+  // Soumission de la création de tontine vers Neon (/api/tontines)
+  const handleCreateTontine = async (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      const res = await fetch("/api/tontines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create",
+          nom: newTontineName.trim(),
+          typeTontine: newTontineType,
+          modeRecouvrement: newTontineMode,
+          typeEntite: newTontineEntityType,
+          nomEntite: newTontineEntityType === "lignee" ? currentUserLignee : (newTontineTemple || currentUserTemple),
+          quotePartFCFA: newTontinePart,
+          nbParticipantsAttendus: newTontineExpectedCount,
+          periodicite: newTontinePeriodicity,
+          dateDemarrage: newTontineStartDate,
+          beneficiaireCeremonie: newTontineType === "ceremonie" ? newTontineBeneficiaireCeremonie : "",
+          president: newTontinePresident,
+          secretaire: newTontineSecretary,
+          tresorier: newTontineTreasurer,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 402 || data?.code === "SUBSCRIPTION_REQUIRED") {
+        setCreateTontineOpen(false);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("thron:open-paywall", {
+              detail: {
+                title: "Abonnement Temple / Lignée requis",
+                reason: data?.error || "Un abonnement actif est obligatoire pour lancer une tontine.",
+                recommendedPlan: "temple_monthly",
+              },
+            })
+          );
+        }
+        return;
+      }
+      if (!res.ok || !data?.success) {
+        setCreationNotificationMsg(data?.error || "Impossible de créer la tontine.");
+        return;
+      }
 
-    if (!isGradeEligibleToCreate) {
-      alert("Erreur statutaire : Aucune personne en dehors des Hounnon ou Hounonsi au moins ne peut lancer une tontine dans l'application !");
-      return;
-    }
+      if (onAnnounceToTogoun) {
+        onAnnounceToTogoun(
+          `[NOUVELLE TONTINE ${newTontineType.toUpperCase()}] ${newTontineName} (${newTontinePart.toLocaleString("fr-FR")} F CFA • recouvrement ${newTontineMode}).`
+        );
+      }
 
-    if (isEntityBlocked) {
-      alert("Création impossible : Cette entité a fait l'objet de plaintes lors d'un précédent cycle et est actuellement bloquée par la modération SaaS !");
-      return;
-    }
-
-    // Règle du document : il faut payer 1 part pour ouvrir le compte de la tontine
-    if (userWalletBalance < newTontinePart) {
-      alert(`Solde insuffisant : Pour lancer la tontine, vous devez payer 1 part obligatoire (${newTontinePart.toLocaleString("fr-FR")} F CFA) pour ouvrir le compte. Votre solde actuel est de ${userWalletBalance.toLocaleString("fr-FR")} F CFA.`);
-      return;
-    }
-
-    // Débiter 1 part
-    const newBal = userWalletBalance - newTontinePart;
-    if (onBalanceUpdate) onBalanceUpdate(newBal);
-
-    const totalToCollect = newTontinePart * newTontineExpectedCount;
-
-    const created: Tontine = {
-      id: `t-${Date.now()}`,
-      nom: newTontineName,
-      typeEntite: newTontineEntityType,
-      nomEntite: newTontineEntityType === "lignee" ? currentUserLignee : newTontineTemple,
-      templeAffilie: newTontineEntityType === "temple" ? newTontineTemple : undefined,
-      organisateur: `${currentUserGrade} initiateur`,
-      grade: currentUserGrade,
-      quotePart: newTontinePart,
-      montantTotalARamasser: totalToCollect,
-      periodicite: newTontinePeriodicity,
-      nbParticipantsAttendus: newTontineExpectedCount,
-      nbParticipantsInscrits: 1, // Le créateur a payé sa 1ère part
-      dateDemarrage: newTontineStartDate,
-      statut: "ouverte",
-      categoriesEligibles: [newTontineCategories],
-      bureau: {
-        president: newTontinePresident,
-        secretaire: newTontineSecretary,
-        tresorier: newTontineTreasurer,
-      },
-      reglementDocumentNom: newTontineRulesFileName,
-    };
-
-    setTontines([created, ...tontines]);
-
-    // Règle : Si temple qui lance, notification envoyée au leader de la lignée
-    let notificationText = `Tontine créée avec succès ! Votre 1ère part de ${newTontinePart.toLocaleString("fr-FR")} F CFA a été débitée pour l'ouverture du compte.`;
-    if (newTontineEntityType === "temple") {
-      notificationText += ` Notification officielle transmise au Maître de la Lignée ${currentUserLignee} qui coiffe le temple.`;
-    }
-    notificationText += ` L'annonce est automatiquement publiée sur la page de la Lignée sur le réseau social Togoun !`;
-
-    if (onAnnounceToTogoun) {
-      onAnnounceToTogoun(`[NOUVELLE TONTINE OFFICIELLE] ${created.nom} lancée par ${created.nomEntite}. Montant de la part : ${created.quotePart.toLocaleString("fr-FR")} F CFA.`);
-    }
-
-    setCreationNotificationMsg(notificationText);
-    setTimeout(() => {
+      setCreationNotificationMsg(data.message || "Tontine créée avec succès !");
       setCreateTontineOpen(false);
-      setCreationNotificationMsg(null);
       setNewTontineName("");
-    }, 4000);
+      setNewTontineBeneficiaireCeremonie("");
+      await loadTontines();
+      setTimeout(() => setCreationNotificationMsg(null), 5000);
+    } catch {
+      setCreationNotificationMsg("Erreur réseau lors de la création de la tontine.");
+    }
+  };
+
+  const handleJoinTontine = async (tontineId: string) => {
+    setBusyTontineId(tontineId);
+    try {
+      const res = await fetch("/api/tontines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "join", tontineId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setCreationNotificationMsg(data.message || data.error || "Inscription enregistrée.");
+      await loadTontines();
+      setTimeout(() => setCreationNotificationMsg(null), 4000);
+    } finally {
+      setBusyTontineId(null);
+    }
+  };
+
+  const handlePayTontineAuto = async (t: Tontine, viaMoneroo: boolean) => {
+    setBusyTontineId(t.id);
+    try {
+      if (viaMoneroo) {
+        const res = await fetch("/api/payments/moneroo/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amountFCFA: t.quotePart,
+            description: `Part Tontine ${t.nom}`,
+            purpose: "tontine",
+            metadata: { tontineId: t.id },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.checkoutUrl) {
+          window.location.href = data.checkoutUrl;
+          return;
+        }
+        setCreationNotificationMsg(data?.error || "Impossible d'initialiser le paiement Mobile Money Moneroo.");
+        return;
+      }
+
+      const res = await fetch("/api/tontines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pay_wallet", tontineId: t.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setCreationNotificationMsg(data?.error || "Paiement Wallet impossible.");
+        return;
+      }
+      if (typeof data.soldeApresFCFA === "number" && onBalanceUpdate) {
+        onBalanceUpdate(data.soldeApresFCFA);
+      }
+      setCreationNotificationMsg(data.message || "Part payée par Wallet !");
+      await loadTontines();
+      setTimeout(() => setCreationNotificationMsg(null), 5000);
+    } finally {
+      setBusyTontineId(null);
+    }
+  };
+
+  const handleConfirmManualPayment = async (tontineId: string, participantUserId: string) => {
+    setBusyTontineId(tontineId);
+    try {
+      const res = await fetch("/api/tontines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "confirm_manual", tontineId, participantUserId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setCreationNotificationMsg(data.message || data.error || "Versement confirmé.");
+      await loadTontines();
+      setTimeout(() => setCreationNotificationMsg(null), 4000);
+    } finally {
+      setBusyTontineId(null);
+    }
+  };
+
+  const handleDisburseToBeneficiary = async (t: Tontine, beneficiaryUserId: string, beneficiaryNom: string) => {
+    const available = Math.max(0, t.soldeCollecteFCFA - t.soldeReverseFCFA);
+    if (available <= 0) {
+      setCreationNotificationMsg("Aucun fonds disponible à reverser sur cette tontine.");
+      return;
+    }
+    const raw = window.prompt(
+      `Montant à reverser dans le Wallet de ${beneficiaryNom} (disponible : ${available.toLocaleString("fr-FR")} F CFA) :`,
+      String(available)
+    );
+    const amount = Number(raw || 0);
+    if (!amount || amount <= 0) return;
+    setBusyTontineId(t.id);
+    try {
+      const res = await fetch("/api/tontines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "disburse",
+          tontineId: t.id,
+          beneficiaryUserId,
+          montantFCFA: amount,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setCreationNotificationMsg(data.message || data.error || "Reversement effectué.");
+      await loadTontines();
+      setTimeout(() => setCreationNotificationMsg(null), 5000);
+    } finally {
+      setBusyTontineId(null);
+    }
   };
 
   // Liste des Cotisations (vide par défaut, alimentée par les créations réelles)
@@ -351,130 +525,192 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
       {/* ============================================================== */}
       {activeTab === "tontines" && (
         <div className="space-y-4">
-          {/* Règles strictes rappelées */}
+          {/* Règles de gestion des tontines */}
           <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200 text-xs text-slate-700 space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="font-bold text-blue-900 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-blue-600" />
-                Règles Statutaires Obligatoires (NOUVELLS CORRECTIONS) :
+                Système de Tontines THRON HOUNTO (3 Formules • Manuel / Automatique)
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-blue-200 text-blue-900 font-extrabold text-[10px]">
-                Commission SaaS 8%
-              </span>
+              {!canCreateTontine && createBlockReason && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#0A1628] text-white font-bold text-[10px]">
+                  Abonnement actif requis
+                </span>
+              )}
             </div>
             <ul className="list-disc list-inside space-y-0.5 text-[11px] text-slate-600">
-              <li>Lancement réservé <strong>exclusivement aux Lignées ou Temples</strong> (restreint aux membres pour un temple).</li>
-              <li>Grade minimum exigé : <strong>Hounnon</strong> ou <strong>Hounonsi</strong>.</li>
-              <li>Paiement obligatoire de <strong>1 part</strong> pour ouvrir le compte de la tontine.</li>
-              <li>Notification automatique au leader de la lignée en cas de création par un temple.</li>
-              <li>Toute tontine se terminant par des plaintes entraîne le <strong>blocage de l'entité</strong>.</li>
+              <li>Lancement réservé aux <strong>comptes Temples ou Lignées avec abonnement actif</strong>.</li>
+              <li><strong>3 types</strong> : <em>Rotative</em> (tour par tour), <em>Périodique</em> (cassage final) ou <em>Cérémonie</em> (collecte rituelle).</li>
+              <li><strong>2 modes de recouvrement</strong> : <em>Manuel</em> (confirmation par le responsable) ou <em>Automatique</em> (Wallet / Mobile Money Moneroo + reversement au Wallet du bénéficiaire).</li>
             </ul>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {tontines.map((t) => (
-              <div
-                key={t.id}
-                className="bg-white rounded-3xl p-5 border border-thron-border shadow-sm space-y-4 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">
-                      {t.periodicite} • {t.typeEntite === "lignee" ? "Lignée" : "Temple"}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        t.statut === "ouverte"
-                          ? "bg-blue-100 text-blue-800"
-                          : t.statut === "bloquee"
-                          ? "bg-blue-100 text-blue-800"
-                          : "bg-blue-100 text-thron-blue"
-                      }`}
-                    >
-                      {t.statut === "ouverte"
-                        ? "Adhésions ouvertes"
-                        : t.statut === "bloquee"
-                        ? "Bloquée (Plaintes)"
-                        : "En rotation"}
-                    </span>
-                  </div>
-
-                  <h3 className="font-serif font-bold text-base text-thron-navy">
-                    {t.nom}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Entité organisatrice : <strong className="text-thron-navy">{t.nomEntite}</strong>
-                  </p>
-
-                  {/* Bureau de la tontine */}
-                  <div className="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Mise par part :</span>
-                      <strong className="text-thron-navy">
-                        {t.quotePart.toLocaleString("fr-FR")} F CFA
-                      </strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Montant total à ramasser :</span>
-                      <strong className="text-blue-700">
-                        {t.montantTotalARamasser.toLocaleString("fr-FR")} F CFA
-                      </strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Membres inscrits :</span>
-                      <strong className="text-blue-600">
-                        {t.nbParticipantsInscrits} / {t.nbParticipantsAttendus} participants
-                      </strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Date de démarrage :</span>
-                      <span className="font-semibold">{t.dateDemarrage}</span>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-600">
-                      <strong>Bureau désigné :</strong>
-                      <div className="text-[10px] text-slate-500 mt-0.5 space-y-0.5">
-                        <p>👑 Président : {t.bureau.president}</p>
-                        <p>✍️ Secrétaire : {t.bureau.secretaire}</p>
-                        <p>💼 Trésorier : {t.bureau.tresorier}</p>
-                      </div>
-                    </div>
-
-                    {t.reglementDocumentNom && (
-                      <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-thron-blue">
-                        <span className="flex items-center gap-1 font-medium">
-                          <FileText className="w-3.5 h-3.5" /> {t.reglementDocumentNom}
-                        </span>
-                        <button
-                          onClick={() => alert(`Téléchargement des statuts et règlement intérieur de la tontine : ${t.reglementDocumentNom}`)}
-                          className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-                        >
-                          <Download className="w-3 h-3" /> Lire le règlement
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pt-2 space-y-2">
-                  <button
-                    onClick={() => {
-                      if (userWalletBalance < t.quotePart) {
-                        alert(`Solde insuffisant pour cotiser (${userWalletBalance.toLocaleString("fr-FR")} F CFA). Rechargez votre portefeuille.`);
-                        return;
-                      }
-                      const newBal = userWalletBalance - t.quotePart;
-                      if (onBalanceUpdate) onBalanceUpdate(newBal);
-                      alert(`Souscription confirmée à « ${t.nom} » ! Votre quote-part de ${t.quotePart.toLocaleString("fr-FR")} F CFA a été débitée sous séquestre.`);
-                    }}
-                    className="w-full py-2.5 bg-thron-navy hover:bg-thron-blue text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+          {isLoadingTontines ? (
+            <div className="p-8 text-center text-xs text-slate-500 bg-white rounded-3xl border border-slate-200">
+              Chargement des tontines en direct...
+            </div>
+          ) : tontines.length === 0 ? (
+            <div className="p-8 text-center space-y-2 bg-white rounded-3xl border border-slate-200">
+              <Coins className="w-8 h-8 text-blue-600 mx-auto" />
+              <p className="text-sm font-bold text-[#0A1628]">Aucune tontine active pour le moment</p>
+              <p className="text-xs text-slate-500">
+                Les temples et lignées disposant d&apos;un abonnement actif peuvent lancer une tontine rotative, périodique ou de cérémonie.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {tontines.map((t) => {
+                const availablePot = Math.max(0, t.soldeCollecteFCFA - t.soldeReverseFCFA);
+                const typeLabel =
+                  t.typeTontine === "rotative"
+                    ? "Rotative"
+                    : t.typeTontine === "periodique"
+                    ? "Périodique (Cassage)"
+                    : "Cérémonie";
+                return (
+                  <div
+                    key={t.id}
+                    className="bg-white rounded-3xl p-5 border border-thron-border shadow-sm space-y-4 flex flex-col justify-between"
                   >
-                    Souscrire & Payer la part ({t.quotePart.toLocaleString("fr-FR")} F CFA)
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#0A1628] text-white text-[10px] font-bold uppercase">
+                          {typeLabel} • {t.periodicite}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            t.modeRecouvrement === "automatique"
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          Recouvrement {t.modeRecouvrement === "automatique" ? "Automatique" : "Manuel"}
+                        </span>
+                      </div>
+
+                      <h3 className="font-serif font-bold text-base text-thron-navy">{t.nom}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Organisateur : <strong className="text-thron-navy">{t.nomEntite}</strong> ({t.organisateur})
+                      </p>
+                      {t.typeTontine === "ceremonie" && t.beneficiaireCeremonie && (
+                        <p className="text-[11px] text-blue-700 font-semibold mt-0.5">
+                          Bénéficiaire cérémonie : {t.beneficiaireCeremonie}
+                        </p>
+                      )}
+
+                      <div className="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Part / mise :</span>
+                          <strong className="text-thron-navy">{t.quotePart.toLocaleString("fr-FR")} F CFA</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Collecté / Disponible :</span>
+                          <strong className="text-blue-700">
+                            {t.soldeCollecteFCFA.toLocaleString("fr-FR")} F CFA ({availablePot.toLocaleString("fr-FR")} F dispo)
+                          </strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Participants :</span>
+                          <strong className="text-blue-600">
+                            {t.nbParticipantsInscrits} / {t.nbParticipantsAttendus}
+                          </strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Démarrage :</span>
+                          <span className="font-semibold">{t.dateDemarrage}</span>
+                        </div>
+                      </div>
+
+                      {/* Liste des participants : confirmation manuelle (mode Manuel) ou reversement bénéficiaire (mode Auto) */}
+                      {t.participants.length > 0 && (
+                        <div className="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                            Participants &amp; Suivi ({t.participants.length})
+                          </p>
+                          <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                            {t.participants.map((p) => (
+                              <div
+                                key={p.id}
+                                className="flex items-center justify-between gap-2 text-[11px] bg-white px-2.5 py-1.5 rounded-xl border border-slate-200"
+                              >
+                                <div className="min-w-0">
+                                  <span className="font-bold text-[#0A1628] truncate block">
+                                    #{p.ordreTour} {p.userNom} {p.aRecuPot ? "✓" : ""}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500">
+                                    {p.nbToursPayes} part(s) • {p.totalVerseFCFA.toLocaleString("fr-FR")} F CFA
+                                  </span>
+                                </div>
+                                {t.isOrganizer && t.modeRecouvrement === "manuel" && (
+                                  <button
+                                    type="button"
+                                    disabled={busyTontineId === t.id}
+                                    onClick={() => handleConfirmManualPayment(t.id, p.userId)}
+                                    className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold cursor-pointer flex-shrink-0"
+                                  >
+                                    Confirmer reçu
+                                  </button>
+                                )}
+                                {t.isOrganizer && t.modeRecouvrement === "automatique" && availablePot > 0 && (
+                                  <button
+                                    type="button"
+                                    disabled={busyTontineId === t.id}
+                                    onClick={() => handleDisburseToBeneficiary(t, p.userId, p.userNom)}
+                                    className="px-2 py-1 rounded-lg bg-[#0A1628] hover:bg-blue-800 text-white text-[10px] font-bold cursor-pointer flex-shrink-0"
+                                  >
+                                    Reverser Wallet
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2 space-y-2">
+                      {!t.isParticipant && (
+                        <button
+                          type="button"
+                          disabled={busyTontineId === t.id}
+                          onClick={() => handleJoinTontine(t.id)}
+                          className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold cursor-pointer"
+                        >
+                          Rejoindre cette tontine
+                        </button>
+                      )}
+
+                      {t.modeRecouvrement === "automatique" ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={busyTontineId === t.id}
+                            onClick={() => handlePayTontineAuto(t, false)}
+                            className="py-2.5 px-2 bg-[#0A1628] hover:bg-blue-900 text-white rounded-xl text-[11px] font-bold cursor-pointer"
+                          >
+                            Payer par Wallet
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyTontineId === t.id}
+                            onClick={() => handlePayTontineAuto(t, true)}
+                            className="py-2.5 px-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[11px] font-bold cursor-pointer"
+                          >
+                            Mobile Money (Moneroo)
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-center">
+                          Mode <strong>Manuel</strong> : envoyez votre part de{" "}
+                          <strong>{t.quotePart.toLocaleString("fr-FR")} F CFA</strong> au responsable ({t.organisateur}), qui confirmera votre versement ci-dessus.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -747,6 +983,83 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
             </div>
 
             <form onSubmit={handleCreateTontine} className="mt-4 space-y-4 text-xs">
+              {/* Type de Tontine (3 sortes) */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Type de tontine *</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: "rotative" as const, label: "Rotative", desc: "Tour par tour" },
+                    { id: "periodique" as const, label: "Périodique", desc: "Cassage final" },
+                    { id: "ceremonie" as const, label: "Cérémonie", desc: "Collecte rituelle" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setNewTontineType(opt.id)}
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        newTontineType === opt.id
+                          ? "bg-[#0A1628] text-white border-[#0A1628]"
+                          : "bg-slate-50 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      <span className="block font-bold text-xs">{opt.label}</span>
+                      <span className={`block text-[10px] ${newTontineType === opt.id ? "text-blue-200" : "text-slate-500"}`}>
+                        {opt.desc}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {newTontineType === "ceremonie" && (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Bénéficiaire de la cérémonie *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nom du membre concerné par la cérémonie"
+                    value={newTontineBeneficiaireCeremonie}
+                    onChange={(e) => setNewTontineBeneficiaireCeremonie(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+              )}
+
+              {/* Mode de Recouvrement : Manuel ou Automatique */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Mode de recouvrement *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewTontineMode("automatique")}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      newTontineMode === "automatique"
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "bg-slate-50 text-slate-700 border-slate-200"
+                    }`}
+                  >
+                    <span className="block font-bold text-xs">Automatique</span>
+                    <span className={`block text-[10px] ${newTontineMode === "automatique" ? "text-blue-100" : "text-slate-500"}`}>
+                      Mobile Money / Wallet + reversement Wallet
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewTontineMode("manuel")}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      newTontineMode === "manuel"
+                        ? "bg-[#0A1628] text-white border-[#0A1628]"
+                        : "bg-slate-50 text-slate-700 border-slate-200"
+                    }`}
+                  >
+                    <span className="block font-bold text-xs">Manuel</span>
+                    <span className={`block text-[10px] ${newTontineMode === "manuel" ? "text-slate-300" : "text-slate-500"}`}>
+                      Le responsable confirme chaque versement reçu
+                    </span>
+                  </button>
+                </div>
+              </div>
+
               {/* Type d'entité */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
