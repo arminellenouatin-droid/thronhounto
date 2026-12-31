@@ -806,6 +806,7 @@ export default function Home() {
       <RegistrationModal
         isOpen={registerOpen}
         preselectedTemple={preselectedTempleForReg}
+        currentUser={currentUser}
         onClose={() => {
           setRegisterOpen(false);
           setPreselectedTempleForReg(null);
@@ -947,15 +948,21 @@ export default function Home() {
           onClose={() => setProfileOpen(false)}
           currentUser={currentUser}
           onUpdateProfile={async (updated) => {
-            setCurrentUser((prev) => (prev ? { ...prev, ...updated } : null));
             try {
-              await fetch("/api/profile", {
+              const res = await fetch("/api/profile", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(updated),
               });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || !data?.success) {
+                return { ok: false, error: data?.error || "Impossible de mettre à jour le profil." };
+              }
+              const { newPassword: _ignored, ...safeUpdated } = updated;
+              setCurrentUser((prev) => (prev ? { ...prev, ...safeUpdated, ...(data.user || {}) } : null));
+              return { ok: true };
             } catch {
-              // ignore network fallback
+              return { ok: false, error: "Erreur réseau lors de la mise à jour du profil." };
             }
           }}
           onSwitchRole={(newRole) => {

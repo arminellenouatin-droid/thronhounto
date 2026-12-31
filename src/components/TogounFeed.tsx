@@ -491,9 +491,22 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
     };
   }, []);
 
-  // Temples réels chargés depuis Neon (/api/temples) pour le carrousel « Temples à suivre »
+  // Temples réels chargés depuis Neon (/api/temples) + membres par grade (/api/genealogy) pour les carrousels orchestrés
   const [rawSuggestedTemples, setRawSuggestedTemples] = useState<
-    { id: string; nom: string; responsable: string; responsableUserId?: string; ville: string; photo: string }[]
+    {
+      id: string;
+      nom: string;
+      responsable: string;
+      responsableUserId?: string;
+      gradeResponsable?: string;
+      ligneeNom?: string;
+      courantNom?: string;
+      ville: string;
+      photo: string;
+    }[]
+  >([]);
+  const [rawGradeMembers, setRawGradeMembers] = useState<
+    { id: string; nom: string; grade: string; affiliation?: string; lignee: string; temple: string; photo: string }[]
   >([]);
   const [followedTempleIds, setFollowedTempleIds] = useState<Set<string>>(new Set());
   const [envolAds, setEnvolAds] = useState<EnvolAfricaAd[]>([]);
@@ -561,8 +574,29 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
             nom: t.nom,
             responsable: t.responsable_nom || "Responsable",
             responsableUserId: t.responsable_user_id ? String(t.responsable_user_id) : undefined,
+            gradeResponsable: t.grade_responsable || "Hounnon",
+            ligneeNom: t.lignee_nom || "Lignée Mantinkpon ò",
+            courantNom: t.courant_nom || "Thron Kpéto Déka Alafia",
             ville: [t.commune, t.pays].filter(Boolean).join(", "),
             photo: resolveUserPhoto(t.responsable_photo, t.responsable_sexe || "homme"),
+          }))
+        );
+      })
+      .catch(() => {});
+
+    fetch("/api/genealogy", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.nodes)) return;
+        setRawGradeMembers(
+          data.nodes.map((n: any) => ({
+            id: String(n.id),
+            nom: n.nomComplet || `${n.prenom || ""} ${n.nom || ""}`.trim(),
+            grade: n.grade || "Hounvi",
+            affiliation: n.affiliation || "",
+            lignee: n.lignee || "Lignée Mantinkpon ò",
+            temple: n.temple || "Communauté Thron",
+            photo: resolveUserPhoto(n.photoUrl, n.sexe || "homme"),
           }))
         );
       })
@@ -643,6 +677,110 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   const suggestedTemples = rawSuggestedTemples.filter(
     (t) => !isCurrentUserMatch(t.responsable, t.responsableUserId, t.nom)
   );
+
+  // Lignées distinctes à suivre (extraites des temples réels)
+  const suggestedLignees = (() => {
+    const map = new Map<string, { id: string; nom: string; courant: string; templesCount: number; photo: string }>();
+    for (const t of rawSuggestedTemples) {
+      const nom = (t.ligneeNom || "Lignée Mantinkpon ò").trim();
+      const key = nom.toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.templesCount += 1;
+      } else {
+        map.set(key, {
+          id: `lignee-${key.replace(/[^a-z0-9]/g, "-")}`,
+          nom,
+          courant: t.courantNom || "Thron Kpéto Déka Alafia",
+          templesCount: 1,
+          photo: t.photo,
+        });
+      }
+    }
+    return Array.from(map.values());
+  })();
+
+  // Carrousels découpés par grade (Hounvi, Hounnons, Hounnongans & Dignitaires, Tassinons & Hounnonsis)
+  const gradeDiscoveryCarousels = (() => {
+    const norm = (s?: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const eligible = rawGradeMembers.filter(
+      (m) => m.nom && !isCurrentUserMatch(m.nom, m.id)
+    );
+
+    const hounviList = eligible.filter((m) => {
+      const g = norm(m.grade);
+      return g.includes("hounvi") || g.includes("atinkindouvi") || g.includes("kpindjigan") || g.includes("hounondalidji");
+    });
+    const hounnonList = eligible.filter((m) => {
+      const g = norm(m.grade);
+      return g === "hounnon";
+    });
+    const dignitairesList = eligible.filter((m) => {
+      const g = norm(m.grade);
+      return g.includes("hounnongan") || g.includes("togbe");
+    });
+    const femmesInitieesList = eligible.filter((m) => {
+      const g = norm(m.grade);
+      const a = norm(m.affiliation);
+      return g.includes("tassinon") || g.includes("hounonsi") || g.includes("hounnonsi") || g.includes("confonon") || g.includes("gbefa") || a === "assi";
+    });
+
+    const buckets: {
+      key: string;
+      title: string;
+      badge: string;
+      items: { id: string; nom: string; grade: string; sub: string; photo: string }[];
+    }[] = [
+      {
+        key: "grade-hounvi",
+        title: "Hounvi que tu peux connaître",
+        badge: "Fidèles & Initiés",
+        items: hounviList.map((m) => ({ id: m.id, nom: m.nom, grade: m.grade, sub: m.temple, photo: m.photo })),
+      },
+      {
+        key: "grade-hounnon",
+        title: "Hounnons que tu peux connaître",
+        badge: "Chefs de Temple",
+        items: hounnonList.map((m) => ({ id: m.id, nom: m.nom, grade: m.grade, sub: m.temple, photo: m.photo })),
+      },
+      {
+        key: "grade-dignitaires",
+        title: "Hounnongans & Dignitaires à suivre",
+        badge: "Hauts Grades",
+        items: dignitairesList.map((m) => ({ id: m.id, nom: m.nom, grade: m.grade, sub: m.lignee, photo: m.photo })),
+      },
+      {
+        key: "grade-femmes",
+        title: "Tassinons & Hounnonsis à découvrir",
+        badge: "Dignitaires & Épouses",
+        items: femmesInitieesList.map((m) => ({ id: m.id, nom: m.nom, grade: m.grade, sub: m.temple, photo: m.photo })),
+      },
+    ];
+
+    return buckets.filter((b) => b.items.length > 0);
+  })();
+
+  // Orchestration complète des carrousels intermédiaires (un différent toutes les 5 à 6 publications)
+  const orchestratedFeedCarousels = (() => {
+    const slots: (
+      | { kind: "lignees" }
+      | { kind: "temples" }
+      | { kind: "grade"; bucketIndex: number }
+      | { kind: "reels" }
+      | { kind: "boosted" }
+    )[] = [];
+
+    if (suggestedLignees.length > 0) slots.push({ kind: "lignees" });
+    if (gradeDiscoveryCarousels[0]) slots.push({ kind: "grade", bucketIndex: 0 });
+    if (suggestedTemples.length > 0) slots.push({ kind: "temples" });
+    if (gradeDiscoveryCarousels[1]) slots.push({ kind: "grade", bucketIndex: 1 });
+    slots.push({ kind: "reels" });
+    if (gradeDiscoveryCarousels[2]) slots.push({ kind: "grade", bucketIndex: 2 });
+    if (boostedShowcase.length > 0) slots.push({ kind: "boosted" });
+    if (gradeDiscoveryCarousels[3]) slots.push({ kind: "grade", bucketIndex: 3 });
+
+    return slots;
+  })();
 
   // Personnes suggérées construites depuis les responsables réels (sans doublons et sans soi-même)
   const suggestedPeople = (() => {
@@ -1760,11 +1898,54 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                     </p>
                   </div>
 
-                  {/* Carrousel Temples à suivre */}
+                  {/* Carrousel Lignées à suivre */}
+                  {suggestedLignees.length > 0 && (
+                    <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                          <Flag className="w-4 h-4 text-blue-600" /> Lignées à suivre
+                        </h3>
+                        <a href="/?tab=lignee" className="text-xs font-bold text-blue-600 hover:underline">
+                          Voir tout
+                        </a>
+                      </div>
+                      <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                        {suggestedLignees.map((lig) => {
+                          const isFollowed = followedTempleIds.has(lig.id);
+                          return (
+                            <div
+                              key={lig.id}
+                              className="min-w-[220px] max-w-[220px] snap-start rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-2.5"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <img src={lig.photo} alt={lig.nom} className="w-10 h-10 rounded-xl object-cover border border-blue-500/40 flex-shrink-0" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{lig.nom}</p>
+                                  <p className="text-[10px] text-blue-700 font-semibold truncate">{lig.courant}</p>
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-slate-600">{lig.templesCount} temple(s) rattaché(s)</p>
+                              <button
+                                type="button"
+                                onClick={() => toggleFollowTemple(lig.id, lig.nom)}
+                                className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                  isFollowed ? "bg-slate-200 text-[#0A1628]" : "bg-blue-600 hover:bg-blue-700 text-white"
+                                }`}
+                              >
+                                {isFollowed ? "Suivie ✓" : "Suivre la lignée"}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Carrousel Temples que tu peux connaître */}
                   <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
-                        <Flag className="w-4 h-4 text-blue-600" /> Temples & Lignées à suivre
+                        <Flag className="w-4 h-4 text-blue-600" /> Temples que tu peux connaître
                       </h3>
                       <span className="text-[11px] font-semibold text-slate-500">
                         {suggestedTemples.length} inscrits
@@ -2474,147 +2655,218 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         />
                       )}
 
-                      {/* CARROUSELS INTERMÉDIAIRES ORCHESTRÉS TOUTES LES 6 PUBLICATIONS (ENTRE 5 ET 10 POSTS) */}
-                      {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 0)) && (
-                        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
-                              <Flag className="w-4 h-4 text-blue-600" /> Temples & Lignées à suivre
-                            </h3>
-                            <a href="/?tab=lignee" className="text-xs font-bold text-blue-600 hover:underline">
-                              Voir tout
-                            </a>
-                          </div>
-                          <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                            {suggestedTemples.map((t) => {
-                              const isFollowed = followedTempleIds.has(t.id);
-                              return (
-                                <div
-                                  key={t.id}
-                                  className="min-w-[210px] max-w-[210px] snap-start rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-2.5"
-                                >
-                                  <div className="flex items-center gap-2.5">
-                                    <img
-                                      src={t.photo}
-                                      alt={t.nom}
-                                      className="w-10 h-10 rounded-xl object-cover border border-blue-500/40 flex-shrink-0"
-                                    />
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{t.nom}</p>
-                                      <p className="text-[10px] text-slate-500 truncate">{t.ville}</p>
-                                    </div>
-                                  </div>
-                                  <p className="text-[11px] text-slate-600 truncate">{t.responsable}</p>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleFollowTemple(t.id, t.nom)}
-                                    className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                                      isFollowed
-                                        ? "bg-slate-200 text-[#0A1628]"
-                                        : "bg-blue-600 hover:bg-blue-700 text-white"
-                                    }`}
-                                  >
-                                    {isFollowed ? "Suivi ✓" : "Suivre le temple"}
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </section>
-                      )}
+                      {/* CARROUSELS INTERMÉDIAIRES ORCHESTRÉS PAR GRADE, LIGNÉE & TEMPLE TOUTES LES 6 PUBLICATIONS */}
+                      {(() => {
+                        const isCarouselSlot = (postIndex + 1) % 6 === 0;
+                        const isShortFeedEnd = visiblePosts.length < 6 && postIndex === visiblePosts.length - 1;
+                        if (!isCarouselSlot && !isShortFeedEnd) return null;
+                        if (orchestratedFeedCarousels.length === 0) return null;
 
-                      {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 1) ||
-                        (visiblePosts.length < 6 && postIndex === visiblePosts.length - 1)) && (
-                        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
-                              <Users className="w-4 h-4 text-blue-600" /> Amis &amp; Comptes que vous pouvez connaître
-                            </h3>
-                            <span className="text-[11px] font-semibold text-slate-500">Communauté Thron</span>
-                          </div>
-                          <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                            {suggestedPeople.map((p) => {
-                              const isFollowed = followedAuthors.has(p.nom);
-                              return (
-                                <div
-                                  key={p.id}
-                                  className="min-w-[185px] max-w-[185px] snap-start rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between"
-                                >
-                                  <div className="h-28 bg-[#0A1628] overflow-hidden">
-                                    <img src={p.photo} alt={p.nom} className="w-full h-full object-cover" />
-                                  </div>
-                                  <div className="p-3 space-y-2">
-                                    <div>
-                                      <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{p.nom}</p>
-                                      <p className="text-[10px] text-slate-500 line-clamp-1">{p.grade}</p>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFollowAuthor(p.nom)}
-                                      className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                                        isFollowed
-                                          ? "bg-slate-100 text-[#0A1628]"
-                                          : "bg-blue-600 hover:bg-blue-700 text-white"
-                                      }`}
+                        const slotIndex = isCarouselSlot
+                          ? Math.floor((postIndex + 1) / 6 - 1) % orchestratedFeedCarousels.length
+                          : 0;
+                        const slot = orchestratedFeedCarousels[slotIndex];
+                        if (!slot) return null;
+
+                        if (slot.kind === "lignees") {
+                          return (
+                            <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                                  <Flag className="w-4 h-4 text-blue-600" /> Lignées à suivre
+                                </h3>
+                                <a href="/?tab=lignee" className="text-xs font-bold text-blue-600 hover:underline">
+                                  Voir tout
+                                </a>
+                              </div>
+                              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                                {suggestedLignees.map((lig) => {
+                                  const isFollowed = followedTempleIds.has(lig.id);
+                                  return (
+                                    <div
+                                      key={lig.id}
+                                      className="min-w-[220px] max-w-[220px] snap-start rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-2.5"
                                     >
-                                      {isFollowed ? "Suivi ✓" : "Ajouter / Suivre"}
-                                    </button>
-                                  </div>
+                                      <div className="flex items-center gap-2.5">
+                                        <img
+                                          src={lig.photo}
+                                          alt={lig.nom}
+                                          className="w-10 h-10 rounded-xl object-cover border border-blue-500/40 flex-shrink-0"
+                                        />
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{lig.nom}</p>
+                                          <p className="text-[10px] text-blue-700 font-semibold truncate">{lig.courant}</p>
+                                        </div>
+                                      </div>
+                                      <p className="text-[11px] text-slate-600">{lig.templesCount} temple(s) rattaché(s)</p>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleFollowTemple(lig.id, lig.nom)}
+                                        className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                          isFollowed ? "bg-slate-200 text-[#0A1628]" : "bg-blue-600 hover:bg-blue-700 text-white"
+                                        }`}
+                                      >
+                                        {isFollowed ? "Suivie ✓" : "Suivre la lignée"}
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          );
+                        }
+
+                        if (slot.kind === "temples") {
+                          return (
+                            <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                                  <Flag className="w-4 h-4 text-blue-600" /> Temples que tu peux connaître
+                                </h3>
+                                <a href="/?tab=lignee" className="text-xs font-bold text-blue-600 hover:underline">
+                                  Voir tout
+                                </a>
+                              </div>
+                              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                                {suggestedTemples.map((t) => {
+                                  const isFollowed = followedTempleIds.has(t.id);
+                                  return (
+                                    <div
+                                      key={t.id}
+                                      className="min-w-[210px] max-w-[210px] snap-start rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-2.5"
+                                    >
+                                      <div className="flex items-center gap-2.5">
+                                        <img
+                                          src={t.photo}
+                                          alt={t.nom}
+                                          className="w-10 h-10 rounded-xl object-cover border border-blue-500/40 flex-shrink-0"
+                                        />
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{t.nom}</p>
+                                          <p className="text-[10px] text-slate-500 truncate">{t.ville}</p>
+                                        </div>
+                                      </div>
+                                      <p className="text-[11px] text-slate-600 truncate">{t.responsable}</p>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleFollowTemple(t.id, t.nom)}
+                                        className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                          isFollowed ? "bg-slate-200 text-[#0A1628]" : "bg-blue-600 hover:bg-blue-700 text-white"
+                                        }`}
+                                      >
+                                        {isFollowed ? "Suivi ✓" : "Suivre le temple"}
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          );
+                        }
+
+                        if (slot.kind === "grade") {
+                          const bucket = gradeDiscoveryCarousels[slot.bucketIndex];
+                          if (!bucket || bucket.items.length === 0) return null;
+                          return (
+                            <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <h3 className="text-sm font-extrabold text-[#0A1628] flex items-center gap-1.5">
+                                  <Users className="w-4 h-4 text-blue-600" /> {bucket.title}
+                                </h3>
+                                <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                                  {bucket.badge}
+                                </span>
+                              </div>
+                              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                                {bucket.items.map((p) => {
+                                  const isFollowed = followedAuthors.has(p.nom);
+                                  return (
+                                    <div
+                                      key={p.id}
+                                      className="min-w-[185px] max-w-[185px] snap-start rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between"
+                                    >
+                                      <div className="h-28 bg-[#0A1628] overflow-hidden">
+                                        <img src={p.photo} alt={p.nom} className="w-full h-full object-cover" />
+                                      </div>
+                                      <div className="p-3 space-y-2">
+                                        <div>
+                                          <p className="text-xs font-bold text-[#0A1628] line-clamp-1">{p.nom}</p>
+                                          <p className="text-[10px] font-semibold text-blue-700 line-clamp-1">{p.grade}</p>
+                                          <p className="text-[10px] text-slate-500 line-clamp-1">{p.sub}</p>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFollowAuthor(p.nom)}
+                                          className={`w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                            isFollowed
+                                              ? "bg-slate-100 text-[#0A1628]"
+                                              : "bg-blue-600 hover:bg-blue-700 text-white"
+                                          }`}
+                                        >
+                                          {isFollowed ? "Suivi ✓" : "Ajouter / Suivre"}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          );
+                        }
+
+                        if (slot.kind === "reels") {
+                          return (
+                            <section className="bg-[#0A1628] text-white rounded-2xl border border-blue-500/30 p-4 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                                  <Video className="w-4 h-4 text-blue-400" /> Reels &amp; Vidéos Tognon
+                                </h3>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenVideoImmersion?.()}
+                                  className="text-xs font-bold text-blue-300 hover:underline cursor-pointer"
+                                >
+                                  Ouvrir Tognon
+                                </button>
+                              </div>
+                              {visiblePosts.filter((v) => v.videoUrl).length === 0 ? (
+                                <p className="text-xs text-slate-300">
+                                  Publiez votre première vidéo pour alimenter le carrousel Reels Tognon.
+                                </p>
+                              ) : (
+                                <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                                  {visiblePosts
+                                    .filter((v) => v.videoUrl)
+                                    .slice(0, 6)
+                                    .map((vid) => (
+                                      <button
+                                        key={vid.id}
+                                        type="button"
+                                        onClick={() => onOpenVideoImmersion?.(vid.id)}
+                                        className="min-w-[140px] h-52 snap-start rounded-2xl overflow-hidden relative bg-black border border-white/15 text-left cursor-pointer group"
+                                      >
+                                        <video
+                                          src={vid.videoUrl}
+                                          muted
+                                          playsInline
+                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
+                                        <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2">
+                                          {vid.authorNom}
+                                        </span>
+                                      </button>
+                                    ))}
                                 </div>
-                              );
-                            })}
-                          </div>
-                        </section>
-                      )}
+                              )}
+                            </section>
+                          );
+                        }
 
-                      {((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 2) && (
-                        <section className="bg-[#0A1628] text-white rounded-2xl border border-blue-500/30 p-4 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                              <Video className="w-4 h-4 text-blue-400" /> Reels & Vidéos Tognon
-                            </h3>
-                            <button
-                              type="button"
-                              onClick={() => onOpenVideoImmersion?.()}
-                              className="text-xs font-bold text-blue-300 hover:underline cursor-pointer"
-                            >
-                              Ouvrir Tognon
-                            </button>
-                          </div>
-                          {visiblePosts.filter((v) => v.videoUrl).length === 0 ? (
-                            <p className="text-xs text-slate-300">
-                              Publiez votre première vidéo pour alimenter le carrousel Reels Tognon.
-                            </p>
-                          ) : (
-                            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                              {visiblePosts
-                                .filter((v) => v.videoUrl)
-                                .slice(0, 6)
-                                .map((vid) => (
-                                  <button
-                                    key={vid.id}
-                                    type="button"
-                                    onClick={() => onOpenVideoImmersion?.(vid.id)}
-                                    className="min-w-[140px] h-52 snap-start rounded-2xl overflow-hidden relative bg-black border border-white/15 text-left cursor-pointer group"
-                                  >
-                                    <video
-                                      src={vid.videoUrl}
-                                      muted
-                                      playsInline
-                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                    />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
-                                    <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2">
-                                      {vid.authorNom}
-                                    </span>
-                                  </button>
-                                ))}
-                            </div>
-                          )}
-                        </section>
-                      )}
+                        return null;
+                      })()}
 
-                      {(((postIndex + 1) % 6 === 0 && Math.floor((postIndex + 1) / 6 - 1) % 4 === 3) ||
+                      {(((postIndex + 1) % 6 === 0 && orchestratedFeedCarousels[Math.floor((postIndex + 1) / 6 - 1) % Math.max(1, orchestratedFeedCarousels.length)]?.kind === "boosted") ||
                         (boostedShowcase.length > 0 && visiblePosts.length < 6 && postIndex === Math.min(2, visiblePosts.length - 1))) && (
                         <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                           <div className="flex items-center justify-between gap-2">

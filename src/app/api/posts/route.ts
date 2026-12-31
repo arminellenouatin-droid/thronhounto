@@ -27,10 +27,12 @@ async function ensurePostsTable() {
         image_url TEXT,
         video_url TEXT,
         views_count INTEGER DEFAULT 1,
+        is_boosted BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `);
     await queryNeon(`ALTER TABLE togoun_posts ADD COLUMN IF NOT EXISTS views_count INTEGER DEFAULT 1`).catch(() => {});
+    await queryNeon(`ALTER TABLE togoun_posts ADD COLUMN IF NOT EXISTS is_boosted BOOLEAN DEFAULT FALSE`).catch(() => {});
     postsTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensurePostsTable:", err?.message || err);
@@ -50,6 +52,35 @@ export async function GET(request: Request) {
 
     const session = await getServerSession().catch(() => null);
     const viewerId = session?.id ? String(session.id) : null;
+    const requestedRegion = String(searchParams.get("region") || searchParams.get("country") || "").trim().slice(0, 80);
+
+    // Résoudre le profil géographique & relationnel de l'utilisateur pour l'algorithme de priorité :
+    // 1. Boostées -> 2. Proches (même temple, parrain/filleul, même lignée) -> 3. Région/Ville/Pays -> 4. Communauté
+    let viewerTempleId: string | null = null;
+    let viewerLigneeId: string | null = null;
+    let viewerMaitreId: string | null = null;
+    let viewerCommune: string | null = null;
+    let viewerPays: string | null = requestedRegion || null;
+
+    if (viewerId && /^[0-9a-f-]{36}$/i.test(viewerId)) {
+      const vRes = await queryNeon(
+        `SELECT u.temple_id, u.lignee_id, u.maitre_id::text AS maitre_id,
+                t.commune, t.pays
+         FROM utilisateurs u
+         LEFT JOIN temples t ON t.id = u.temple_id
+         WHERE u.id = $1
+         LIMIT 1`,
+        [viewerId]
+      ).catch(() => ({ rows: [] as any[] }));
+      const v = vRes.rows?.[0];
+      if (v) {
+        viewerTempleId = v.temple_id || null;
+        viewerLigneeId = v.lignee_id || null;
+        viewerMaitreId = v.maitre_id || null;
+        viewerCommune = v.commune || null;
+        viewerPays = v.pays || viewerPays;
+      }
+    }
 
     const conditions: string[] = [];
     const params: any[] = [];
@@ -65,10 +96,47 @@ export async function GET(request: Request) {
       conditions.push(`p.video_url IS NOT NULL AND p.video_url <> ''`);
     }
 
+    // Paramètres pour le calcul SQL sécurisé du score de priorité
+    params.push(viewerId || "");
+    const pViewerIdIdx = params.length;
+    params.push(viewerTempleId || "");
+    const pTempleIdx = params.length;
+    params.push(viewerLigneeId || "");
+    const pLigneeIdx = params.length;
+    params.push(viewerMaitreId || "");
+    const pMaitreIdx = params.length;
+    params.push((viewerCommune || "").toLowerCase());
+    const pCommuneIdx = params.length;
+    params.push((viewerPays || "").toLowerCase());
+    const pPaysIdx = params.length;
+
     params.push(limit + 1);
     const limitIdx = params.length;
     params.push(offset);
     const offsetIdx = params.length;
+
+    const priorityExpr = `
+      CASE
+        WHEN COALESCE(p.is_boosted, FALSE) = TRUE
+          OR p.author_id = 'a18e6be7-231f-4f8e-839f-2de29e5d9817'
+          THEN 4
+        WHEN $${pViewerIdIdx} <> '' AND (
+          p.author_id = $${pViewerIdIdx}
+          OR ($${pTempleIdx} <> '' AND u.temple_id = $${pTempleIdx})
+          OR ($${pMaitreIdx} <> '' AND u.id::text = $${pMaitreIdx})
+          OR (u.maitre_id::text = $${pViewerIdIdx})
+          OR ($${pLigneeIdx} <> '' AND u.lignee_id = $${pLigneeIdx})
+        ) THEN 3
+        WHEN ($${pCommuneIdx} <> '' AND (
+          LOWER(COALESCE(p.location, '')) LIKE '%' || $${pCommuneIdx} || '%'
+          OR LOWER(COALESCE(t.commune, '')) LIKE '%' || $${pCommuneIdx} || '%'
+        )) OR ($${pPaysIdx} <> '' AND (
+          LOWER(COALESCE(p.location, '')) LIKE '%' || $${pPaysIdx} || '%'
+          OR LOWER(COALESCE(t.pays, '')) LIKE '%' || $${pPaysIdx} || '%'
+        )) THEN 2
+        ELSE 1
+      END
+    `;
 
     const res = await queryNeon(
       `SELECT p.id, p.author_id, p.author_nom, p.author_grade,
@@ -76,11 +144,15 @@ export async function GET(request: Request) {
               u.sexe AS author_sexe,
               p.lignee, p.audience,
               p.content, p.location, p.bg_gradient, p.image_url, p.video_url,
-              COALESCE(p.views_count, 1) AS views_count, p.created_at
+              COALESCE(p.views_count, 1) AS views_count,
+              COALESCE(p.is_boosted, FALSE) AS is_boosted,
+              (${priorityExpr}) AS priority_tier,
+              p.created_at
        FROM togoun_posts p
        LEFT JOIN utilisateurs u ON u.id::text = p.author_id
+       LEFT JOIN temples t ON t.id = u.temple_id
        WHERE ${conditions.join(" AND ")}
-       ORDER BY p.created_at DESC
+       ORDER BY priority_tier DESC, p.created_at DESC
        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       params
     );
@@ -91,6 +163,14 @@ export async function GET(request: Request) {
     const posts = sliced.map((row: any) => ({
       ...row,
       author_photo: resolveUserPhoto(row.author_photo, row.author_sexe),
+      priority_reason:
+        Number(row.priority_tier) === 4
+          ? "boosted"
+          : Number(row.priority_tier) === 3
+          ? "proche"
+          : Number(row.priority_tier) === 2
+          ? "region"
+          : "communaute",
     }));
 
     return NextResponse.json(
@@ -215,10 +295,14 @@ export async function POST(request: Request) {
         }
       }
 
+      const isAutoBoosted =
+        session.role === "master_admin" ||
+        String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
+
       const inserted = await queryNeon(
         `INSERT INTO togoun_posts
-          (author_id, author_nom, author_grade, author_photo, lignee, audience, content, location, bg_gradient, image_url, video_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          (author_id, author_nom, author_grade, author_photo, lignee, audience, content, location, bg_gradient, image_url, video_url, is_boosted)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING id, created_at`,
         [
           session.id,
@@ -232,6 +316,7 @@ export async function POST(request: Request) {
           bgGradient,
           imageUrl,
           videoUrl,
+          isAutoBoosted,
         ]
       );
 

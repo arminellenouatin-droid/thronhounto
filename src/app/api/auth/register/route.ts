@@ -3,7 +3,9 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import {
   ensureAuthColumns,
+  getServerSession,
   hashPassword,
+  isValidUuid,
   setSessionCookie,
   SessionUser,
   UserRole,
@@ -44,13 +46,20 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const nom = String(body.nom || "").trim().slice(0, 100);
-    const prenom = String(body.prenom || "").trim().slice(0, 100);
-    const email = String(body.email || "").trim().toLowerCase().slice(0, 150);
-    const telephone = String(body.phone || body.telephone || "").trim().slice(0, 50);
+    const existingSession = await getServerSession().catch(() => null);
+    const nom = String(body.nom || existingSession?.nom || "").trim().slice(0, 100);
+    const prenom = String(body.prenom || existingSession?.prenom || "").trim().slice(0, 100);
+    const email = String(body.email || existingSession?.email || "").trim().toLowerCase().slice(0, 150);
+    const telephone = String(body.phone || body.telephone || existingSession?.telephone || "").trim().slice(0, 50);
     const password = String(body.password || "");
     const sexe = body.sexe === "femme" ? "femme" : "homme";
     const accountType = String(body.accountType || "visiteur");
+
+    const isSelfUpgrade = Boolean(
+      existingSession &&
+        existingSession.email &&
+        existingSession.email.trim().toLowerCase() === email
+    );
 
     // 2. Validation des entrées à la frontière
     if (!nom || !prenom) {
@@ -71,7 +80,13 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (password.length < 8 || password.length > 128) {
+    if (!isSelfUpgrade && (password.length < 8 || password.length > 128)) {
+      return NextResponse.json(
+        { success: false, error: "Le mot de passe doit contenir entre 8 et 128 caractères." },
+        { status: 400 }
+      );
+    }
+    if (isSelfUpgrade && password.length > 0 && (password.length < 8 || password.length > 128)) {
       return NextResponse.json(
         { success: false, error: "Le mot de passe doit contenir entre 8 et 128 caractères." },
         { status: 400 }
@@ -79,21 +94,21 @@ export async function POST(request: Request) {
     }
 
     // 3. Le serveur décide strictement du rôle et du type de compte (jamais master_admin)
-    let serverRole: UserRole = "visitor";
+    let serverRole: UserRole = existingSession?.role === "master_admin" ? "master_admin" : "visitor";
     let dbTypeCompte: "visiteur" | "membre_lignee" | "hounto" = "visiteur";
     let statutValidation: "valide" | "en_attente" = "valide";
 
     if (accountType === "membre_lignee" || accountType === "hounvi") {
-      serverRole = "member";
+      if (serverRole !== "master_admin") serverRole = "member";
       dbTypeCompte = "membre_lignee";
       statutValidation = "en_attente";
     } else if (accountType === "chef_lignee") {
-      serverRole = "lineage_admin";
+      if (serverRole !== "master_admin") serverRole = "lineage_admin";
       dbTypeCompte = "hounto";
       statutValidation = "en_attente";
     }
 
-    const passwordHash = hashPassword(password);
+    const passwordHash = password.length >= 8 ? hashPassword(password) : null;
     const gradeLabel = String(body.grade || (serverRole === "visitor" ? "Agbilinon" : "Atinkindouvi")).slice(0, 80);
     const affiliationLabel = String(body.affiliation || (serverRole === "visitor" ? "Non-affilié" : "Hounvi")).slice(0, 50);
     const ligneeLabel = String(body.lignee || (serverRole === "visitor" ? "Aucune" : "Mantinkpon ò")).slice(0, 120);
@@ -107,16 +122,29 @@ export async function POST(request: Request) {
       await ensureAuthColumns();
       await queryNeon(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS family_links JSONB DEFAULT '[]'::jsonb`).catch(() => {});
 
-      // Vérifier l'unicité email / téléphone
-      const existing = await queryNeon(
-        "SELECT id FROM utilisateurs WHERE LOWER(email) = $1 OR telephone = $2 LIMIT 1",
-        [email, telephone]
-      );
-      if (existing.rows.length > 0) {
-        return NextResponse.json(
-          { success: false, error: "Un compte existe déjà avec cet email ou ce numéro de téléphone." },
-          { status: 409 }
+      // Vérifier l'unicité email / téléphone (sauf si l'utilisateur déjà connecté via Google finalise son rattachement)
+      if (isSelfUpgrade && existingSession && isValidUuid(existingSession.id)) {
+        const conflictPhone = await queryNeon(
+          "SELECT id FROM utilisateurs WHERE telephone = $1 AND id <> $2 LIMIT 1",
+          [telephone, existingSession.id]
         );
+        if (conflictPhone.rows.length > 0) {
+          return NextResponse.json(
+            { success: false, error: "Ce numéro de téléphone est déjà associé à un autre compte." },
+            { status: 409 }
+          );
+        }
+      } else {
+        const existing = await queryNeon(
+          "SELECT id FROM utilisateurs WHERE LOWER(email) = $1 OR telephone = $2 LIMIT 1",
+          [email, telephone]
+        );
+        if (existing.rows.length > 0) {
+          return NextResponse.json(
+            { success: false, error: "Un compte existe déjà avec cet email ou ce numéro de téléphone." },
+            { status: 409 }
+          );
+        }
       }
 
       const rawFamilyLinks: string[] = Array.isArray(body.familyLinks)
@@ -186,32 +214,46 @@ export async function POST(request: Request) {
         finalTempleId = newTId;
       }
 
-      const inserted = await queryNeon(
-        `INSERT INTO utilisateurs
-          (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, grade_id, family_links, sexe, maitre_id, pere_direct_id, statut_validation, wallet_solde_fcfa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $14, $15, 0)
-         RETURNING id`,
-        [
-          nom,
-          prenom,
-          telephone,
-          email,
-          passwordHash,
-          serverRole,
-          dbTypeCompte,
-          dbLigneeId,
-          finalTempleId,
-          dbAffiliation,
-          serverRole === "visitor" ? null : requestedGradeId,
-          JSON.stringify(rawFamilyLinks),
-          sexe,
-          resolvedMaitreId,
-          statutValidation,
-        ]
-      );
-
-      if (inserted.rows[0]?.id) {
-        createdUserId = inserted.rows[0].id;
+      if (isSelfUpgrade && existingSession && isValidUuid(existingSession.id)) {
+        // Mise à jour du compte Google/existant pour le rattacher au temple / à la lignée
+        const updated = await queryNeon(
+          `UPDATE utilisateurs
+           SET nom = $1,
+               prenom = $2,
+               telephone = $3,
+               password_hash = COALESCE($4, password_hash),
+               role = $5,
+               type_compte = $6,
+               lignee_id = $7,
+               temple_id = $8,
+               affiliation = $9,
+               grade_id = $10,
+               family_links = $11::jsonb,
+               sexe = $12,
+               maitre_id = $13,
+               pere_direct_id = $13,
+               statut_validation = $14
+           WHERE id = $15
+           RETURNING id`,
+          [
+            nom,
+            prenom,
+            telephone,
+            passwordHash,
+            serverRole,
+            dbTypeCompte,
+            dbLigneeId,
+            finalTempleId,
+            dbAffiliation,
+            serverRole === "visitor" ? null : requestedGradeId,
+            JSON.stringify(rawFamilyLinks),
+            sexe,
+            resolvedMaitreId,
+            statutValidation,
+            existingSession.id,
+          ]
+        );
+        createdUserId = updated.rows[0]?.id || existingSession.id;
         if (finalTempleId && serverRole === "lineage_admin") {
           await queryNeon(`UPDATE temples SET responsable_user_id = $1 WHERE id = $2`, [createdUserId, finalTempleId]).catch(() => {});
         }
@@ -224,6 +266,47 @@ export async function POST(request: Request) {
             targetTab: "lignee",
             url: "/?tab=lignee&view=tree",
           }).catch(() => {});
+        }
+      } else {
+        const inserted = await queryNeon(
+          `INSERT INTO utilisateurs
+            (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, grade_id, family_links, sexe, maitre_id, pere_direct_id, statut_validation, wallet_solde_fcfa)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $14, $15, 0)
+           RETURNING id`,
+          [
+            nom,
+            prenom,
+            telephone,
+            email,
+            passwordHash,
+            serverRole,
+            dbTypeCompte,
+            dbLigneeId,
+            finalTempleId,
+            dbAffiliation,
+            serverRole === "visitor" ? null : requestedGradeId,
+            JSON.stringify(rawFamilyLinks),
+            sexe,
+            resolvedMaitreId,
+            statutValidation,
+          ]
+        );
+
+        if (inserted.rows[0]?.id) {
+          createdUserId = inserted.rows[0].id;
+          if (finalTempleId && serverRole === "lineage_admin") {
+            await queryNeon(`UPDATE temples SET responsable_user_id = $1 WHERE id = $2`, [createdUserId, finalTempleId]).catch(() => {});
+          }
+          if (resolvedMaitreId) {
+            await dispatchSiteNotification({
+              targetUserId: resolvedMaitreId,
+              type: "affiliation_request",
+              title: "Nouvelle inscription en attente de validation",
+              body: `${prenom} ${nom} (${gradeLabel}) s'est inscrit(e) sous votre autorité. Ouvrez l'Arbre pour valider.`,
+              targetTab: "lignee",
+              url: "/?tab=lignee&view=tree",
+            }).catch(() => {});
+          }
         }
       }
     }
@@ -244,9 +327,9 @@ export async function POST(request: Request) {
       lignee: ligneeLabel,
       courant: courantLabel,
       temple: templeNom,
-      walletBalance: 0,
+      walletBalance: existingSession?.walletBalance ?? 0,
       isMemberOfLignee: serverRole !== "visitor",
-      photoUrl: resolveUserPhoto(null, sexe),
+      photoUrl: existingSession?.photoUrl || resolveUserPhoto(null, sexe),
       email,
       telephone,
     };

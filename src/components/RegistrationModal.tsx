@@ -49,6 +49,13 @@ interface RegistrationModalProps {
   onSuccess: (userData: any) => void;
   onSwitchToLogin?: () => void;
   preselectedTemple?: PreselectedTempleContext | null;
+  currentUser?: {
+    id?: string;
+    nom?: string;
+    prenom?: string;
+    email?: string;
+    telephone?: string;
+  } | null;
 }
 
 export type RegistrationType = "membre" | "chef" | "visiteur";
@@ -90,6 +97,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   onSuccess,
   onSwitchToLogin,
   preselectedTemple = null,
+  currentUser = null,
 }) => {
   const [profileType, setProfileType] = useState<RegistrationType | null>(null);
   const [step, setStep] = useState<number>(1);
@@ -140,6 +148,22 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [errorMsg, setErrorMsg] = useState("");
   const [isCompleted, setIsCompleted] = useState(false);
   const [registeredUser, setRegisteredUser] = useState<any>(null);
+
+  // Pré-remplissage automatique si l'utilisateur est déjà connecté (ex: Google Login)
+  const isLoggedInSelfUpgrade = Boolean(
+    currentUser?.email &&
+      email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()
+  );
+
+  useEffect(() => {
+    if (!isOpen || !currentUser) return;
+    if (currentUser.email) setEmail(currentUser.email);
+    if (currentUser.prenom && !prenom) setPrenom(currentUser.prenom);
+    if (currentUser.nom && !nom) setNom(currentUser.nom);
+    if (currentUser.telephone && (!phone || phone.trim() === "+229")) {
+      setPhone(currentUser.telephone);
+    }
+  }, [isOpen, currentUser]);
 
   // Synchronisation automatique si la modale est ouverte depuis "Devenir membre" d'un temple précis
   useEffect(() => {
@@ -428,8 +452,12 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       setErrorMsg("Veuillez renseigner votre prénom et votre nom.");
       return;
     }
-    if (!password || password.length < 8) {
+    if (!isLoggedInSelfUpgrade && (!password || password.length < 8)) {
       setErrorMsg("Le mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
+    if (isLoggedInSelfUpgrade && password.length > 0 && password.length < 8) {
+      setErrorMsg("Si vous définissez un mot de passe, il doit contenir au moins 8 caractères.");
       return;
     }
     setIsSubmitting(true);
@@ -1033,27 +1061,46 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Email</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-slate-700">Email</label>
+                    {currentUser?.email && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                        Compte Google / connecté conservé
+                      </span>
+                    )}
+                  </div>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      onChange={(e) => {
+                        if (!currentUser?.email) setEmail(e.target.value);
+                      }}
+                      readOnly={Boolean(currentUser?.email)}
+                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border ${
+                        currentUser?.email
+                          ? "bg-blue-50/70 border-blue-200 text-[#0A1628] font-semibold cursor-not-allowed"
+                          : "bg-slate-50 border-slate-200"
+                      }`}
                       required
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Mot de passe (8 caractères min.)</label>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {isLoggedInSelfUpgrade
+                      ? "Mot de passe (optionnel — votre compte Google est déjà vérifié)"
+                      : "Mot de passe (8 caractères min.)"}
+                  </label>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    minLength={8}
+                    minLength={isLoggedInSelfUpgrade ? undefined : 8}
+                    placeholder={isLoggedInSelfUpgrade ? "Laisser vide pour garder votre connexion Google" : ""}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
-                    required
+                    required={!isLoggedInSelfUpgrade}
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-2">
@@ -1375,24 +1422,43 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Email</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-slate-700">Email</label>
+                    {currentUser?.email && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                        Compte Google / connecté conservé
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    onChange={(e) => {
+                      if (!currentUser?.email) setEmail(e.target.value);
+                    }}
+                    readOnly={Boolean(currentUser?.email)}
+                    className={`w-full px-3 py-2.5 rounded-xl border ${
+                      currentUser?.email
+                        ? "bg-blue-50/70 border-blue-200 text-[#0A1628] font-semibold cursor-not-allowed"
+                        : "bg-slate-50 border-slate-200"
+                    }`}
                     required
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Mot de passe (8 caractères min.)</label>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {isLoggedInSelfUpgrade
+                      ? "Mot de passe (optionnel — votre compte Google est déjà vérifié)"
+                      : "Mot de passe (8 caractères min.)"}
+                  </label>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    minLength={8}
+                    minLength={isLoggedInSelfUpgrade ? undefined : 8}
+                    placeholder={isLoggedInSelfUpgrade ? "Laisser vide pour garder votre connexion Google" : ""}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
-                    required
+                    required={!isLoggedInSelfUpgrade}
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-2">

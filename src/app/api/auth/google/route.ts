@@ -155,7 +155,7 @@ export async function POST(request: Request) {
       telephone: dbUser.telephone || "",
       walletBalance: Number(dbUser.wallet_solde_fcfa || 0),
       photoUrl: resolveUserPhoto(dbUser.photo_url, dbUser.sexe || "homme"),
-      isMemberOfLignee: resolvedRole !== "visitor",
+      isMemberOfLignee: resolvedRole !== "visitor" || Boolean(dbUser.temple_id || dbUser.lignee_id),
     };
 
     const response = NextResponse.json({ success: true, user: sessionUser }, { status: 200 });
