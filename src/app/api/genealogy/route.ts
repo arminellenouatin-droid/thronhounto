@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ALLOWED_BRANCH_GRADES = new Set([
+  "h_hounvi",
   "h_atinkindouvi",
   "h_kpindjigan",
   "h_hounnon_do_alidji",
@@ -27,11 +28,13 @@ const ALLOWED_BRANCH_GRADES = new Set([
   "h_togbegan",
   "h_togbegagangan",
   "h_togbegan_daho",
+  "f_hounvi",
   "f_atinkindouvi",
   "f_kpezinvi",
   "f_tassinon",
   "f_hounonsi",
   "f_konfonon",
+  "f_gbefa",
 ]);
 
 // Grades habilités à posséder un temple et souscrire aux formules de temple (nouveautaf.docx)
@@ -347,7 +350,25 @@ export async function POST(request: Request) {
       );
     }
 
-    // Créer le temple associé s'il est renseigné
+    // Déterminer la tête parente effective : toujours session.id pour un responsable de temple,
+    // ou parentNodeId si master_admin crée sous un nœud précis
+    const requestedParentId =
+      session.role === "master_admin" && body.parentNodeId && isValidUuid(String(body.parentNodeId))
+        ? String(body.parentNodeId)
+        : session.id;
+
+    const parentHeadRes = await queryNeon(
+      `SELECT id, nom, prenom, lignee_id, temple_id FROM utilisateurs WHERE id = $1 LIMIT 1`,
+      [requestedParentId]
+    );
+    const parentHead = parentHeadRes.rows?.[0];
+    const effectiveParentId = parentHead?.id ? String(parentHead.id) : session.id;
+    const effectiveLigneeId = parentHead?.lignee_id || "mantinkpon-o";
+    const parentHeadName = parentHead
+      ? `${parentHead.prenom || ""} ${parentHead.nom || ""}`.trim()
+      : `${session.prenom} ${session.nom}`;
+
+    // Créer le temple associé uniquement si le grade est >= Hounnon et le nom du temple est renseigné
     let createdTempleId: string | null = null;
     const adresseComplete = [quartier, arrondissement, commune, departement, pays]
       .filter(Boolean)
@@ -357,13 +378,14 @@ export async function POST(request: Request) {
       createdTempleId = `temple-${Date.now()}-${nom.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16)}`;
       await queryNeon(
         `INSERT INTO temples (id, nom, lignee_id, responsable_nom, grade_responsable, branche_parente_nom, pays, departement, commune, arrondissement, quartier, lien_localisation)
-         VALUES ($1, $2, 'mantinkpon-o', $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         [
           createdTempleId,
           templeNom,
+          effectiveLigneeId,
           `${prenom} ${nom}`,
           gradeId,
-          `${session.prenom} ${session.nom}`,
+          parentHeadName,
           pays,
           departement || null,
           commune || null,
@@ -377,18 +399,28 @@ export async function POST(request: Request) {
     const isTempleEligible = TEMPLE_ELIGIBLE_GRADES.has(gradeId);
     const assignedRole = isTempleEligible ? "lineage_admin" : "member";
     const assignedTypeCompte = isTempleEligible ? "hounto" : "membre_lignee";
+    const rawFamilyLinks: string[] = Array.isArray(body.familyLinks)
+      ? body.familyLinks.map((x: any) => String(x).slice(0, 40)).slice(0, 10)
+      : [];
     const requestedAff = String(body.affiliation || "");
-    const assignedAffiliation = ["Hounvi", "Assi", "Vidjidji", "Tete"].includes(requestedAff)
+    const assignedAffiliation = rawFamilyLinks.includes("Assi")
+      ? "Assi"
+      : rawFamilyLinks.includes("Vi")
+      ? "Vidjidji"
+      : ["Hounvi", "Assi", "Vidjidji", "Tete"].includes(requestedAff)
       ? requestedAff
       : isTempleEligible
       ? "Tete"
       : "Hounvi";
+    const finalTempleId = createdTempleId || (!isTempleEligible ? parentHead?.temple_id || null : null);
     const passwordHash = hashPassword(password);
+
+    await queryNeon(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS family_links JSONB DEFAULT '[]'::jsonb`).catch(() => {});
 
     const inserted = await queryNeon(
       `INSERT INTO utilisateurs
-        (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, grade_id, sexe, maitre_id, pere_direct_id, statut_validation, geolocalisation_adresse, wallet_solde_fcfa)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'mantinkpon-o', $8, $9, $10, $11, $12, $12, 'valide', $13, 0)
+        (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, grade_id, family_links, sexe, maitre_id, pere_direct_id, statut_validation, geolocalisation_adresse, wallet_solde_fcfa)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $14, 'valide', $15, 0)
        RETURNING id`,
       [
         nom,
@@ -398,11 +430,13 @@ export async function POST(request: Request) {
         passwordHash,
         assignedRole,
         assignedTypeCompte,
-        createdTempleId,
+        effectiveLigneeId,
+        finalTempleId,
         assignedAffiliation,
         gradeId,
+        JSON.stringify(rawFamilyLinks),
         sexe,
-        session.id,
+        effectiveParentId,
         adresseComplete || "Bénin",
       ]
     );
@@ -411,8 +445,8 @@ export async function POST(request: Request) {
       {
         success: true,
         id: inserted.rows[0]?.id,
-        templeId: createdTempleId,
-        message: `La sous-branche « ${prenom} ${nom} » a été créée et validée sous votre autorité.`,
+        templeId: finalTempleId,
+        message: `La sous-branche « ${prenom} ${nom} » a été créée et validée directement sous ${parentHeadName}.`,
       },
       { status: 201 }
     );
