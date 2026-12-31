@@ -29,6 +29,7 @@ import {
   Search,
   BadgeCheck,
   Plus,
+  Trash2,
   ArrowUp,
   Grid3X3,
   MessageSquare,
@@ -146,6 +147,22 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
     temple?: string;
   } | null>(null);
   const [profileTab, setProfileTab] = useState<"videos" | "favoris" | "likes">("videos");
+
+  const handleDeleteVideo = async (videoId: string) => {
+    if (!confirm("Supprimer définitivement cette vidéo de Tognon et Togoun ?")) return;
+    try {
+      const res = await fetch(`/api/posts?id=${encodeURIComponent(videoId)}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Impossible de supprimer cette vidéo.");
+        return;
+      }
+      setItems((prev) => prev.filter((it) => it.id !== videoId));
+      showToast("Vidéo supprimée.");
+    } catch {
+      showToast("Erreur réseau lors de la suppression.");
+    }
+  };
 
   const openCreatorProfile = (item: TognonItem) => {
     setProfileAuthor({
@@ -1365,6 +1382,21 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       </div>
                       <span className="text-xs font-bold text-slate-300">{item.sharesCount}</span>
                     </button>
+
+                    {currentUser &&
+                      item.authorNom.toLowerCase().includes(`${currentUser.prenom} ${currentUser.nom}`.trim().toLowerCase()) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteVideo(item.id)}
+                          className="flex flex-col items-center gap-1 cursor-pointer group"
+                          title="Supprimer ma vidéo"
+                        >
+                          <div className="w-12 h-12 rounded-full bg-slate-900 border border-blue-500/40 group-hover:bg-blue-600 flex items-center justify-center text-white transition-colors">
+                            <Trash2 className="w-5 h-5" />
+                          </div>
+                          <span className="text-[10px] font-bold text-slate-300">Supprimer</span>
+                        </button>
+                      )}
 
                     <div className="w-11 h-11 rounded-full bg-slate-900 border-2 border-slate-700 flex items-center justify-center text-blue-400 mt-1">
                       <Music className="w-5 h-5" />

@@ -293,3 +293,47 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true });
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    if (!verifySameOrigin(request)) {
+      return NextResponse.json({ success: false, error: "Origine non autorisée." }, { status: 403 });
+    }
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Connexion requise." }, { status: 401 });
+    }
+    if (!isDatabaseConfigured) {
+      return NextResponse.json({ success: false, error: "Base de données indisponible." }, { status: 503 });
+    }
+
+    await ensurePostsTable();
+    const { searchParams } = new URL(request.url);
+    const id = String(searchParams.get("id") || "").trim();
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Identifiant de publication manquant." }, { status: 400 });
+    }
+
+    const ownerRes = await queryNeon(
+      `SELECT author_id FROM togoun_posts WHERE id::text = $1 LIMIT 1`,
+      [id]
+    );
+    const row = ownerRes.rows?.[0];
+    if (!row) {
+      return NextResponse.json({ success: false, error: "Publication introuvable." }, { status: 404 });
+    }
+
+    if (String(row.author_id) !== String(session.id) && session.role !== "master_admin") {
+      return NextResponse.json(
+        { success: false, error: "Vous ne pouvez supprimer que vos propres publications." },
+        { status: 403 }
+      );
+    }
+
+    await queryNeon(`DELETE FROM togoun_posts WHERE id::text = $1`, [id]);
+    return NextResponse.json({ success: true, deletedId: id });
+  } catch (error: any) {
+    console.error("Erreur DELETE /api/posts:", error?.message || error);
+    return NextResponse.json({ success: false, error: "Impossible de supprimer cette publication." }, { status: 500 });
+  }
+}

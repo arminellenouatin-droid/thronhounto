@@ -24,6 +24,12 @@ import {
   GRADES_FEMMES,
 } from "@/lib/data";
 import { resolveUserPhoto } from "@/lib/avatar";
+import {
+  getMaleGradeRank,
+  getSpouseTitleForHead,
+  isSpouseNode,
+  MALE_GRADES_ORDERED,
+} from "@/lib/gradesHierarchy";
 
 interface GenealogyUserContext {
   id?: string;
@@ -610,7 +616,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
             </div>
           </button>
 
-          {/* CARROUSEL AUTOMATIQUE DES TITRES & NOMBRES DES BRANCHES EN DESSOUS */}
+          {/* CARROUSEL AUTOMATIQUE DES TITRES CUMULATIFS & NOMBRES DES BRANCHES EN DESSOUS */}
           {(() => {
             const allDescendants: SpiritualNode[] = [];
             const walk = (n: SpiritualNode) => {
@@ -621,23 +627,57 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
             };
             walk(activeNode);
 
-            const groupMap = new Map<string, SpiritualNode[]>();
-            for (const d of allDescendants) {
-              const label = (d.grade || "Fidèles").trim() || "Fidèles";
-              const list = groupMap.get(label) || [];
-              list.push(d);
-              groupMap.set(label, list);
-            }
-
             const titleGroups: { title: string; count: number; nodes: SpiritualNode[] }[] = [];
+
+            // 1. Tout grade inscrit sous une tête est avant tout « Hounvi » (fidèle) de cette tête et de ses parrains
             if (allDescendants.length > 0) {
               titleGroups.push({
-                title: allDescendants.length > 1 ? "Fidèles" : "Fidèle",
+                title: allDescendants.length > 1 ? "Hounvi (Fidèles)" : "Hounvi (Fidèle)",
                 count: allDescendants.length,
                 nodes: allDescendants,
               });
             }
-            groupMap.forEach((nodes, title) => {
+
+            // 2. Épouses (Hounnonsi / Hounnongansi / Togbési / Assi) : UNIQUEMENT les épouses DIRECTES de cette tête (jamais remontées aux parrains!)
+            const directSpouses = (activeNode.children || []).filter((c) => isSpouseNode(c));
+            if (directSpouses.length > 0) {
+              const spouseTitle = getSpouseTitleForHead(activeNode.grade);
+              titleGroups.push({
+                title: spouseTitle,
+                count: directSpouses.length,
+                nodes: directSpouses,
+              });
+            }
+
+            // 3. Grades masculins cumulatifs (Hounnon = Hounnon + Hounnongan + Hounnongangan + ... ; Hounnongan = Hounnongan + Hounnongangan + ...)
+            const nonSpouseDescendants = allDescendants.filter((d) => !isSpouseNode(d));
+            const maleTempleTiers = MALE_GRADES_ORDERED.filter((g) => g.rank >= 5);
+            for (const tier of maleTempleTiers) {
+              const matching = nonSpouseDescendants.filter(
+                (d) => d.sexe !== "femme" && getMaleGradeRank(d.grade) >= tier.rank
+              );
+              if (matching.length > 0) {
+                titleGroups.push({
+                  title: matching.length > 1 ? `${tier.label}s` : tier.label,
+                  count: matching.length,
+                  nodes: matching,
+                });
+              }
+            }
+
+            // 4. Grades inférieurs (< Hounnon : Atinkindouvi, Kpindjigan, Hounondalidji) et grades féminins (Tassinon, Confonon, Gbéfa)
+            const otherMap = new Map<string, SpiritualNode[]>();
+            for (const d of nonSpouseDescendants) {
+              if (d.sexe === "femme" || getMaleGradeRank(d.grade) < 5) {
+                const lbl = (d.grade || "").trim();
+                if (lbl && lbl.toLowerCase() !== "hounvi") {
+                  const arr = otherMap.get(lbl) || [];
+                  arr.push(d);
+                  otherMap.set(lbl, arr);
+                }
+              }
+            }
+            otherMap.forEach((nodes, title) => {
               titleGroups.push({ title, count: nodes.length, nodes });
             });
 

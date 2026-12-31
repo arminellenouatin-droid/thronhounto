@@ -1,30 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   X,
   Phone,
   Mail,
-  UserCheck,
   CheckCircle2,
-  MapPin,
   ShieldAlert,
-  Sparkles,
-  Users,
-  Clock,
   ArrowRight,
   ArrowLeft,
   Crown,
-  HeartHandshake,
+  Users,
   Compass,
+  Building2,
+  GitBranch,
 } from "lucide-react";
+import { COURANTS_OFFICIELS, LIGNEE_MANTINKPON_O, TEMPLES_OFFICIELS } from "@/lib/data";
 import {
-  COURANTS_OFFICIELS,
-  GRADES_HOMMES,
-  GRADES_FEMMES,
-  LIGNEE_MANTINKPON_O,
-  TEMPLES_OFFICIELS,
-} from "@/lib/data";
+  FAMILY_LINKS,
+  FEMALE_GRADES_ORDERED,
+  getAllowedMaleGradesUnderHead,
+  getMaleGradeRank,
+} from "@/lib/gradesHierarchy";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { GoogleLoginButton } from "./GoogleOneTapAndPush";
 
@@ -35,7 +32,25 @@ interface RegistrationModalProps {
   onSwitchToLogin?: () => void;
 }
 
-export type RegistrationType = "agbilinon" | "hounvi" | "chef_lignee";
+export type RegistrationType = "membre" | "chef" | "visiteur";
+
+interface LiveTempleItem {
+  id: string;
+  nom: string;
+  courantId: string;
+  ligneeNom: string;
+  responsableNom: string;
+  responsableUserId?: string;
+  responsableGrade: string;
+  commune?: string;
+}
+
+interface LiveHeadItem {
+  id: string;
+  nomComplet: string;
+  grade: string;
+  lignee: string;
+}
 
 export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   isOpen,
@@ -43,31 +58,29 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   onSuccess,
   onSwitchToLogin,
 }) => {
-  // Profil choisi : null (écran de choix), "agbilinon", "hounvi", "chef_lignee"
   const [profileType, setProfileType] = useState<RegistrationType | null>(null);
-
-  // Étape interne (si plusieurs étapes pour Hounvi ou Chef)
   const [step, setStep] = useState<number>(1);
 
-  // Champs d'identification de base
-  const [nom, setNom] = useState("");
-  const [prenom, setPrenom] = useState("");
+  // Données live chargées depuis Neon (/api/temples et /api/genealogy)
+  const [liveTemples, setLiveTemples] = useState<LiveTempleItem[]>([]);
+  const [liveHeads, setLiveHeads] = useState<LiveHeadItem[]>([]);
+
+  // Étape 2 Membre : Courant -> Lignée -> Temple -> Genre
+  const [selectedCourantId, setSelectedCourantId] = useState<string>(COURANTS_OFFICIELS[0].id);
+  const [selectedLignee, setSelectedLignee] = useState<string>(LIGNEE_MANTINKPON_O.nom);
+  const [selectedTempleId, setSelectedTempleId] = useState<string>("");
   const [sexe, setSexe] = useState<"homme" | "femme">("homme");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("+229 ");
-  const [password, setPassword] = useState("");
 
-  // Pour Hounvi (Membre de lignée)
-  const [selectedCourant, setSelectedCourant] = useState(COURANTS_OFFICIELS[0].id);
-  const [selectedLignee, setSelectedLignee] = useState(LIGNEE_MANTINKPON_O.nom);
-  const [selectedTete, setSelectedTete] = useState("Hounnongangan Atchèdédji");
-  const [selectedTempleId, setSelectedTempleId] = useState(TEMPLES_OFFICIELS[1].id);
-  const [affiliation, setAffiliation] = useState<"Hounvi" | "Assi" | "Vidjidji">("Hounvi");
-  const [selectedGrade, setSelectedGrade] = useState("Atinkindouvi");
-  const [roleCommunaute, setRoleCommunaute] = useState("");
-  const [positionPersonnelle, setPositionPersonnelle] = useState("Membre régulier du temple");
+  // Étape 3 Membre : Grade (plafonné au grade de la tête) + Liens de famille (cases à cocher)
+  const [selectedGradeId, setSelectedGradeId] = useState<string>("h_hounvi");
+  const [selectedFamilyLinks, setSelectedFamilyLinks] = useState<string[]>([]);
 
-  // Localisation structurée du temple (Chef de Lignée / Temple)
+  // Parcours Chef de lignée / temple
+  const [chefChoice, setChefChoice] = useState<"lignee" | "temple" | null>(null);
+  const [nomLigneeCreee, setNomLigneeCreee] = useState("");
+  const [nomSiegeAncestral, setNomSiegeAncestral] = useState("");
+  const [selectedParentHeadId, setSelectedParentHeadId] = useState<string>("");
+  const [nomTemplePrincipal, setNomTemplePrincipal] = useState("");
   const [templePays, setTemplePays] = useState("Bénin");
   const [templeDepartement, setTempleDepartement] = useState("Zou");
   const [templeCommune, setTempleCommune] = useState("Abomey");
@@ -75,193 +88,251 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [templeQuartier, setTempleQuartier] = useState("");
   const [templeLienLocalisation, setTempleLienLocalisation] = useState("");
 
-  // Branches disponibles et temples dynamiques selon la branche choisie
-  const availableBranches = Array.from(new Set(TEMPLES_OFFICIELS.map((t) => t.responsableNom)));
-  const branchTemples = TEMPLES_OFFICIELS.filter((t) => t.responsableNom === selectedTete);
-  const activeTemple =
-    branchTemples.find((t) => t.id === selectedTempleId) || branchTemples[0] || TEMPLES_OFFICIELS[0];
+  // Coordonnées de base
+  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("+229 ");
+  const [password, setPassword] = useState("");
 
-  const handleBranchChange = (branchName: string) => {
-    setSelectedTete(branchName);
-    const matching = TEMPLES_OFFICIELS.filter((t) => t.responsableNom === branchName);
-    if (matching[0]) {
-      setSelectedTempleId(matching[0].id);
-    }
-  };
-
-  // Pour Chef de Lignée
-  const [chefStatut, setChefStatut] = useState<"fondateur" | "heritier">("heritier");
-  const [ancetreFondateur, setAncetreFondateur] = useState("Feu Mantinkpon ò Adjikanmahoutokounon MONSIA");
-  const [nomLigneeCreee, setNomLigneeCreee] = useState("");
-  const [nomSiegeAncestral, setNomSiegeAncestral] = useState("");
-  const [nomTemplePrincipal, setNomTemplePrincipal] = useState("");
-
-  // Écran de fin & état réseau
-  const [isCompleted, setIsCompleted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [isCompleted, setIsCompleted] = useState(false);
   const [registeredUser, setRegisteredUser] = useState<any>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch("/api/temples", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.temples) && data.temples.length > 0) {
+          const mapped: LiveTempleItem[] = data.temples.map((t: any) => ({
+            id: String(t.id),
+            nom: t.nom || "Temple Thron",
+            courantId: t.courant_id || COURANTS_OFFICIELS[0].id,
+            ligneeNom: t.lignee_nom || LIGNEE_MANTINKPON_O.nom,
+            responsableNom: t.responsable_nom || "Tête de Temple",
+            responsableUserId: t.responsable_user_id ? String(t.responsable_user_id) : undefined,
+            responsableGrade: t.grade_responsable || "Hounnon",
+            commune: t.commune || "",
+          }));
+          setLiveTemples(mapped);
+          if (!selectedTempleId && mapped[0]) setSelectedTempleId(mapped[0].id);
+        } else {
+          const fallback: LiveTempleItem[] = TEMPLES_OFFICIELS.map((t) => ({
+            id: t.id,
+            nom: t.nom,
+            courantId: COURANTS_OFFICIELS[0].id,
+            ligneeNom: LIGNEE_MANTINKPON_O.nom,
+            responsableNom: t.responsableNom,
+            responsableGrade: (t as any).gradeResponsable || (t as any).grade || "Hounnon",
+            commune: t.commune,
+          }));
+          setLiveTemples(fallback);
+          if (!selectedTempleId && fallback[0]) setSelectedTempleId(fallback[0].id);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/genealogy", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.nodes)) {
+          const eligibleHeads: LiveHeadItem[] = data.nodes
+            .filter((n: any) => getMaleGradeRank(n.grade || n.gradeId || "") >= 5)
+            .map((n: any) => ({
+              id: String(n.id),
+              nomComplet: n.nomComplet || `${n.prenom} ${n.nom}`,
+              grade: n.grade || "Hounnon",
+              lignee: n.lignee || LIGNEE_MANTINKPON_O.nom,
+            }));
+          setLiveHeads(eligibleHeads);
+          if (!selectedParentHeadId && eligibleHeads[0]) {
+            setSelectedParentHeadId(eligibleHeads[0].id);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
+
+  // Cascade dynamique : Courant -> Lignées -> Temples
+  const ligneesForCourant = useMemo(() => {
+    const set = new Set<string>();
+    liveTemples
+      .filter((t) => !t.courantId || t.courantId === selectedCourantId || selectedCourantId === COURANTS_OFFICIELS[0].id)
+      .forEach((t) => set.add(t.ligneeNom));
+    if (set.size === 0 && selectedCourantId === COURANTS_OFFICIELS[0].id) {
+      set.add(LIGNEE_MANTINKPON_O.nom);
+    }
+    return Array.from(set);
+  }, [liveTemples, selectedCourantId]);
+
+  const templesForLignee = useMemo(() => {
+    return liveTemples.filter(
+      (t) =>
+        (!selectedLignee || t.ligneeNom === selectedLignee) &&
+        (!t.courantId || t.courantId === selectedCourantId || selectedCourantId === COURANTS_OFFICIELS[0].id)
+    );
+  }, [liveTemples, selectedLignee, selectedCourantId]);
+
+  const activeTemple = useMemo(
+    () => templesForLignee.find((t) => t.id === selectedTempleId) || templesForLignee[0] || null,
+    [templesForLignee, selectedTempleId]
+  );
+
+  // Liste des grades autorisés selon Genre ET plafonnée au grade de la tête du temple choisi
+  const availableGrades = useMemo(() => {
+    if (sexe === "femme") return FEMALE_GRADES_ORDERED;
+    return getAllowedMaleGradesUnderHead(activeTemple?.responsableGrade || "Togbé");
+  }, [sexe, activeTemple?.responsableGrade]);
+
+  useEffect(() => {
+    if (availableGrades.length > 0 && !availableGrades.some((g) => g.id === selectedGradeId)) {
+      setSelectedGradeId(availableGrades[0].id);
+    }
+  }, [availableGrades, selectedGradeId]);
 
   if (!isOpen) return null;
 
   const resetAll = () => {
     setProfileType(null);
+    setChefChoice(null);
     setStep(1);
-    setIsCompleted(false);
     setErrorMsg("");
+    setIsCompleted(false);
     setRegisteredUser(null);
     setPassword("");
+    setSelectedFamilyLinks([]);
   };
 
-  const submitRegistrationToServer = async (payload: Record<string, any>) => {
+  const toggleFamilyLink = (linkId: string) => {
+    setSelectedFamilyLinks((prev) =>
+      prev.includes(linkId) ? prev.filter((x) => x !== linkId) : [...prev, linkId]
+    );
+  };
+
+  const submitRegistration = async (payload: Record<string, any>) => {
     setErrorMsg("");
+    if (!prenom.trim() || !nom.trim()) {
+      setErrorMsg("Veuillez renseigner votre prénom et votre nom.");
+      return;
+    }
     if (!password || password.length < 8) {
       setErrorMsg("Le mot de passe doit contenir au moins 8 caractères.");
-      return null;
+      return;
     }
-
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/auth/register", {
+      const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, password }),
+        body: JSON.stringify({
+          prenom: prenom.trim(),
+          nom: nom.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          password,
+          sexe,
+          ...payload,
+        }),
       });
-      const data = await response.json();
-      if (!response.ok || !data.success || !data.user) {
-        setErrorMsg(data.error || "Impossible de créer le compte.");
-        return null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.user) {
+        setErrorMsg(data?.error || "Impossible de créer le compte.");
+        return;
       }
-      return data.user;
+      if (payload.accountType === "visiteur") {
+        onSuccess(data.user);
+        onClose();
+        resetAll();
+      } else {
+        setRegisteredUser(data.user);
+        setIsCompleted(true);
+      }
     } catch {
       setErrorMsg("Erreur de connexion au serveur d'inscription.");
-      return null;
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleFinishAgbilinon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const user = await submitRegistrationToServer({
-      nom,
-      prenom,
-      sexe,
-      email,
-      phone,
-      accountType: "visiteur",
-      grade: "Agbilinon",
-      affiliation: "Non-affilié",
-      lignee: "Aucune",
-    });
-    if (user) {
-      onSuccess(user);
-      onClose();
-      resetAll();
-    }
-  };
-
-  const handleFinishHounvi = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const user = await submitRegistrationToServer({
-      nom,
-      prenom,
-      sexe,
-      email,
-      phone,
-      accountType: "membre_lignee",
-      grade: affiliation === "Hounvi" ? selectedGrade : affiliation,
-      affiliation,
-      lignee: selectedLignee,
-      courant: COURANTS_OFFICIELS.find((c) => c.id === selectedCourant)?.nom || "Thron Kpéto Déka Alafia",
-      templeId: activeTemple?.id,
-      templeNom: activeTemple?.nom,
-      brancheResponsable: selectedTete,
-    });
-    if (user) {
-      setRegisteredUser(user);
-      setIsCompleted(true);
-    }
-  };
-
-  const handleFinishChef = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const user = await submitRegistrationToServer({
-      nom,
-      prenom,
-      sexe,
-      email,
-      phone,
-      accountType: "chef_lignee",
-      grade: "Togbegan daho",
-      affiliation: "Tete",
-      lignee: nomLigneeCreee || "Nouvelle Lignée",
-      templeNom: nomSiegeAncestral || nomTemplePrincipal || "Temple Principal",
-      templePays,
-      templeDepartement,
-      templeCommune,
-      templeArrondissement,
-      templeQuartier,
-      templeLienLocalisation,
-    });
-    if (user) {
-      setRegisteredUser(user);
-      setIsCompleted(true);
-    }
-  };
-
-  const finalizeRegistration = () => {
-    if (registeredUser) {
-      onSuccess(registeredUser);
-    }
-    onClose();
-    resetAll();
-  };
-
-  const gradesList = sexe === "homme" ? GRADES_HOMMES : GRADES_FEMMES;
+  const activeCourantLabel =
+    COURANTS_OFFICIELS.find((c) => c.id === selectedCourantId)?.nom || COURANTS_OFFICIELS[0].nom;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
       <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-blue-500/25 p-6 sm:p-8 my-8 animate-in fade-in zoom-in-95 duration-200">
-        {/* BOUTON FERMER */}
         <button
+          type="button"
           onClick={() => {
             onClose();
             resetAll();
           }}
-          className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           aria-label="Fermer"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* LOGO */}
-        <div className="text-center mb-4">
-          <h3 className="font-serif text-xl sm:text-2xl font-black text-thron-navy">
+        {/* EN-TÊTE */}
+        <div className="text-center mb-5">
+          <h3 className="font-serif text-xl sm:text-2xl font-black text-[#0A1628]">
             Inscription à THRON HOUNTO
           </h3>
-          <p className="text-sm text-slate-600 mt-1">
-            Choisissez votre profil en un geste pour créer votre compte
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            {isCompleted
+              ? "Votre compte a été enregistré"
+              : profileType === null
+              ? "Choisissez votre profil pour démarrer étape par étape"
+              : profileType === "membre"
+              ? `Membre de lignée / temple — Étape ${step} sur 3`
+              : profileType === "chef"
+              ? `Chef de lignée / temple — Étape ${step} sur 3`
+              : "Inscription rapide Visiteur (Agbilinon)"}
           </p>
           <div className="mt-2.5 flex justify-center">
             <VoiceGuideButton
               label="Écouter l'aide"
-              text="Bienvenue sur THRON HOUNTO. Choisissez votre situation : le premier bouton si vous êtes visiteur non initié, le deuxième si vous êtes membre initié Hounvi, ou le troisième si vous êtes Chef de lignée."
+              text="Bienvenue sur THRON HOUNTO. Choisissez Membre de lignée ou temple pour vous rattacher à votre communauté étape par étape, ou Chef de lignée et temple pour créer votre propre lignée ou temple."
             />
           </div>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-700 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-800 text-xs flex items-center gap-2 font-semibold">
             <ShieldAlert className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* ============================================================== */}
-        {/* ÉCRAN 0 : SÉLECTION DES 3 POSSIBILITÉS D'INSCRIPTION            */}
-        {/* ============================================================== */}
-        {profileType === null && (
+        {/* ÉCRAN DE CONFIRMATION FINALE */}
+        {isCompleted ? (
+          <div className="text-center space-y-4 py-4">
+            <div className="w-16 h-16 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <h4 className="font-serif text-lg font-black text-[#0A1628]">
+              Demande transmise avec succès !
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
+              Votre compte est créé et votre demande de rattachement a été envoyée à la tête concernée pour validation officielle sur l&apos;arbre généalogique.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (registeredUser) onSuccess(registeredUser);
+                onClose();
+                resetAll();
+              }}
+              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer"
+            >
+              Accéder à mon espace THRON HOUNTO
+            </button>
+          </div>
+        ) : profileType === null ? (
+          /* ================================================================ */
+          /* ÉTAPE 1 : CHOIX PRINCIPAL (MEMBRE vs CHEF DE LIGNÉE / TEMPLE)    */
+          /* ================================================================ */
           <div className="space-y-4">
             <GoogleLoginButton
               text="signup_with"
@@ -273,365 +344,102 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
               onError={setErrorMsg}
             />
 
-            <p className="text-xs text-slate-600 text-center font-medium">
-              Veuillez choisir votre situation d'inscription dans la tradition Thron :
-            </p>
-
             <div className="grid gap-3">
-              {/* OPTION 1 : AGBILINON */}
               <button
                 type="button"
-                onClick={() => setProfileType("agbilinon")}
-                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-thron-blue bg-white hover:bg-blue-50/50 text-left transition-all group flex items-start gap-4 shadow-sm"
+                onClick={() => {
+                  setProfileType("membre");
+                  setStep(1);
+                }}
+                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/50 text-left transition-all flex items-start gap-4 cursor-pointer shadow-sm"
               >
-                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-thron-blue flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                  <Compass className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0">
+                  <Users className="w-6 h-6" />
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-sm text-thron-navy group-hover:text-thron-blue">
-                      S'inscrire comme Non Initié (« Agbilinon »)
-                    </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      Visiteur
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Processus simple et direct. Accédez à toutes les publications et cérémonies publiques. Un compte <strong>Agbilinon</strong> peut devenir <strong>Hounvi</strong> après son initiation.
-                  </p>
-                </div>
-              </button>
-
-              {/* OPTION 2 : HOUNVI */}
-              <button
-                type="button"
-                onClick={() => setProfileType("hounvi")}
-                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500/30 bg-white hover:bg-blue-50/70/40 text-left transition-all group flex items-start gap-4 shadow-sm"
-              >
-                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                  <HeartHandshake className="w-6 h-6" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-sm text-thron-navy group-hover:text-blue-800">
-                      S'inscrire en tant que « Hounvi » (Initié / Membre)
-                    </h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-sm text-[#0A1628]">Membre de lignée / temple</h4>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
                       Affiliation
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Rattachez-vous à votre lignée ou tête de branche (Hounvi, Assi ou Vidjidji). Votre Maître spirituel validera votre demande pour activer tous vos droits spirituels.
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                    Inscrivez-vous étape par étape sous une tête (Courant → Lignée → Temple → Genre → Grade &amp; Lien de famille).
                   </p>
                 </div>
               </button>
 
-              {/* OPTION 3 : CHEF DE LIGNÉE */}
               <button
                 type="button"
-                onClick={() => setProfileType("chef_lignee")}
-                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-left transition-all group flex items-start gap-4 shadow-sm"
+                onClick={() => {
+                  setProfileType("chef");
+                  setStep(1);
+                }}
+                className="p-4 rounded-2xl border-2 border-slate-200 hover:border-[#0A1628] bg-white hover:bg-slate-50 text-left transition-all flex items-start gap-4 cursor-pointer shadow-sm"
               >
-                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-2xl bg-[#0A1628] text-blue-400 flex items-center justify-center flex-shrink-0">
                   <Crown className="w-6 h-6" />
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-sm text-thron-navy group-hover:text-blue-700">
-                      S'inscrire comme Chef de Lignée (Fondateur / Héritier)
-                    </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
-                      Trône & Siège
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-sm text-[#0A1628]">Chef de lignée / temple</h4>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0A1628] text-white">
+                      Hounnon+
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Créez votre propre lignée sur le SaaS, gérez votre arbre généalogique ascendant et descendant, et administrez vos temples rattachés.
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                    Créez votre propre lignée ou votre temple (à partir du grade Hounnon), gérez votre arbre et votre communauté.
                   </p>
                 </div>
               </button>
             </div>
 
-            {/* BASCULE VERS CONNEXION */}
-            {onSwitchToLogin && (
-              <div className="pt-4 border-t border-slate-100 text-center">
-                <p className="text-xs text-slate-600">
-                  Vous avez déjà un compte ?{" "}
+            <div className="pt-2 flex flex-col items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileType("visiteur");
+                  setStep(1);
+                }}
+                className="text-slate-600 hover:text-blue-700 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Compass className="w-3.5 h-3.5 text-blue-600" />
+                <span>S&apos;inscrire simplement comme Visiteur (Agbilinon)</span>
+              </button>
+
+              {onSwitchToLogin && (
+                <p className="text-slate-500">
+                  Déjà inscrit ?{" "}
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
                       onSwitchToLogin();
                     }}
-                    className="font-bold text-thron-blue hover:text-thron-navy underline"
+                    className="font-bold text-blue-600 hover:underline cursor-pointer"
                   >
                     Se connecter
                   </button>
                 </p>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* PARCOURS 1 : AGBILINON (NON INITIÉ / VISITEUR)                 */}
-        {/* ============================================================== */}
-        {profileType === "agbilinon" && (
-          <form onSubmit={handleFinishAgbilinon} className="space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <button
-                type="button"
-                onClick={() => setProfileType(null)}
-                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Retour
-              </button>
-              <span className="text-xs font-bold text-thron-blue bg-blue-50 px-2.5 py-0.5 rounded-full">
-                Compte Agbilinon (Visiteur)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nom de famille
-                </label>
-                <input
-                  type="text"
-                  value={nom}
-                  onChange={(e) => setNom(e.target.value)}
-                  placeholder="Ex: DOSSOU"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-thron-blue/30"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Prénom(s)
-                </label>
-                <input
-                  type="text"
-                  value={prenom}
-                  onChange={(e) => setPrenom(e.target.value)}
-                  placeholder="Ex: Michel"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-thron-blue/30"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Sexe</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSexe("homme")}
-                  className={`py-2 text-xs font-bold rounded-xl border transition-all ${
-                    sexe === "homme"
-                      ? "border-thron-blue bg-blue-50 text-thron-blue"
-                      : "border-slate-200 bg-white text-slate-600"
-                  }`}
-                >
-                  Homme
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSexe("femme")}
-                  className={`py-2 text-xs font-bold rounded-xl border transition-all ${
-                    sexe === "femme"
-                      ? "border-thron-blue bg-blue-50 text-thron-blue"
-                      : "border-slate-200 bg-white text-slate-600"
-                  }`}
-                >
-                  Femme
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Adresse email
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nom@exemple.com"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-thron-blue/30"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Numéro de téléphone
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+229 97 00 00 00"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-thron-blue/30"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mot de passe
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Au moins 8 caractères"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-thron-blue/30"
-                required
-              />
-            </div>
-
-            <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200 text-[11px] text-blue-800">
-              💡 <strong>Note communautaire :</strong> Un compte Agbilinon vous permet de visiter le site et voir tout ce qui est public. Vous pourrez devenir Hounvi après rattachement à un Hounto.
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-thron-blue to-thron-navy text-white font-bold text-xs shadow hover:shadow-md transition-all flex items-center justify-center gap-2"
-            >
-              <span>Créer son compte Agbilinon</span>
-              <ArrowRight className="w-4 h-4 text-blue-500" />
-            </button>
-          </form>
-        )}
-
-        {/* ============================================================== */}
-        {/* PARCOURS 2 : HOUNVI (MEMBRE DE LIGNÉE / INITIÉ)                */}
-        {/* ============================================================== */}
-        {profileType === "hounvi" && !isCompleted && (
-          <form onSubmit={handleFinishHounvi} className="space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <button
-                type="button"
-                onClick={() => setProfileType(null)}
-                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Retour
-              </button>
-              <span className="text-xs font-bold text-blue-800 bg-blue-50/70 px-2.5 py-0.5 rounded-full">
-                Inscription Hounvi / Membre
-              </span>
-            </div>
-
-            {/* Étape 1 : Identité */}
+        ) : profileType === "membre" ? (
+          /* ================================================================ */
+          /* PARCOURS MEMBRE DE LIGNÉE / TEMPLE (3 ÉTAPES)                    */
+          /* ================================================================ */
+          <div className="space-y-4 text-xs">
             {step === 1 && (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nom</label>
-                    <input
-                      type="text"
-                      value={nom}
-                      onChange={(e) => setNom(e.target.value)}
-                      placeholder="Nom de famille"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Prénom</label>
-                    <input
-                      type="text"
-                      value={prenom}
-                      onChange={(e) => setPrenom(e.target.value)}
-                      placeholder="Prénom"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSexe("homme")}
-                    className={`py-2 text-xs font-bold rounded-xl border ${
-                      sexe === "homme" ? "border-blue-600 bg-blue-50/70 text-blue-800" : "border-slate-200"
-                    }`}
-                  >
-                    Homme
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSexe("femme")}
-                    className={`py-2 text-xs font-bold rounded-xl border ${
-                      sexe === "femme" ? "border-blue-600 bg-blue-50/70 text-blue-800" : "border-slate-200"
-                    }`}
-                  >
-                    Femme
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Téléphone</label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="email@..."
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                      required
-                    />
-                  </div>
-                </div>
-
+              <div className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mot de passe (min. 8 caractères)
-                  </label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Au moins 8 caractères"
-                    minLength={8}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!nom || !prenom || password.length < 8}
-                  onClick={() => setStep(2)}
-                  className="w-full py-2.5 bg-thron-navy text-white rounded-xl text-xs font-bold hover:bg-thron-blue transition-colors flex items-center justify-center gap-1"
-                >
-                  Suivant : Rattachement spirituel <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Étape 2 : Rattachement, Tête et Affiliation */}
-            {step === 2 && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Courant spirituel de Thron
-                  </label>
+                  <label className="block font-bold text-[#0A1628] mb-1">1. Choisissez votre Courant</label>
                   <select
-                    value={selectedCourant}
-                    onChange={(e) => setSelectedCourant(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium"
+                    value={selectedCourantId}
+                    onChange={(e) => {
+                      setSelectedCourantId(e.target.value);
+                      setSelectedTempleId("");
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
                   >
                     {COURANTS_OFFICIELS.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -642,407 +450,696 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Branche / Responsable spirituel (Lignée {selectedLignee})
-                  </label>
+                  <label className="block font-bold text-[#0A1628] mb-1">2. Choisissez la Lignée</label>
                   <select
-                    value={selectedTete}
-                    onChange={(e) => handleBranchChange(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-thron-navy"
+                    value={selectedLignee}
+                    onChange={(e) => {
+                      setSelectedLignee(e.target.value);
+                      setSelectedTempleId("");
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
                   >
-                    {availableBranches.map((branch) => (
-                      <option key={branch} value={branch}>
-                        {branch}
-                      </option>
-                    ))}
+                    {ligneesForCourant.length > 0 ? (
+                      ligneesForCourant.map((l) => (
+                        <option key={l} value={l}>
+                          {l}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">Aucune lignée enregistrée pour ce courant</option>
+                    )}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Temple fréquenté ({branchTemples.length > 1 ? `${branchTemples.length} temples disponibles` : "Temple de la branche"})
-                  </label>
+                  <label className="block font-bold text-[#0A1628] mb-1">3. Choisissez le Temple</label>
                   <select
                     value={activeTemple?.id || ""}
                     onChange={(e) => setSelectedTempleId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-thron-navy"
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
                   >
-                    {branchTemples.map((t) => (
+                    {templesForLignee.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.nom} — {t.commune} ({t.quartier})
+                        {t.nom} — Tête : {t.responsableNom} ({t.responsableGrade})
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Affiliation sacrée dans la généalogie
+                  <label className="block font-bold text-[#0A1628] mb-1.5">4. Votre Genre</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSexe("homme")}
+                      className={`py-2.5 rounded-xl font-bold border-2 cursor-pointer ${
+                        sexe === "homme"
+                          ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      Homme
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSexe("femme")}
+                      className={`py-2.5 rounded-xl font-bold border-2 cursor-pointer ${
+                        sexe === "femme"
+                          ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      Femme
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setProfileType(null)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Retour
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Continuer vers le Grade</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">
+                    Choisissez votre Grade ({sexe === "homme" ? "Homme" : "Femme"})
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(["Hounvi", "Assi", "Vidjidji"] as const).map((aff) => (
+                  {sexe === "homme" && activeTemple && (
+                    <p className="text-[11px] text-slate-500 mb-2">
+                      Plafonné au niveau de la tête sélectionnée ({activeTemple.responsableGrade}).
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {availableGrades.map((g) => (
                       <button
-                        key={aff}
+                        key={g.id}
                         type="button"
-                        onClick={() => setAffiliation(aff)}
-                        className={`py-2 px-2 text-xs font-bold rounded-xl border text-center transition-all ${
-                          affiliation === aff
-                            ? "border-blue-600 bg-blue-50/70 text-blue-900"
-                            : "border-slate-200 text-slate-600"
+                        onClick={() => setSelectedGradeId(g.id)}
+                        className={`px-3 py-2 rounded-xl border-2 font-bold text-left transition-all cursor-pointer ${
+                          selectedGradeId === g.id
+                            ? "border-blue-600 bg-blue-50 text-[#0A1628]"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                         }`}
                       >
-                        {aff}
+                        <span className="block text-xs">{g.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {affiliation === "Hounvi" && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Grade ou rôle communautaire
-                    </label>
-                    <select
-                      value={selectedGrade}
-                      onChange={(e) => setSelectedGrade(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                    >
-                      {gradesList.map((g) => (
-                        <option key={g.id} value={g.nom}>
-                          {g.nom}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Position personnelle / Rôle dans la communauté
+                {/* LIEN DE FAMILLE (CASES À COCHER) */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="block font-bold text-[#0A1628]">
+                    Lien de famille avec la tête (cocher si applicable)
                   </label>
-                  <input
-                    type="text"
-                    value={positionPersonnelle}
-                    onChange={(e) => setPositionPersonnelle(e.target.value)}
-                    placeholder="Ex: Trésorier du temple, Hounvi de prière..."
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    {FAMILY_LINKS.map((link) => {
+                      const checked = selectedFamilyLinks.includes(link.id);
+                      return (
+                        <label
+                          key={link.id}
+                          className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer transition-colors ${
+                            checked
+                              ? "border-blue-600 bg-blue-50 text-[#0A1628] font-bold"
+                              : "border-slate-200 bg-white text-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleFamilyLink(link.id)}
+                            className="accent-blue-600 w-4 h-4"
+                          />
+                          <span className="text-[11px]">{link.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* Localisation structurée du Temple sélectionné */}
-                {activeTemple && (
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-thron-navy flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                        Localisation du Temple sélectionné
-                      </span>
-                      {activeTemple.lienLocalisation && (
-                        <a
-                          href={activeTemple.lienLocalisation}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[11px] font-bold text-blue-600 hover:text-blue-800 underline"
-                        >
-                          Voir sur la carte
-                        </a>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                      <span><strong>Pays :</strong> {activeTemple.pays}</span>
-                      <span><strong>Département :</strong> {activeTemple.departement}</span>
-                      <span><strong>Commune :</strong> {activeTemple.commune}</span>
-                      <span><strong>Arrondissement :</strong> {activeTemple.arrondissement}</span>
-                      <span className="col-span-2"><strong>Quartier :</strong> {activeTemple.quartier}</span>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex gap-2 pt-2">
+                <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-600"
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
-                    Précédent
+                    <ArrowLeft className="w-4 h-4" /> Retour
                   </button>
                   <button
-                    type="submit"
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 text-thron-navy font-black text-xs shadow hover:opacity-95"
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    Envoyer ma demande d'affiliation
+                    <span>Continuer vers mes coordonnées</span>
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
             )}
-          </form>
-        )}
 
-        {/* ============================================================== */}
-        {/* PARCOURS 3 : CHEF DE LIGNÉE                                    */}
-        {/* ============================================================== */}
-        {profileType === "chef_lignee" && !isCompleted && (
-          <form onSubmit={handleFinishChef} className="space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <button
-                type="button"
-                onClick={() => setProfileType(null)}
-                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
+            {step === 3 && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const gradeObj = availableGrades.find((g) => g.id === selectedGradeId);
+                  submitRegistration({
+                    accountType: "membre_lignee",
+                    courant: activeCourantLabel,
+                    lignee: selectedLignee,
+                    templeId: activeTemple?.id,
+                    templeNom: activeTemple?.nom,
+                    targetHeadId: activeTemple?.responsableUserId,
+                    gradeId: selectedGradeId,
+                    grade: gradeObj?.label || "Hounvi",
+                    familyLinks: selectedFamilyLinks,
+                    affiliation: selectedFamilyLinks.includes("Assi")
+                      ? "Assi"
+                      : selectedFamilyLinks.includes("Vi")
+                      ? "Vidjidji"
+                      : "Hounvi",
+                  });
+                }}
+                className="space-y-3"
               >
-                <ArrowLeft className="w-3.5 h-3.5" /> Retour
-              </button>
-              <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">
-                Création de Lignée (Dignitaire)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nom du Dignitaire</label>
-                <input
-                  type="text"
-                  value={nom}
-                  onChange={(e) => setNom(e.target.value)}
-                  placeholder="Ex: MONSIA"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Prénom spirituel</label>
-                <input
-                  type="text"
-                  value={prenom}
-                  onChange={(e) => setPrenom(e.target.value)}
-                  placeholder="Ex: Mintoniu bo tozé"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Statut sur le siège</label>
-              <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Prénom</label>
+                    <input
+                      type="text"
+                      value={prenom}
+                      onChange={(e) => setPrenom(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Nom</label>
+                    <input
+                      type="text"
+                      value={nom}
+                      onChange={(e) => setNom(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Téléphone</label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Mot de passe (8 caractères min.)</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Retour
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                  >
+                    {isSubmitting ? "Inscription en cours..." : "Finaliser mon inscription"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        ) : profileType === "chef" ? (
+          /* ================================================================ */
+          /* PARCOURS CHEF DE LIGNÉE / TEMPLE (3 ÉTAPES)                      */
+          /* ================================================================ */
+          <div className="space-y-4 text-xs">
+            {step === 1 && (
+              <div className="space-y-3">
+                <p className="font-bold text-[#0A1628]">Que souhaitez-vous créer ?</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChefChoice("lignee");
+                      setStep(2);
+                    }}
+                    className="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/50 text-left space-y-1.5 cursor-pointer"
+                  >
+                    <GitBranch className="w-6 h-6 text-blue-600" />
+                    <h4 className="font-bold text-sm text-[#0A1628]">Créer une Lignée</h4>
+                    <p className="text-[11px] text-slate-600">
+                      Choisissez votre courant et fondez ou déclarez votre lignée principale.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChefChoice("temple");
+                      setStep(2);
+                    }}
+                    className="p-4 rounded-2xl border-2 border-slate-200 hover:border-[#0A1628] bg-white hover:bg-slate-50 text-left space-y-1.5 cursor-pointer"
+                  >
+                    <Building2 className="w-6 h-6 text-[#0A1628]" />
+                    <h4 className="font-bold text-sm text-[#0A1628]">Créer un Temple</h4>
+                    <p className="text-[11px] text-slate-600">
+                      Choisissez votre courant, lignée et la tête sous laquelle créer votre temple (grade Hounnon+).
+                    </p>
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setChefStatut("heritier")}
-                  className={`py-2 text-xs font-bold rounded-xl border ${
-                    chefStatut === "heritier" ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200"
-                  }`}
+                  onClick={() => setProfileType(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  Héritier du Trône
+                  <ArrowLeft className="w-4 h-4" /> Retour
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setChefStatut("fondateur")}
-                  className={`py-2 text-xs font-bold rounded-xl border ${
-                    chefStatut === "fondateur" ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200"
-                  }`}
-                >
-                  Fondateur de la lignée
-                </button>
-              </div>
-            </div>
-
-            {chefStatut === "heritier" && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Fondateur historique (Généalogie au-dessus de vous)
-                </label>
-                <input
-                  type="text"
-                  value={ancetreFondateur}
-                  onChange={(e) => setAncetreFondateur(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                  required
-                />
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nom de la Lignée</label>
-                <input
-                  type="text"
-                  value={nomLigneeCreee}
-                  onChange={(e) => setNomLigneeCreee(e.target.value)}
-                  placeholder="Ex: Lignée Mantinkpon ò"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nom du Temple / Siège</label>
-                <input
-                  type="text"
-                  value={nomSiegeAncestral}
-                  onChange={(e) => setNomSiegeAncestral(e.target.value)}
-                  placeholder="Ex: Temple de Sèhoun"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Localisation structurée complète du Temple */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-thron-navy flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-600" /> Localisation complète du Temple
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {step === 2 && chefChoice === "lignee" && (
+              <div className="space-y-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Pays</label>
+                  <label className="block font-bold text-[#0A1628] mb-1">1. Courant spirituel</label>
+                  <select
+                    value={selectedCourantId}
+                    onChange={(e) => setSelectedCourantId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {COURANTS_OFFICIELS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nom}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">2. Nom de votre Lignée</label>
+                  <input
+                    type="text"
+                    value={nomLigneeCreee}
+                    onChange={(e) => setNomLigneeCreee(e.target.value)}
+                    placeholder="Ex: Lignée Alafia..."
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">3. Siège ancestral / Temple principal</label>
+                  <input
+                    type="text"
+                    value={nomSiegeAncestral}
+                    onChange={(e) => setNomSiegeAncestral(e.target.value)}
+                    placeholder="Ex: Temple Central d'Abomey"
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Retour
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!nomLigneeCreee.trim()) {
+                        setErrorMsg("Veuillez renseigner le nom de votre lignée.");
+                        return;
+                      }
+                      setErrorMsg("");
+                      setStep(3);
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Continuer</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && chefChoice === "temple" && (
+              <div className="space-y-3">
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">1. Courant</label>
+                  <select
+                    value={selectedCourantId}
+                    onChange={(e) => setSelectedCourantId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {COURANTS_OFFICIELS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nom}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">2. Lignée</label>
+                  <select
+                    value={selectedLignee}
+                    onChange={(e) => setSelectedLignee(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {ligneesForCourant.map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">
+                    3. Tête sous laquelle vous créez votre temple
+                  </label>
+                  <select
+                    value={selectedParentHeadId}
+                    onChange={(e) => setSelectedParentHeadId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {liveHeads.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.nomComplet} ({h.grade})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#0A1628] mb-1">4. Nom de votre Temple</label>
+                  <input
+                    type="text"
+                    value={nomTemplePrincipal}
+                    onChange={(e) => setNomTemplePrincipal(e.target.value)}
+                    placeholder="Ex: Temple Hounnon..."
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
                     value={templePays}
                     onChange={(e) => setTemplePays(e.target.value)}
-                    placeholder="Ex: Bénin"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                    required
+                    placeholder="Pays"
+                    className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                   />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Département</label>
                   <input
                     type="text"
                     value={templeDepartement}
                     onChange={(e) => setTempleDepartement(e.target.value)}
-                    placeholder="Ex: Zou"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                    required
+                    placeholder="Département"
+                    className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                   />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Commune</label>
                   <input
                     type="text"
                     value={templeCommune}
                     onChange={(e) => setTempleCommune(e.target.value)}
-                    placeholder="Ex: Abomey"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                    required
+                    placeholder="Commune"
+                    className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                   />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Arrondissement</label>
                   <input
                     type="text"
                     value={templeArrondissement}
                     onChange={(e) => setTempleArrondissement(e.target.value)}
-                    placeholder="Ex: Djègbé"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                    placeholder="Arrondissement"
+                    className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                   />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Quartier</label>
                   <input
                     type="text"
                     value={templeQuartier}
                     onChange={(e) => setTempleQuartier(e.target.value)}
-                    placeholder="Ex: Tohizanli / Finangnon, Konkondji"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                    placeholder="Quartier"
+                    className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                  <input
+                    type="url"
+                    value={templeLienLocalisation}
+                    onChange={(e) => setTempleLienLocalisation(e.target.value)}
+                    placeholder="Lien Google Maps (optionnel)"
+                    className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                   />
                 </div>
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Retour
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!nomTemplePrincipal.trim()) {
+                        setErrorMsg("Veuillez renseigner le nom de votre temple.");
+                        return;
+                      }
+                      setErrorMsg("");
+                      setStep(3);
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Continuer</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Lien de localisation (Google Maps)</label>
-                <input
-                  type="url"
-                  value={templeLienLocalisation}
-                  onChange={(e) => setTempleLienLocalisation(e.target.value)}
-                  placeholder="https://maps.google.com/?q=..."
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
-            </div>
+            )}
 
-            <div className="grid grid-cols-2 gap-3">
+            {step === 3 && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const headObj = liveHeads.find((h) => h.id === selectedParentHeadId);
+                  submitRegistration({
+                    accountType: "chef_lignee",
+                    courant: activeCourantLabel,
+                    lignee: chefChoice === "lignee" ? nomLigneeCreee.trim() : selectedLignee,
+                    nomTemplePrincipal:
+                      chefChoice === "lignee" ? nomSiegeAncestral.trim() : nomTemplePrincipal.trim(),
+                    targetHeadId: chefChoice === "temple" ? selectedParentHeadId : undefined,
+                    targetHeadNom: chefChoice === "temple" ? headObj?.nomComplet : undefined,
+                    gradeId: chefChoice === "lignee" ? "h_togbe" : "h_hounnon",
+                    grade: chefChoice === "lignee" ? "Togbé" : "Hounnon",
+                    affiliation: "Tete",
+                    templePays,
+                    templeDepartement,
+                    templeCommune,
+                    templeArrondissement,
+                    templeQuartier,
+                    templeLienLocalisation,
+                  });
+                }}
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Prénom / Titre</label>
+                    <input
+                      type="text"
+                      value={prenom}
+                      onChange={(e) => setPrenom(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Nom</label>
+                    <input
+                      type="text"
+                      value={nom}
+                      onChange={(e) => setNom(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Téléphone</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Mot de passe (8 caractères min.)</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                    required
+                  />
+                </div>
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Retour
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                  >
+                    {isSubmitting ? "Création en cours..." : "Terminer et créer"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        ) : (
+          /* ================================================================ */
+          /* PARCOURS VISITEUR SIMPLE (AGBILINON)                             */
+          /* ================================================================ */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitRegistration({
+                accountType: "visiteur",
+                grade: "Agbilinon",
+                affiliation: "Non-affilié",
+                lignee: "Aucune",
+              });
+            }}
+            className="space-y-3 text-xs"
+          >
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Téléphone personnel</label>
+                <label className="block font-semibold text-slate-700 mb-1">Prénom</label>
                 <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  type="text"
+                  value={prenom}
+                  onChange={(e) => setPrenom(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email officiel</label>
+                <label className="block font-semibold text-slate-700 mb-1">Nom</label>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  type="text"
+                  value={nom}
+                  onChange={(e) => setNom(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
                   required
                 />
               </div>
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mot de passe sécurisé (min. 8 caractères)
-              </label>
+              <label className="block font-semibold text-slate-700 mb-1">Téléphone</label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                required
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Mot de passe (8 caractères min.)</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Au moins 8 caractères"
                 minLength={8}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
                 required
               />
             </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-2"
-            >
-              <span>Enregistrer et créer la Lignée</span>
-              <Crown className="w-4 h-4 text-blue-200" />
-            </button>
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setProfileType(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" /> Retour
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+              >
+                {isSubmitting ? "Création..." : "Créer mon compte Visiteur"}
+              </button>
+            </div>
           </form>
-        )}
-
-        {/* ============================================================== */}
-        {/* ÉCRAN DE CONFIRMATION / ATTENTE VALIDATION MAÎTRE              */}
-        {/* ============================================================== */}
-        {isCompleted && (
-          <div className="text-center py-4 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="w-16 h-16 rounded-full bg-blue-50/70 border-2 border-blue-500/30 flex items-center justify-center mx-auto text-blue-600 shadow-sacred">
-              <Clock className="w-8 h-8" />
-            </div>
-
-            <div>
-              <h4 className="font-serif font-black text-lg text-thron-navy">
-                Inscription enregistrée avec succès !
-              </h4>
-              <p className="text-xs text-slate-600 mt-2 max-w-sm mx-auto leading-relaxed">
-                Votre demande d'affiliation sous la tête de branche{" "}
-                <strong className="text-thron-navy">{selectedTete}</strong> (
-                {selectedLignee}) a été transmise.
-              </p>
-            </div>
-
-            <div className="p-3.5 bg-blue-50/70 border border-blue-300 rounded-2xl text-[11px] text-blue-900 text-left space-y-1">
-              <p className="font-bold flex items-center gap-1.5 text-[#0A1628]">
-                <ShieldAlert className="w-4 h-4 text-blue-600" /> Validation par le Maître spirituel :
-              </p>
-              <p className="text-slate-600">
-                Conformément aux règles du Thron, vous attendrez la validation qui va venir de votre Maître (celui qui coiffe la tête sous laquelle vous vous trouvez). Dès validation, vous pourrez vous connecter librement.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={finalizeRegistration}
-              className="w-full py-3 px-4 rounded-xl bg-thron-navy hover:bg-thron-blue text-white font-bold text-xs shadow transition-colors"
-            >
-              Accéder à la démonstration de l'espace
-            </button>
-          </div>
         )}
       </div>
     </div>

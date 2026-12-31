@@ -10,6 +10,14 @@ import {
   verifySameOrigin,
 } from "@/lib/auth";
 import { resolveUserPhoto } from "@/lib/avatar";
+import { dispatchSiteNotification } from "@/lib/pushDispatcher";
+import { FEMALE_GRADES_ORDERED, MALE_GRADES_ORDERED } from "@/lib/gradesHierarchy";
+
+const VALID_GRADE_IDS = new Set([
+  ...MALE_GRADES_ORDERED.map((g) => g.id),
+  ...FEMALE_GRADES_ORDERED.map((g) => g.id),
+  "f_hounonsi",
+]);
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -97,6 +105,7 @@ export async function POST(request: Request) {
 
     if (isDatabaseConfigured) {
       await ensureAuthColumns();
+      await queryNeon(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS family_links JSONB DEFAULT '[]'::jsonb`).catch(() => {});
 
       // Vérifier l'unicité email / téléphone
       const existing = await queryNeon(
@@ -110,15 +119,37 @@ export async function POST(request: Request) {
         );
       }
 
-      const dbAffiliation = ["Hounvi", "Assi", "Vidjidji", "Fondateur", "Tete"].includes(affiliationLabel)
+      const rawFamilyLinks: string[] = Array.isArray(body.familyLinks)
+        ? body.familyLinks.map((x: any) => String(x).slice(0, 40)).slice(0, 10)
+        : [];
+      const hasAssiLink = rawFamilyLinks.includes("Assi");
+      const hasViLink = rawFamilyLinks.includes("Vi");
+
+      const dbAffiliation = hasAssiLink
+        ? "Assi"
+        : hasViLink
+        ? "Vidjidji"
+        : ["Hounvi", "Assi", "Vidjidji", "Fondateur", "Tete"].includes(affiliationLabel)
         ? affiliationLabel
-        : null;
+        : serverRole === "visitor"
+        ? null
+        : "Hounvi";
+
+      const requestedGradeId = VALID_GRADE_IDS.has(String(body.gradeId || ""))
+        ? String(body.gradeId)
+        : hasAssiLink
+        ? "f_hounonsi"
+        : sexe === "femme"
+        ? "f_hounvi"
+        : "h_hounvi";
 
       const dbLigneeId = serverRole === "visitor" ? null : "mantinkpon-o";
 
-      // Résoudre le maitre_id (tête de branche) du temple sélectionné pour le flux de validation
+      // Résoudre le maitre_id (tête de branche) : soit targetHeadId explicite, soit responsable du temple sélectionné
       let resolvedMaitreId: string | null = null;
-      if (templeId && serverRole !== "visitor") {
+      if (body.targetHeadId && typeof body.targetHeadId === "string" && /^[0-9a-f-]{36}$/i.test(body.targetHeadId)) {
+        resolvedMaitreId = body.targetHeadId;
+      } else if (templeId && serverRole !== "visitor") {
         const masterRes = await queryNeon(
           `SELECT id FROM utilisateurs
            WHERE temple_id = $1 AND role IN ('lineage_admin', 'master_admin')
@@ -130,10 +161,35 @@ export async function POST(request: Request) {
         }
       }
 
+      // Si Chef de Lignée / Temple crée un nouveau temple
+      let finalTempleId: string | null = templeId;
+      if (serverRole === "lineage_admin" && body.nomTemplePrincipal) {
+        const newTId = `temple-${Date.now()}-${nom.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14)}`;
+        await queryNeon(
+          `INSERT INTO temples (id, nom, lignee_id, responsable_nom, grade_responsable, branche_parente_nom, pays, departement, commune, arrondissement, quartier, lien_localisation)
+           VALUES ($1, $2, 'mantinkpon-o', $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            newTId,
+            String(body.nomTemplePrincipal).trim().slice(0, 180),
+            `${prenom} ${nom}`,
+            requestedGradeId,
+            String(body.targetHeadNom || ligneeLabel).slice(0, 150),
+            String(body.templePays || "Bénin").slice(0, 100),
+            String(body.templeDepartement || "").slice(0, 100) || null,
+            String(body.templeCommune || "").slice(0, 100) || null,
+            String(body.templeArrondissement || "").slice(0, 100) || null,
+            String(body.templeQuartier || "").slice(0, 150) || null,
+            String(body.templeLienLocalisation || "").slice(0, 300) || null,
+          ]
+        ).catch(() => {});
+        finalTempleId = newTId;
+      }
+
       const inserted = await queryNeon(
         `INSERT INTO utilisateurs
-          (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, sexe, maitre_id, pere_direct_id, statut_validation, wallet_solde_fcfa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13, 0)
+          (nom, prenom, telephone, email, password_hash, role, type_compte, lignee_id, temple_id, affiliation, grade_id, family_links, sexe, maitre_id, pere_direct_id, statut_validation, wallet_solde_fcfa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $14, $15, 0)
          RETURNING id`,
         [
           nom,
@@ -144,8 +200,10 @@ export async function POST(request: Request) {
           serverRole,
           dbTypeCompte,
           dbLigneeId,
-          templeId,
+          finalTempleId,
           dbAffiliation,
+          serverRole === "visitor" ? null : requestedGradeId,
+          JSON.stringify(rawFamilyLinks),
           sexe,
           resolvedMaitreId,
           statutValidation,
@@ -154,6 +212,19 @@ export async function POST(request: Request) {
 
       if (inserted.rows[0]?.id) {
         createdUserId = inserted.rows[0].id;
+        if (finalTempleId && serverRole === "lineage_admin") {
+          await queryNeon(`UPDATE temples SET responsable_user_id = $1 WHERE id = $2`, [createdUserId, finalTempleId]).catch(() => {});
+        }
+        if (resolvedMaitreId) {
+          await dispatchSiteNotification({
+            targetUserId: resolvedMaitreId,
+            type: "affiliation_request",
+            title: "Nouvelle inscription en attente de validation",
+            body: `${prenom} ${nom} (${gradeLabel}) s'est inscrit(e) sous votre autorité. Ouvrez l'Arbre pour valider.`,
+            targetTab: "lignee",
+            url: "/?tab=lignee&view=tree",
+          }).catch(() => {});
+        }
       }
     }
 
