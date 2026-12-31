@@ -16,6 +16,7 @@ import { dispatchSiteNotification } from "@/lib/pushDispatcher";
 import { FEMALE_GRADES_ORDERED, MALE_GRADES_ORDERED } from "@/lib/gradesHierarchy";
 
 const VALID_GRADE_IDS = new Set([
+  "aucun",
   ...MALE_GRADES_ORDERED.map((g) => g.id),
   ...FEMALE_GRADES_ORDERED.map((g) => g.id),
   "f_hounonsi",
@@ -254,7 +255,7 @@ export async function POST(request: Request) {
             dbLigneeId,
             finalTempleId,
             dbAffiliation,
-            serverRole === "visitor" ? null : requestedGradeId,
+            serverRole === "visitor" || requestedGradeId === "aucun" ? null : requestedGradeId,
             JSON.stringify(rawFamilyLinks),
             sexe,
             resolvedMaitreId,
@@ -293,7 +294,7 @@ export async function POST(request: Request) {
             dbLigneeId,
             finalTempleId,
             dbAffiliation,
-            serverRole === "visitor" ? null : requestedGradeId,
+            serverRole === "visitor" || requestedGradeId === "aucun" ? null : requestedGradeId,
             JSON.stringify(rawFamilyLinks),
             sexe,
             resolvedMaitreId,

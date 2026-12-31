@@ -32,7 +32,15 @@ export const MALE_GRADES_ORDERED: GradeDefinition[] = [
   { id: "h_togbegan_daho", label: "Togbegan daho", rank: 12, canHaveTemple: true },
 ];
 
+export const NONE_GRADE: GradeDefinition = {
+  id: "aucun",
+  label: "Aucun",
+  rank: 0,
+  canHaveTemple: false,
+};
+
 export const FEMALE_GRADES_ORDERED: GradeDefinition[] = [
+  NONE_GRADE,
   { id: "f_hounvi", label: "Hounvi", rank: 1, canHaveTemple: false },
   { id: "f_atinkindouvi", label: "Atinkindouvi", rank: 2, canHaveTemple: false },
   { id: "f_tassinon", label: "Tassinon", rank: 3, canHaveTemple: false },
@@ -86,7 +94,7 @@ export function getMaleGradeRank(gradeOrId: string): number {
 export function getAllowedMaleGradesUnderHead(headGradeOrId?: string | null): GradeDefinition[] {
   const headRank = headGradeOrId ? getMaleGradeRank(headGradeOrId) : 9;
   const maxRank = Math.max(1, Math.min(9, headRank || 9));
-  return MALE_GRADES_ORDERED.filter((g) => g.rank <= maxRank);
+  return [NONE_GRADE, ...MALE_GRADES_ORDERED.filter((g) => g.rank <= maxRank)];
 }
 
 /**

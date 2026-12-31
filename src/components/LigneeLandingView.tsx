@@ -24,6 +24,8 @@ import {
   ExternalLink,
   Search,
   RotateCcw,
+  Filter,
+  BarChart3,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { VoiceGuideButton } from "./VoiceGuideButton";
@@ -278,6 +280,43 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
 
   // Annuaire dynamique (lignées + temples réels chargés depuis Neon /api/temples)
   const [directoryItems, setDirectoryItems] = useState<SubscribedLineage[]>(LIGNEES_ABONNEES);
+  const [showDirectoryFilters, setShowDirectoryFilters] = useState(false);
+  const [siteStats, setSiteStats] = useState<{
+    fidelesCount: number;
+    ligneesCount: number;
+    templesCount: number;
+    hounnonsCount: number;
+    postsCount: number;
+    paysCount: number;
+  }>({
+    fidelesCount: 0,
+    ligneesCount: 1,
+    templesCount: 0,
+    hounnonsCount: 0,
+    postsCount: 0,
+    paysCount: 1,
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/stats/members", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success) return;
+        setSiteStats({
+          fidelesCount: Number(data.fidelesCount ?? data.count ?? 0),
+          ligneesCount: Number(data.ligneesCount ?? 1),
+          templesCount: Number(data.templesCount ?? 0),
+          hounnonsCount: Number(data.hounnonsCount ?? 0),
+          postsCount: Number(data.postsCount ?? 0),
+          paysCount: Number(data.paysCount ?? 1),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -486,239 +525,227 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
           </div>
         </section>
 
-        {/* BARRE DE RECHERCHE & FILTRES EN HAUT (LIGNÉE, TEMPLE, COMMUNAUTÉ, VILLE, PAYS, COURANT) */}
+        {/* BARRE COMPACTE AVEC ICÔNE FILTRE (TOUS LES FILTRES RANGÉS DEDANS) */}
         <section
-          aria-label="Recherche et filtres des lignées, temples et communautés"
-          className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4"
+          aria-label="Filtres des lignées, temples et communautés"
+          className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm space-y-3"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-blue-600">
-                Annuaire Officiel Thron Hounto
-              </span>
-              <h1 className="text-xl sm:text-2xl font-black text-[#0A1628] tracking-tight">
-                Rechercher une Lignée, un Temple ou une Communauté
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-xl font-black text-[#0A1628] tracking-tight truncate">
+                Lignées, Temples &amp; Communautés
               </h1>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {filteredDirectory.length} {filteredDirectory.length > 1 ? "résultats" : "résultat"} sur {directoryItems.length} inscrits
+              </p>
             </div>
-            <VoiceGuideButton
-              label="Écouter l'aide"
-              text="Bienvenue sur l'annuaire officiel Thron Hounto. Utilisez la barre de recherche pour trouver un temple, une lignée ou une communauté, puis filtrez par type, lignée, ville, pays ou courant spirituel."
-            />
-          </div>
-
-          {/* Champ de recherche libre */}
-          <div className="relative">
-            <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={directorySearch}
-              onChange={(e) => setDirectorySearch(e.target.value)}
-              placeholder="Rechercher un temple, une lignée, une communauté, un maître, une ville ou un pays..."
-              aria-label="Rechercher un temple, une lignée, une communauté, une ville ou un pays"
-              className="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-[#0A1628] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-all"
-            />
-            {directorySearch && (
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetDirectoryFilters}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                  title="Réinitialiser les filtres"
+                  aria-label="Réinitialiser les filtres"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setDirectorySearch("")}
-                aria-label="Effacer la recherche"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-400 hover:text-[#0A1628] hover:bg-slate-200/70 transition-colors cursor-pointer"
+                onClick={() => setShowDirectoryFilters((v) => !v)}
+                aria-expanded={showDirectoryFilters}
+                aria-label="Ouvrir les filtres"
+                className={`relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                  showDirectoryFilters || hasActiveFilters
+                    ? "bg-[#0A1628] text-white border-[#0A1628]"
+                    : "bg-slate-50 hover:bg-slate-100 text-[#0A1628] border-slate-200"
+                }`}
               >
-                <X className="w-4 h-4" />
+                <Filter className="w-4 h-4" />
+                <span>Filtres</span>
+                {hasActiveFilters && (
+                  <span className="w-2 h-2 rounded-full bg-blue-400" />
+                )}
               </button>
-            )}
+            </div>
           </div>
 
-          {/* Onglets rapides par catégorie */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "tous", label: `Tout (${directoryItems.length})` },
-                { id: "lignee", label: `Lignées (${totalLignees})` },
-                { id: "temple", label: `Temples (${totalTemples})` },
-                { id: "communaute", label: `Communautés (${totalCommunautes})` },
-              ] as const
-            ).map((tab) => {
-              const active = filterEntityType === tab.id;
+          {showDirectoryFilters && (
+            <div className="pt-3 border-t border-slate-100 space-y-3 animate-in fade-in duration-150">
+              {/* Champ de recherche libre */}
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={directorySearch}
+                  onChange={(e) => setDirectorySearch(e.target.value)}
+                  placeholder="Rechercher un temple, une lignée, un maître, une ville ou un pays..."
+                  aria-label="Rechercher un temple, une lignée, une communauté, une ville ou un pays"
+                  className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0A1628] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 transition-all"
+                />
+                {directorySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setDirectorySearch("")}
+                    aria-label="Effacer la recherche"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-[#0A1628] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Onglets rapides par catégorie */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "tous", label: `Tout (${directoryItems.length})` },
+                    { id: "lignee", label: `Lignées (${totalLignees})` },
+                    { id: "temple", label: `Temples (${totalTemples})` },
+                    { id: "communaute", label: `Communautés (${totalCommunautes})` },
+                  ] as const
+                ).map((tab) => {
+                  const active = filterEntityType === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFilterEntityType(tab.id)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                        active
+                          ? "bg-[#0A1628] text-white border-[#0A1628]"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-500"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Filtres déroulants : Lignée, Ville, Pays, Courant */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div>
+                  <label htmlFor="filter-lignee" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Lignée
+                  </label>
+                  <select
+                    id="filter-lignee"
+                    value={filterLignee}
+                    onChange={(e) => setFilterLignee(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628]"
+                  >
+                    <option value="toutes">Toutes les lignées</option>
+                    {uniqueLigneess.map((lig) => (
+                      <option key={lig} value={lig}>
+                        {lig}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="filter-ville" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Ville
+                  </label>
+                  <select
+                    id="filter-ville"
+                    value={filterVille}
+                    onChange={(e) => setFilterVille(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628]"
+                  >
+                    <option value="toutes">Toutes les villes</option>
+                    {uniqueVilles.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="filter-pays" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Pays
+                  </label>
+                  <select
+                    id="filter-pays"
+                    value={filterPays}
+                    onChange={(e) => setFilterPays(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628]"
+                  >
+                    <option value="tous">Tous les pays</option>
+                    {uniquePays.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="filter-courant" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Courant Spirituel
+                  </label>
+                  <select
+                    id="filter-courant"
+                    value={filterCourant}
+                    onChange={(e) => setFilterCourant(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628]"
+                  >
+                    <option value="tous">Tous les courants</option>
+                    {uniqueCourants.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* CARROUSEL MANUEL DES STATISTIQUES RÉELLES DE LA PLATEFORME */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4 text-blue-600" /> Statistiques de la communauté
+            </h2>
+            <span className="text-[10px] font-semibold text-slate-400">Faites glisser →</span>
+          </div>
+          <div className="flex items-center gap-3 overflow-x-auto pb-2 snap-x no-scrollbar">
+            {[
+              { label: "Fidèles & Membres", value: siteStats.fidelesCount, icon: Users, sub: "Inscrits sur le site" },
+              { label: "Lignées officielles", value: Math.max(siteStats.ligneesCount, totalLignees), icon: Crown, sub: "Branches mères" },
+              { label: "Temples inscrits", value: Math.max(siteStats.templesCount, totalTemples), icon: Building2, sub: "Communautés actives" },
+              { label: "Hounnons & Dignitaires", value: siteStats.hounnonsCount, icon: ShieldCheck, sub: "Têtes spirituelles" },
+              { label: "Pays représentés", value: Math.max(siteStats.paysCount, uniquePays.length), icon: MapPin, sub: "Présence mondiale" },
+              { label: "Publications Togoun", value: siteStats.postsCount, icon: MessageSquare, sub: "Partages communautaires" },
+            ].map((stat) => {
+              const Icon = stat.icon;
               return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilterEntityType(tab.id)}
-                  className={`px-4 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                    active
-                      ? "bg-[#0A1628] text-white border-[#0A1628] shadow-sm"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-500 hover:text-blue-700"
-                  }`}
+                <div
+                  key={stat.label}
+                  className="min-w-[165px] sm:min-w-[190px] snap-start rounded-2xl bg-[#0A1628] text-white p-4 border border-slate-800 shadow-sm flex flex-col justify-between gap-2"
                 >
-                  {tab.label}
-                </button>
+                  <div className="flex items-center justify-between">
+                    <span className="w-8 h-8 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="text-xl sm:text-2xl font-black text-white">
+                      {stat.value.toLocaleString("fr-FR")}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-white leading-tight">{stat.label}</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">{stat.sub}</p>
+                  </div>
+                </div>
               );
             })}
           </div>
-
-          {/* Filtres déroulants : Lignée, Ville, Pays, Courant */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            <div>
-              <label htmlFor="filter-lignee" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Lignée
-              </label>
-              <select
-                id="filter-lignee"
-                value={filterLignee}
-                onChange={(e) => setFilterLignee(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
-              >
-                <option value="toutes">Toutes les lignées</option>
-                {uniqueLigneess.map((lig) => (
-                  <option key={lig} value={lig}>
-                    {lig}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="filter-ville" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Ville
-              </label>
-              <select
-                id="filter-ville"
-                value={filterVille}
-                onChange={(e) => setFilterVille(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
-              >
-                <option value="toutes">Toutes les villes</option>
-                {uniqueVilles.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="filter-pays" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Pays
-              </label>
-              <select
-                id="filter-pays"
-                value={filterPays}
-                onChange={(e) => setFilterPays(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
-              >
-                <option value="tous">Tous les pays</option>
-                {uniquePays.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="filter-courant" className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Courant Spirituel
-              </label>
-              <select
-                id="filter-courant"
-                value={filterCourant}
-                onChange={(e) => setFilterCourant(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#0A1628] focus:outline-none focus:bg-white focus:border-blue-600 transition-colors cursor-pointer"
-              >
-                <option value="tous">Tous les courants</option>
-                {uniqueCourants.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Compteur de résultats + bouton réinitialiser */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-600">
-              <span className="font-black text-[#0A1628]">{filteredDirectory.length}</span>{" "}
-              {filteredDirectory.length > 1 ? "résultats trouvés" : "résultat trouvé"} sur {directoryItems.length} inscrits
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetDirectoryFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-[#0A1628] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Réinitialiser les filtres
-              </button>
-            )}
-          </div>
         </section>
-
-        {/* BANDEAU COMPACT : LES 3 COURANTS SPIRITUELS (CLIQUABLES POUR FILTRER) */}
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0F1E36] to-[#0A1628] text-white p-6 sm:p-8 border border-white/10 shadow-xl">
-          <div className="absolute top-0 right-0 w-72 h-72 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="relative z-10 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 text-blue-200 border border-blue-400/30 text-[11px] font-bold uppercase tracking-widest w-fit">
-                <Sparkles className="w-3.5 h-3.5 text-blue-300" /> Les 3 Courants Spirituels Thron
-              </div>
-              <span className="text-xs text-slate-300">
-                Cliquez sur un courant pour filtrer la liste ci-dessous
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 text-left">
-              {[
-                {
-                  index: "Courant 1",
-                  nom: "Thron Kpéto Déka Alafia",
-                  desc: "Le courant originel de la paix suprême (Alafia), de la justice oraculaire et de la concorde fraternelle.",
-                },
-                {
-                  index: "Courant 2",
-                  nom: "Thron kpétové",
-                  desc: "Courant des traditions ancestrales, de la protection des familles et de l'enracinement sacré.",
-                },
-                {
-                  index: "Courant 3",
-                  nom: "Thron gokaodja kpéto déka",
-                  desc: "Branche de la pureté rituelle, de la fraternité et de l'enseignement des cantiques sacrés Zindo.",
-                },
-              ].map((courantCard) => {
-                const isSelected = filterCourant === courantCard.nom;
-                return (
-                  <button
-                    key={courantCard.nom}
-                    type="button"
-                    onClick={() =>
-                      setFilterCourant(isSelected ? "tous" : courantCard.nom)
-                    }
-                    className={`text-left p-4 rounded-2xl backdrop-blur-md border transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-blue-600/35 border-blue-300 ring-2 ring-blue-400/50"
-                        : "bg-white/10 hover:bg-white/15 border-white/15"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
-                        {courantCard.index}
-                      </span>
-                      {isSelected && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#0A1628]">
-                          Actif
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="font-bold text-base text-white">{courantCard.nom}</h2>
-                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                      {courantCard.desc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
 
         {/* LISTE COMPLÈTE DES LIGNÉES, TEMPLES ET COMMUNAUTÉS INSCRITS */}
         <div className="space-y-4">

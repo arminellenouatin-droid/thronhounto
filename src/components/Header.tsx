@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   MessageSquare,
   Bookmark,
@@ -39,6 +39,9 @@ import {
   Wrench,
   Sun,
   Moon,
+  Filter,
+  Plus,
+  X,
 } from "lucide-react";
 import {
   SUPPORTED_COUNTRIES,
@@ -137,6 +140,109 @@ export const Header: React.FC<HeaderProps> = ({
   };
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
+  const [togounFilterOpen, setTogounFilterOpen] = useState(false);
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [hideTopRowOnScroll, setHideTopRowOnScroll] = useState(false);
+  const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [statsSummary, setStatsSummary] = useState<{
+    global: {
+      membres: number;
+      lignees: number;
+      temples: number;
+      hounnons: number;
+      publications: number;
+      pays: number;
+    };
+    personal: {
+      publications: number;
+      vuesTotales: number;
+      videos: number;
+    };
+  }>({
+    global: { membres: totalMembersCount, lignees: 1, temples: 0, hounnons: 0, publications: 0, pays: 1 },
+    personal: { publications: 0, vuesTotales: 0, videos: 0 },
+  });
+
+  // Mobile Togoun : pendant le scroll, la 1re ligne d'en-tête s'efface et seule la 2e ligne reste fixe ;
+  // dès que le scroll s'arrête, les deux lignes réapparaissent.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (activeTab !== "togoun") {
+      setHideTopRowOnScroll(false);
+      return;
+    }
+    const handleScroll = () => {
+      if (window.innerWidth >= 768) {
+        setHideTopRowOnScroll(false);
+        return;
+      }
+      if (window.scrollY > 36) {
+        setHideTopRowOnScroll(true);
+      } else {
+        setHideTopRowOnScroll(false);
+      }
+      if (scrollStopTimerRef.current) clearTimeout(scrollStopTimerRef.current);
+      scrollStopTimerRef.current = setTimeout(() => {
+        setHideTopRowOnScroll(false);
+      }, 450);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (scrollStopTimerRef.current) clearTimeout(scrollStopTimerRef.current);
+    };
+  }, [activeTab]);
+
+  // Charger les statistiques globales + personnelles quand on ouvre la modale Statistiques
+  useEffect(() => {
+    if (!statsModalOpen) return;
+    Promise.all([
+      fetch("/api/stats/members", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/posts?limit=50", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([sData, pData]) => {
+      const postsList = Array.isArray(pData?.posts) ? pData.posts : [];
+      const myPosts = userName
+        ? postsList.filter((p: any) =>
+            String(p.author_nom || "").toLowerCase().includes(userName.toLowerCase())
+          )
+        : [];
+      const myViews = myPosts.reduce((acc: number, p: any) => acc + Number(p.views_count || 1), 0);
+      const myVideos = myPosts.filter((p: any) => Boolean(p.video_url)).length;
+      setStatsSummary({
+        global: {
+          membres: Number(sData?.fidelesCount ?? sData?.count ?? totalMembersCount),
+          lignees: Number(sData?.ligneesCount ?? 1),
+          temples: Number(sData?.templesCount ?? 0),
+          hounnons: Number(sData?.hounnonsCount ?? 0),
+          publications: Number(sData?.postsCount ?? postsList.length),
+          pays: Number(sData?.paysCount ?? 1),
+        },
+        personal: {
+          publications: myPosts.length,
+          vuesTotales: myViews,
+          videos: myVideos,
+        },
+      });
+    });
+  }, [statsModalOpen, totalMembersCount, userName]);
+
+  const handleQuickCreatePost = () => {
+    if (!isLoggedIn) {
+      onOpenLogin?.();
+      return;
+    }
+    if (onTogounSubTabChange) onTogounSubTabChange("fil");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      setTimeout(() => {
+        const el = document.getElementById("togoun-composer-input") as HTMLTextAreaElement | null;
+        if (el) {
+          el.focus();
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 220);
+    }
+  };
   const {
     country,
     currency,
@@ -155,8 +261,14 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-40 w-full bg-[#0A1628]/95 backdrop-blur-xl text-white shadow-card border-b border-slate-800/80">
       {/* LIGNE PRINCIPALE DE L'EN-TÊTE SOUVERAINE BLEU / BLANC / NOIR */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
-        <div className="flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2">
+        <div
+          className={`flex items-center justify-between gap-3 transition-all duration-200 ${
+            hideTopRowOnScroll
+              ? "max-h-0 opacity-0 overflow-hidden pointer-events-none py-0 md:max-h-24 md:opacity-100 md:overflow-visible md:pointer-events-auto"
+              : "max-h-24 opacity-100 py-0.5"
+          }`}
+        >
           {/* GAUCHE : TITRE OFFICIEL « THRON HOUNTO » + COMPTEUR DE LA COMMUNAUTÉ */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <div className="flex flex-col min-w-0">
@@ -173,11 +285,13 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>{formatCompactCount(totalMembersCount)}</span>
                   </span>
                 )}
-                {isLoggedIn && courantName && (
-                  <span className="hidden md:inline-block px-2 py-0.5 text-[10px] bg-blue-500/20 text-blue-300 font-semibold rounded-full border border-blue-400/30">
-                    {courantName}
-                  </span>
-                )}
+                {isLoggedIn &&
+                  courantName &&
+                  !/^(aucun|d[ée]couverte|non)/i.test(courantName.trim()) && (
+                    <span className="hidden md:inline-block px-2 py-0.5 text-[10px] bg-blue-500/20 text-blue-300 font-semibold rounded-full border border-blue-400/30">
+                      {courantName.trim().replace(/^thron\s+/i, "")}
+                    </span>
+                  )}
               </div>
 
               {/* Ligne 2 sous-titre : masquée sur mobile pour éviter la surcharge */}
@@ -499,7 +613,39 @@ export const Header: React.FC<HeaderProps> = ({
             </nav>
           )}
 
-          <div className="flex items-center gap-4 ml-auto">
+          <div className="flex items-center gap-3 ml-auto">
+          {activeTab === "togoun" && onTogounSubTabChange && (
+            <>
+              {/* Filtre Pages / Groupes / Activités (PC) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setTogounFilterOpen((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    togounSubTab === "pages" || togounSubTab === "groupes" || togounSubTab === "activites"
+                      ? "bg-blue-600/25 text-blue-300"
+                      : "text-slate-300 hover:text-white hover:bg-white/10"
+                  }`}
+                  title="Filtrer : Pages & Temples, Groupes, Activités"
+                >
+                  <Filter className="w-4 h-4" />
+                  <span>Filtres</span>
+                </button>
+              </div>
+
+              {/* Bouton + Publier (PC) */}
+              <button
+                type="button"
+                onClick={handleQuickCreatePost}
+                className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                title="Créer une publication sur Togoun"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Publier</span>
+              </button>
+            </>
+          )}
+
           {/* 1. Message Atinsa */}
           <button
             onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}
@@ -558,15 +704,15 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="sr-only">Panier</span>
           </button>
 
-          {/* 5. Analytics */}
+          {/* 5. Analytics / Statistiques globales & personnelles */}
           <button
             type="button"
-            onClick={isLoggedIn ? onOpenAnalytics : onOpenLogin}
+            onClick={() => setStatsModalOpen(true)}
             className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors btn-press cursor-pointer"
-            title={isLoggedIn ? "Statistiques & Audience de la lignée" : "Se connecter pour voir vos statistiques"}
+            title="Statistiques globales du site et personnelles"
           >
             <BarChart3 className="w-5 h-5" />
-            <span className="sr-only">Analytics</span>
+            <span className="sr-only">Statistiques</span>
           </button>
 
           {/* 6. Profil / Connexion */}
@@ -591,46 +737,76 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* 2ᵉ LIGNE D'EN-TÊTE MOBILE/TABLETTE CONTEXTUELLE (TOGOUN, THRONHI, NOUYIN, LIGNÉE) */}
+        {/* 2ᵉ LIGNE D'EN-TÊTE MOBILE/TABLETTE CONTEXTUELLE : TOGOUN (Filtre, Enregistrées, Statistiques, +, Profil) */}
         {(showTogounSubNav || activeTab === "togoun") && onTogounSubTabChange && (
           <nav
             aria-label="Navigation Togoun"
-            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-between gap-1"
+            className={`xl:hidden ${hideTopRowOnScroll ? "mt-0 pt-0.5 border-t-0" : "mt-2 pt-1.5 border-t border-slate-800/90"} flex items-center justify-between gap-1`}
           >
-            {[
-              { id: "fil" as const, label: "Fil d'actualité", icon: Home },
-              { id: "pages" as const, label: "Pages & Temples", icon: Compass },
-              { id: "groupes" as const, label: "Groupes", icon: Users },
-              { id: "activites" as const, label: "Activités", icon: Calendar },
-              { id: "favoris" as const, label: "Favoris", icon: Bookmark },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = togounSubTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onTogounSubTabChange(item.id);
-                    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
-                    isActive ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  {isActive && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-blue-500" />}
-                </button>
-              );
-            })}
+            {/* 1. Icône Filtre (regroupe Fil, Pages & Temples, Groupes, Activités) */}
+            <button
+              type="button"
+              onClick={() => setTogounFilterOpen((v) => !v)}
+              title="Filtrer : Fil, Pages & Temples, Groupes, Activités"
+              aria-label="Filtrer les sections de Togoun"
+              className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                togounFilterOpen || togounSubTab === "pages" || togounSubTab === "groupes" || togounSubTab === "activites"
+                  ? "text-blue-400 bg-white/10"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <Filter className="w-5 h-5" />
+              {(togounSubTab === "pages" || togounSubTab === "groupes" || togounSubTab === "activites") && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-500" />
+              )}
+            </button>
 
-            {/* Profil + Nom/Titre du titulaire du compte à côté */}
+            {/* 2. Publications enregistrées */}
+            <button
+              type="button"
+              onClick={() => {
+                onTogounSubTabChange(togounSubTab === "favoris" ? "fil" : "favoris");
+                if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              title="Publications enregistrées"
+              aria-label="Publications enregistrées"
+              className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                togounSubTab === "favoris" ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <Bookmark className="w-5 h-5" />
+              {togounSubTab === "favoris" && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-blue-500" />}
+            </button>
+
+            {/* 3. Statistiques (globales du site + personnelles du compte) */}
+            <button
+              type="button"
+              onClick={() => setStatsModalOpen(true)}
+              title="Statistiques globales et personnelles"
+              aria-label="Statistiques"
+              className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                statsModalOpen ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <BarChart3 className="w-5 h-5" />
+            </button>
+
+            {/* 4. Bouton « + » pour créer une publication */}
+            <button
+              type="button"
+              onClick={handleQuickCreatePost}
+              title="Créer une publication"
+              aria-label="Créer une publication"
+              className="flex items-center justify-center w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/30 transition-transform active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+
+            {/* 5. Profil + Nom/Titre du titulaire du compte à côté */}
             <button
               type="button"
               onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
-              className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 max-w-[135px] cursor-pointer"
+              className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 max-w-[130px] cursor-pointer"
               title={isLoggedIn ? "Mon Profil" : "Se connecter"}
             >
               <div className="w-6 h-6 rounded-full overflow-hidden border border-blue-400 bg-blue-700 flex items-center justify-center flex-shrink-0">
@@ -645,6 +821,145 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </button>
           </nav>
+        )}
+
+        {/* MENU POPOVER DU BOUTON FILTRE TOGOUN (FIL, PAGES & TEMPLES, GROUPES, ACTIVITÉS) */}
+        {togounFilterOpen && onTogounSubTabChange && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setTogounFilterOpen(false)} />
+            <div className="fixed left-3 md:left-auto md:right-24 top-24 md:top-28 w-[min(16rem,calc(100vw-1.5rem))] bg-[#090A0F] border border-slate-700 rounded-2xl shadow-2xl p-2 z-50 space-y-1 text-xs animate-fade-in">
+              <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-blue-400">
+                Filtrer Togoun thronton
+              </div>
+              {[
+                { id: "fil" as const, label: "Fil d'actualité", icon: Home },
+                { id: "pages" as const, label: "Pages & Temples", icon: Compass },
+                { id: "groupes" as const, label: "Groupes", icon: Users },
+                { id: "activites" as const, label: "Activités", icon: Calendar },
+              ].map((opt) => {
+                const OptIcon = opt.icon;
+                const active = togounSubTab === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      onTogounSubTabChange(opt.id);
+                      setTogounFilterOpen(false);
+                      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-left transition-colors cursor-pointer ${
+                      active ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <OptIcon className="w-4 h-4" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* MODALE STATISTIQUES GLOBALES DU SITE & PERSONNELLES DU COMPTE */}
+        {statsModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+            <div className="bg-white text-[#0A1628] rounded-3xl w-full max-w-lg p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-5 my-8">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+                    Données en direct • THRON HOUNTO
+                  </span>
+                  <h3 className="font-bold text-base sm:text-lg text-[#0A1628] flex items-center gap-2">
+                    <BarChart3 className="w-5 h-5 text-blue-600" /> Statistiques Globales &amp; Compte
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStatsModalOpen(false)}
+                  className="p-2 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Fermer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* 1. Statistiques Globales du site */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Statistiques globales de la plateforme
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {[
+                    { label: "Membres & Abonnés", val: statsSummary.global.membres },
+                    { label: "Lignées officielles", val: statsSummary.global.lignees },
+                    { label: "Temples inscrits", val: statsSummary.global.temples },
+                    { label: "Hounnons & Têtes", val: statsSummary.global.hounnons },
+                    { label: "Publications Togoun", val: statsSummary.global.publications },
+                    { label: "Pays représentés", val: statsSummary.global.pays },
+                  ].map((s) => (
+                    <div key={s.label} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                      <span className="text-lg font-black text-[#0A1628] block leading-none">
+                        {s.val.toLocaleString("fr-FR")}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500 mt-1 block">{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Statistiques personnelles du compte */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Statistiques personnelles de votre compte
+                </h4>
+                {isLoggedIn ? (
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
+                      <span className="text-lg font-black text-blue-700 block leading-none">
+                        {statsSummary.personal.publications}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Publications</span>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
+                      <span className="text-lg font-black text-blue-700 block leading-none">
+                        {statsSummary.personal.vuesTotales.toLocaleString("fr-FR")}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vues totales</span>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
+                      <span className="text-lg font-black text-blue-700 block leading-none">
+                        {statsSummary.personal.videos}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-600 mt-1 block">Vidéos Tognon</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">
+                    <span>Connectez-vous pour voir vos statistiques personnelles.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatsModalOpen(false);
+                        onOpenLogin?.();
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer"
+                    >
+                      Connexion
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setStatsModalOpen(false)}
+                className="w-full py-2.5 rounded-xl bg-[#0A1628] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
         )}
 
         {/* 2ᵉ LIGNE MOBILE : THRONHI (Écouter, Catalogue, Vendre, Commandes, Règles + Profil) */}

@@ -3,21 +3,21 @@
 import React, { useState } from "react";
 import { useLocaleCurrency } from "@/lib/localeCurrency";
 import {
-  ShoppingBag,
   Coins,
   CreditCard,
   HeartHandshake,
   Wallet,
   BookOpen,
-  GitFork,
-  Users,
   BarChart3,
   Flame,
   Sparkles,
   ArrowUpRight,
   ShieldCheck,
-  Radio,
   ArrowLeft,
+  Calendar,
+  Megaphone,
+  Settings,
+  Award,
 } from "lucide-react";
 import { WalletAndSubscriptions } from "./WalletAndSubscriptions";
 import { Marketplace } from "./Marketplace";
@@ -97,62 +97,109 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
     }
   }, [initialToolView]);
 
+  const isTempleOrLineage =
+    currentUserRole === "lineage_admin" || currentUserRole === "master_admin";
+
   const tools = [
     {
       id: "wallet",
-      title: "Portefeuille & Abonnements",
-      desc: "Solde converti automatiquement, recharges Kkiapay, grand livre immuable et formules de lignée",
+      title: "Portefeuille Wallet",
+      desc: "Solde converti automatiquement, recharges Moneroo / Mobile Money et grand livre.",
       icon: Wallet,
       color: "from-blue-600 to-blue-800",
       badge: isLoggedIn ? formatPrice(walletBalance) : "Connexion requise",
     },
-    {
-      id: "marketplace",
-      title: "Marketplace Thronhi",
-      desc: "Produits et services communautaires avec paiement sécurisé en séquestre",
-      icon: ShoppingBag,
-      color: "from-[#0A1628] to-blue-900",
-      badge: "8% comm.",
-    },
+    ...(isTempleOrLineage
+      ? [
+          {
+            id: "abonnement",
+            title: "Abonnement",
+            desc: "Formules et gestion d'abonnement réservées aux comptes temples et lignées.",
+            icon: Award,
+            color: "from-[#0A1628] to-blue-900",
+            badge: "Temple / Lignée",
+          },
+        ]
+      : []),
     {
       id: "tontines",
-      title: "Tontines, Cotisations & Dons",
-      desc: "Épargne solidaire, tontines de temples, cotisations et dons communautaires",
+      title: "Tontines",
+      desc: "Tontines rotatives, périodiques ou de cérémonie gérées par les temples et lignées.",
       icon: Coins,
       color: "from-[#0A1628] to-[#1E40AF]",
-      badge: "Séquestre",
+      badge: "Épargne",
     },
     {
-      id: "lives",
-      title: "Lives Agora & Directs",
-      desc: "Diffusions audio et vidéo en direct pour les cérémonies et formations",
-      icon: Radio,
+      id: "cotisations",
+      title: "Cotisations",
+      desc: "Dîmes annuelles, cotisations communautaires et suivi des reçus.",
+      icon: CreditCard,
       color: "from-blue-700 to-[#0A1628]",
-      badge: "En direct",
+      badge: "Lignée",
+    },
+    {
+      id: "dons",
+      title: "Dons",
+      desc: "Offrandes ponctuelles ou récurrentes en soutien aux temples et cérémonies.",
+      icon: HeartHandshake,
+      color: "from-blue-600 to-blue-800",
+      badge: "Soutien",
+    },
+    {
+      id: "ceremonies",
+      title: "Cérémonies",
+      desc: "Organisation, invitations et suivi des cérémonies cultuelles.",
+      icon: Flame,
+      color: "from-[#0A1628] to-slate-800",
+      badge: "Culte",
+    },
+    {
+      id: "annonces",
+      title: "Annonces",
+      desc: "Diffuser et consulter les annonces officielles sur Togoun et les temples.",
+      icon: Megaphone,
+      color: "from-blue-700 to-slate-900",
+      badge: "Officiel",
+    },
+    {
+      id: "administration",
+      title: "Administrations et droits",
+      desc: "Validation des membres, gestion des rôles, grades et autorisations.",
+      icon: ShieldCheck,
+      color: "from-[#0A1628] to-blue-900",
+      badge: "Droits",
+    },
+    {
+      id: "parametrages",
+      title: "Parametrages",
+      desc: "Identité, sécurité, langue, devise, notifications et préférences du compte.",
+      icon: Settings,
+      color: "from-slate-800 to-[#0A1628]",
+      badge: "Compte",
     },
     {
       id: "agenda",
-      title: "Agenda, Yesoufifo & Rituels",
-      desc: "Calendrier cultuel : Atinkindoudou, Yesoufifo, rituels et planification",
-      icon: BookOpen,
+      title: "Agenda",
+      desc: "Calendrier communautaire des rencontres, fêtes et événements.",
+      icon: Calendar,
       color: "from-blue-600 to-blue-800",
       badge: "Calendrier",
     },
     {
-      id: "bibliotheque",
-      title: "Nouyin thronton (Médias)",
-      desc: "Audios MP3, chants, vidéos et enseignements des lignées",
+      id: "yesoufifo",
+      title: "Yesoufifo ou Rituels",
+      desc: "Dates d'Atinkindoudou, Yesoufifo, rituels et planification sacrée.",
       icon: Sparkles,
-      color: "from-[#0A1628] to-slate-800",
-      badge: "Médiathèque",
+      color: "from-[#0A1628] to-[#1E40AF]",
+      badge: "Rituels",
     },
     {
       id: "analytics",
-      title: "Statistiques & Audience",
-      desc: "Suivi des membres de la lignée, cotisations, finances et audience",
+      title: "Statistiques",
+      desc: "Suivi des membres, publications, cotisations, finances et audience.",
       icon: BarChart3,
       color: "from-blue-700 to-slate-900",
-      badge: "Lignée",
+      badge: "Données",
     },
   ];
 
@@ -233,7 +280,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
           </button>
         </div>
 
-        {activeToolView === "wallet" && (
+        {(activeToolView === "wallet" || activeToolView === "abonnement") && (
           <WalletAndSubscriptions
             initialBalance={walletBalance}
             ligneeName={currentUserLignee}
@@ -248,7 +295,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
             onBalanceUpdate={onBalanceUpdate}
           />
         )}
-        {activeToolView === "tontines" && (
+        {(activeToolView === "tontines" || activeToolView === "cotisations" || activeToolView === "dons") && (
           <TontinesAndCotisations
             currentUserRole={currentUserRole}
             currentUserGrade={currentUserGrade}
@@ -260,13 +307,90 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
           />
         )}
         {activeToolView === "lives" && <LivesAgora onClose={() => setActiveToolView(null)} />}
-        {activeToolView === "agenda" && (
+        {(activeToolView === "agenda" || activeToolView === "ceremonies" || activeToolView === "yesoufifo") && (
           <AgendaAndCeremonies
             isLoggedIn={isLoggedIn}
             isMemberOfLignee={isMemberOfLignee}
             onOpenLogin={onOpenLogin}
             onJoinLive={() => setActiveToolView("lives")}
           />
+        )}
+        {activeToolView === "annonces" && (
+          <div className="max-w-3xl mx-auto px-3 sm:px-6">
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Megaphone className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-base text-[#0A1628]">Annonces officielles</h3>
+                  <p className="text-xs text-slate-500">
+                    Publiez et consultez les annonces de votre temple et de la communauté sur Togoun thronton.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateToTogoun?.()}
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Ouvrir Togoun thronton
+              </button>
+            </div>
+          </div>
+        )}
+        {activeToolView === "administration" && (
+          <div className="max-w-3xl mx-auto px-3 sm:px-6">
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-2xl bg-[#0A1628] text-blue-400 flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-base text-[#0A1628]">Administrations et droits</h3>
+                  <p className="text-xs text-slate-500">
+                    Gérez les validations de membres, les sous-branches et les autorisations de votre temple ou lignée.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateToTree?.()}
+                className="px-5 py-2.5 rounded-xl bg-[#0A1628] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
+              >
+                Ouvrir l&apos;Arbre &amp; la Gestion des droits
+              </button>
+            </div>
+          </div>
+        )}
+        {activeToolView === "parametrages" && (
+          <div className="max-w-3xl mx-auto px-3 sm:px-6">
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-2xl bg-slate-100 text-[#0A1628] flex items-center justify-center">
+                  <Settings className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-base text-[#0A1628]">Parametrages du compte</h3>
+                  <p className="text-xs text-slate-500">
+                    Modifiez votre photo, votre email, votre mot de passe, la langue, la devise et le mode sombre/clair depuis votre Profil et l&apos;en-tête.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Compte actif</span>
+                  <strong className="text-[#0A1628]">{currentUser?.prenom} {currentUser?.nom}</strong>
+                  <p className="text-slate-500 mt-0.5">{currentUserGrade} • {currentUserLignee}</p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Temple rattaché</span>
+                  <strong className="text-[#0A1628]">{currentUserTemple || "Aucun temple"}</strong>
+                  <p className="text-slate-500 mt-0.5">Rôle : {currentUserRole}</p>
+                </div>
+              </div>
+            </div>
+          </div>
         )}
         {activeToolView === "bibliotheque" && (
           <BibliothequeAndZindo
@@ -284,37 +408,30 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
   // MENU GÉNÉRAL DE LA BOÎTE À OUTILS
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-6">
-      {/* EN-TÊTE DE LA BOÎTE À OUTILS */}
-      <div className="bg-[#0A1628] rounded-3xl p-5 sm:p-6 text-white border border-slate-800">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-[11px] font-bold tracking-wider text-blue-400 uppercase">
-              Espace Personnel &amp; Lignée
-            </span>
-            <h2 className="font-serif text-xl sm:text-2xl font-bold mt-1">
-              Boîte à Outils THRON HOUNTO
-            </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-md">
-              Accédez à votre Portefeuille, aux Tontines, aux Cérémonies, aux Directs et à vos statistiques.
-            </p>
-          </div>
+      {/* EN-TÊTE ÉPURÉ : TITRE « Boite à Outils » + SOLDE WALLET EN FACE */}
+      <div className="bg-[#0A1628] rounded-3xl px-5 py-4 sm:px-6 sm:py-5 text-white border border-slate-800">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-serif text-lg sm:text-2xl font-bold text-white truncate">
+            Boite à Outils
+          </h2>
 
-          {/* CARTE WALLET RAPIDE */}
-          <div
-            onClick={() => setActiveToolView("wallet")}
-            className="bg-white/10 hover:bg-white/15 backdrop-blur-md rounded-2xl p-4 border border-blue-500/25 flex items-center gap-3 cursor-pointer transition-all"
+          {/* SOLDE WALLET EN FACE */}
+          <button
+            type="button"
+            onClick={() => openTool("wallet")}
+            className="bg-white/10 hover:bg-white/15 backdrop-blur-md rounded-2xl px-3.5 py-2.5 border border-blue-500/25 flex items-center gap-2.5 cursor-pointer transition-all flex-shrink-0"
             title="Cliquez pour gérer votre Wallet"
           >
-            <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-              <Wallet className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">
+              <Wallet className="w-4 h-4" />
             </div>
-            <div>
-              <span className="text-[10px] text-blue-200 uppercase tracking-wider block">Solde Wallet</span>
-              <span className="font-serif text-lg font-bold text-blue-100">
-                {walletBalance.toLocaleString("fr-FR")} F CFA
+            <div className="text-left">
+              <span className="text-[9px] text-blue-200 uppercase tracking-wider block leading-none">Solde Wallet</span>
+              <span className="font-serif text-sm sm:text-base font-bold text-blue-100 leading-tight">
+                {formatPrice(walletBalance)}
               </span>
             </div>
-          </div>
+          </button>
         </div>
       </div>
 

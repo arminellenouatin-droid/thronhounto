@@ -1535,27 +1535,6 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                   Réseau social communautaire des lignées, temples et fidèles Thron
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <VoiceGuideButton
-                  text="Vous êtes sur Togoun thronton, le réseau social de la communauté. Glissez vers le bas pour lire les publications, appuyez sur Direct pour regarder une cérémonie en direct, ou connectez-vous pour publier."
-                />
-                <button
-                  type="button"
-                  onClick={() => (onLaunchLive ? onLaunchLive() : onOpenVideoImmersion?.("post-live-now"))}
-                  className="px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer min-h-[38px]"
-                >
-                  <Radio className="w-3.5 h-3.5" />
-                  <span>Direct</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenVideoImmersion?.()}
-                  className="px-3.5 py-2 rounded-full bg-[#0A1628] hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Tognon</span>
-                </button>
-              </div>
             </div>
 
             {/* Recherche locale mobile */}
@@ -1639,6 +1618,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                             }`}
                           >
                             <textarea
+                              id="togoun-composer-input"
                               value={postText}
                               onChange={(e) => setPostText(e.target.value)}
                               rows={postBg ? 3 : 2}
