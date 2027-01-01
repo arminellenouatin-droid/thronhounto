@@ -1017,13 +1017,13 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-full bg-black/50 text-white cursor-pointer"
+                className="w-11 h-11 flex items-center justify-center rounded-full bg-black/60 text-white cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                 aria-label="Retour à Togoun"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
 
-              <div className="flex items-center gap-4 text-sm font-bold">
+              <div className="flex items-center gap-4 text-sm font-bold drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                 {[
                   { id: "suivis" as const, label: "Suivis" },
                   { id: "pour_toi" as const, label: "Pour toi" },
@@ -1036,13 +1036,13 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       setNavTab(t.id);
                       setActiveIndex(0);
                     }}
-                    className={`relative pb-1 cursor-pointer transition-colors ${
-                      navTab === t.id ? "text-white" : "text-white/60"
+                    className={`relative min-h-[40px] px-1 flex items-center cursor-pointer transition-colors ${
+                      navTab === t.id ? "text-white" : "text-white/75 hover:text-white"
                     }`}
                   >
                     {t.label}
                     {navTab === t.id && (
-                      <span className="absolute bottom-0 inset-x-1 h-0.5 bg-blue-500 rounded-full" />
+                      <span className="absolute bottom-1 inset-x-1 h-0.5 bg-blue-500 rounded-full shadow-sm" />
                     )}
                   </button>
                 ))}
@@ -1051,7 +1051,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
               <button
                 type="button"
                 onClick={() => setMobileSearchOpen(true)}
-                className="p-2 rounded-full bg-black/50 hover:bg-black/75 text-white cursor-pointer"
+                className="w-11 h-11 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                 aria-label="Rechercher sur Tognon"
               >
                 <Search className="w-5 h-5" />
@@ -1264,11 +1264,11 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       <button
                         type="button"
                         onClick={() => openCreatorProfile(item)}
-                        className="flex items-center gap-1.5 hover:opacity-90 cursor-pointer text-left"
+                        className="flex items-center gap-1.5 hover:opacity-90 cursor-pointer text-left max-w-[calc(100%-12px)] min-w-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
                       >
-                        <span className="font-bold text-sm text-white hover:underline">{item.authorNom}</span>
-                        <BadgeCheck className="w-4 h-4 text-blue-400" />
-                        <span className="text-xs text-slate-300">{item.authorHandle}</span>
+                        <span className="font-bold text-sm text-white hover:underline truncate">{item.authorNom}</span>
+                        <BadgeCheck className="w-4 h-4 text-blue-400 flex-shrink-0" />
+                        <span className="hidden sm:inline text-xs text-slate-300 truncate max-w-[110px]">{item.authorHandle}</span>
                       </button>
 
                       <p className="text-xs sm:text-[13px] text-white/95 leading-relaxed line-clamp-3">
@@ -1308,25 +1308,25 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                         </button>
                       </div>
 
-                      <button type="button" onClick={() => toggleLike(item.id)} className="flex flex-col items-center gap-1 cursor-pointer">
-                        <div className={`w-10 h-10 rounded-full bg-black/50 flex items-center justify-center ${isLiked ? "text-blue-400" : "text-white"}`}>
+                      <button type="button" onClick={() => toggleLike(item.id)} className="flex flex-col items-center gap-1 cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                        <div className={`w-11 h-11 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center ${isLiked ? "text-blue-400" : "text-white"}`}>
                           <Heart className={`w-6 h-6 ${isLiked ? "fill-current" : ""}`} />
                         </div>
-                        <span className="text-[11px] font-bold">{item.likes}</span>
+                        <span className="text-[11px] font-bold text-white">{item.likes}</span>
                       </button>
 
-                      <button type="button" onClick={() => setCommentsItemId(item.id)} className="flex flex-col items-center gap-1 cursor-pointer">
-                        <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center text-white">
+                      <button type="button" onClick={() => setCommentsItemId(item.id)} className="flex flex-col items-center gap-1 cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                        <div className="w-11 h-11 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center text-white">
                           <MessageCircle className="w-6 h-6" />
                         </div>
-                        <span className="text-[11px] font-bold">{item.commentsCount}</span>
+                        <span className="text-[11px] font-bold text-white">{item.commentsCount}</span>
                       </button>
 
-                      <button type="button" onClick={() => toggleBookmark(item.id)} className="flex flex-col items-center gap-1 cursor-pointer">
-                        <div className={`w-10 h-10 rounded-full bg-black/50 flex items-center justify-center ${isSaved ? "text-blue-400" : "text-white"}`}>
+                      <button type="button" onClick={() => toggleBookmark(item.id)} className="flex flex-col items-center gap-1 cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                        <div className={`w-11 h-11 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center ${isSaved ? "text-blue-400" : "text-white"}`}>
                           <Bookmark className={`w-6 h-6 ${isSaved ? "fill-current" : ""}`} />
                         </div>
-                        <span className="text-[11px] font-bold">{item.bookmarksCount}</span>
+                        <span className="text-[11px] font-bold text-white">{item.bookmarksCount}</span>
                       </button>
 
                       <button
@@ -1343,12 +1343,12 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                             showToast("Lien copié.");
                           }
                         }}
-                        className="flex flex-col items-center gap-1 cursor-pointer"
+                        className="flex flex-col items-center gap-1 cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                       >
-                        <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center text-white">
+                        <div className="w-11 h-11 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center text-white">
                           <Share2 className="w-6 h-6" />
                         </div>
-                        <span className="text-[11px] font-bold">{item.sharesCount}</span>
+                        <span className="text-[11px] font-bold text-white">{item.sharesCount}</span>
                       </button>
                     </div>
                   </div>

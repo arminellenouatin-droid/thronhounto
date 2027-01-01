@@ -1574,7 +1574,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 onClick={() => setShowLocalSearch((v) => !v)}
                 aria-label="Rechercher sur Togoun thronton"
                 title="Rechercher sur Togoun thronton"
-                className={`p-2 rounded-full border transition-colors cursor-pointer flex-shrink-0 ${
+                className={`w-11 h-11 flex items-center justify-center rounded-full border transition-colors cursor-pointer flex-shrink-0 ${
                   showLocalSearch || localSearch
                     ? "bg-[#0A1628] text-white border-[#0A1628]"
                     : "bg-slate-100 hover:bg-slate-200 text-[#0A1628] border-slate-200"
@@ -2304,7 +2304,7 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                         ) : (
                           <div className="space-y-2">
                             {post.content && (
-                              <p className="text-[15px] text-[#090A0F] leading-relaxed break-words">
+                              <p className="text-[15px] sm:text-base text-[#090A0F] leading-relaxed break-words">
                                 {post.content}
                               </p>
                             )}

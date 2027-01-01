@@ -463,20 +463,25 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
       {/* 1. EN-TÊTE NOUYIN THRONTON (TITRE SEUL SUR MOBILE + RECHERCHE/FILTRE COMPACTS) */}
       <div className="bg-[#0A1628] rounded-2xl p-4 sm:p-5 text-white border border-slate-800">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 items-center justify-center">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 items-center justify-center flex-shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
-            <h1 className="font-serif font-bold text-xl sm:text-2xl text-white">Nouyin thronton</h1>
+            <div className="min-w-0">
+              <h1 className="font-serif font-bold text-lg sm:text-2xl text-white truncate">Nouyin thronton</h1>
+              <p className="text-[11px] sm:text-xs text-blue-200/80 truncate">
+                Médiathèque · Chants, audios MP3 &amp; vidéos HD
+              </p>
+            </div>
           </div>
 
           {/* Bouton rapide Créer MP3 / MP4 (strictement masqué pour les visiteurs et non-connectés) + Recherche/Filtre */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-shrink-0">
             {Boolean(currentUser && !isVisitor && currentUser.role !== "visitor") && (
               <button
                 type="button"
                 onClick={() => setShowUploadModal(true)}
-                className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-sm"
+                className="min-h-[40px] px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Créer</span>
@@ -490,7 +495,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                   setMobileSearchOpen((o) => !o);
                   setMobileFilterOpen(false);
                 }}
-                className={`p-2 rounded-full border cursor-pointer ${
+                className={`w-11 h-11 flex items-center justify-center rounded-full border cursor-pointer ${
                   mobileSearchOpen || localSearch
                     ? "bg-blue-600 text-white border-blue-500"
                     : "bg-white/10 text-white border-white/15"
@@ -505,7 +510,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                   setMobileFilterOpen((o) => !o);
                   setMobileSearchOpen(false);
                 }}
-                className={`relative p-2 rounded-full border cursor-pointer ${
+                className={`relative w-11 h-11 flex items-center justify-center rounded-full border cursor-pointer ${
                   mobileFilterOpen || typeFilter !== "tous" || selectedCategory !== "Tous"
                     ? "bg-blue-600 text-white border-blue-500"
                     : "bg-white/10 text-white border-white/15"
@@ -629,7 +634,7 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
               </div>
             )}
 
-            <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="hidden sm:flex flex-wrap items-center gap-1.5 pb-0.5 max-w-full">
               {categories.map((cat) => (
                 <button
                   key={cat}
@@ -685,16 +690,23 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                       )}
                     </button>
 
-                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {item.dureeMinutes} min
+                    <div className="absolute top-2 left-2 right-2 flex flex-wrap items-center gap-1">
+                      <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full bg-black/75 text-white text-[9px] sm:text-[10px] font-bold flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
+                        <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> {item.dureeMinutes}
+                        <span className="sm:hidden">m</span>
+                        <span className="hidden sm:inline"> min</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase">
-                        {item.type === "video" ? "Vidéo" : "Audio"}
+                      <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] sm:text-[10px] font-bold uppercase whitespace-nowrap">
+                        <span className="sm:hidden">{item.type === "video" ? "MP4" : "MP3"}</span>
+                        <span className="hidden sm:inline">{item.type === "video" ? "Vidéo" : "Audio"}</span>
                       </span>
                       {item.isBoosted && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#0A1628] border border-blue-400 text-blue-300 text-[10px] font-black uppercase">
-                          Boosté ★
+                        <span
+                          title="Média mis en avant"
+                          className="px-1.5 sm:px-2 py-0.5 rounded-full bg-[#0A1628] border border-blue-400 text-blue-300 text-[9px] sm:text-[10px] font-black uppercase whitespace-nowrap"
+                        >
+                          <span className="sm:hidden">★</span>
+                          <span className="hidden sm:inline">Boosté ★</span>
                         </span>
                       )}
                     </div>
