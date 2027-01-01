@@ -28,10 +28,28 @@ async function ensureLivesTable() {
         viewers_count INTEGER DEFAULT 1,
         taps_count INTEGER DEFAULT 0,
         gifts_total_fcfa INTEGER DEFAULT 0,
+        visibility VARCHAR(30) DEFAULT 'public',
+        allow_comments BOOLEAN DEFAULT TRUE,
+        allow_gifts BOOLEAN DEFAULT TRUE,
+        guest_policy VARCHAR(20) DEFAULT 'all',
+        audio_only BOOLEAN DEFAULT FALSE,
+        max_guests INTEGER DEFAULT 8,
+        hide_join_events BOOLEAN DEFAULT FALSE,
+        peak_viewers INTEGER DEFAULT 1,
+        pinned_event_id UUID,
         started_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         ended_at TIMESTAMP WITH TIME ZONE
       );
     `);
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS visibility VARCHAR(30) DEFAULT 'public'`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS allow_comments BOOLEAN DEFAULT TRUE`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS allow_gifts BOOLEAN DEFAULT TRUE`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS guest_policy VARCHAR(20) DEFAULT 'all'`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS audio_only BOOLEAN DEFAULT FALSE`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS max_guests INTEGER DEFAULT 8`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS hide_join_events BOOLEAN DEFAULT FALSE`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS peak_viewers INTEGER DEFAULT 1`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS pinned_event_id UUID`).catch(() => {});
     livesTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensureLivesTable:", err?.message || err);
@@ -138,6 +156,16 @@ export async function POST(request: Request) {
 
       const title = String(body.title || `LIVE de ${session.prenom} ${session.nom}`).trim().slice(0, 180);
       const category = String(body.category || "Cérémonie & Échange").trim().slice(0, 80);
+      const visibility = ["public", "followers", "private"].includes(String(body.visibility || ""))
+        ? String(body.visibility)
+        : "public";
+      const allowComments = body.allowComments !== false;
+      const allowGifts = body.allowGifts !== false;
+      const guestPolicy = ["all", "followers", "off"].includes(String(body.guestPolicy || ""))
+        ? String(body.guestPolicy)
+        : "all";
+      const audioOnly = Boolean(body.audioOnly);
+      const maxGuests = Math.max(1, Math.min(8, Math.round(Number(body.maxGuests || 8))));
       const safeHostSlug = String(session.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
       const channelName = `thron-live-${safeHostSlug}-${Date.now().toString(36)}`;
 
@@ -149,8 +177,9 @@ export async function POST(request: Request) {
 
       const inserted = await queryNeon(
         `INSERT INTO active_lives
-          (host_id, host_nom, host_grade, host_photo, lignee, temple, title, category, channel_name, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'live')
+          (host_id, host_nom, host_grade, host_photo, lignee, temple, title, category, channel_name, status,
+           visibility, allow_comments, allow_gifts, guest_policy, audio_only, max_guests)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'live', $10, $11, $12, $13, $14, $15)
          RETURNING id, channel_name, started_at`,
         [
           String(session.id),
@@ -162,6 +191,12 @@ export async function POST(request: Request) {
           title,
           category,
           channelName,
+          visibility,
+          allowComments,
+          allowGifts,
+          guestPolicy,
+          audioOnly,
+          maxGuests,
         ]
       );
 

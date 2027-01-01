@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { getServerSession } from "@/lib/auth";
+import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import {
   AGORA_ROLE_PUBLISHER,
   AGORA_ROLE_SUBSCRIBER,
@@ -34,16 +35,53 @@ export async function GET(request: Request) {
       );
     }
 
-    // 3. Diffuser en direct (host) exige une session authentifiée NON-visiteur côté serveur (AUD-04)
+    // 3. Diffuser en direct (host / invité sur scène) exige une session authentifiée + autorisation serveur sur CE canal (C-01)
     if (requestedRole === "host") {
       const session = await getServerSession();
       if (!session) {
         return NextResponse.json(
-          { success: false, error: "Connexion requise pour démarrer un direct." },
+          { success: false, error: "Connexion requise pour démarrer ou monter sur un direct." },
           { status: 401 }
         );
       }
-      if (session.role === "visitor") {
+
+      if (isDatabaseConfigured) {
+        const liveRes = await queryNeon(
+          `SELECT id, host_id FROM active_lives WHERE channel_name = $1 AND status = 'live' ORDER BY started_at DESC LIMIT 1`,
+          [channelName]
+        ).catch(() => ({ rows: [] as any[] }));
+        const activeLive = liveRes.rows?.[0];
+
+        if (activeLive) {
+          const isHostOwner = String(activeLive.host_id) === String(session.id);
+          if (!isHostOwner) {
+            // Vérifier si l'utilisateur a bien été ACCEPTÉ sur scène par le créateur (co-hôte / invité)
+            const guestRes = await queryNeon(
+              `SELECT id FROM live_guest_requests
+               WHERE live_id = $1::uuid AND user_id = $2 AND status IN ('accepted', 'on_stage')
+               LIMIT 1`,
+              [String(activeLive.id), String(session.id)]
+            ).catch(() => ({ rows: [] as any[] }));
+            if (guestRes.rows.length === 0) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  error: "Vous devez être accepté par le créateur du LIVE avant de diffuser sur ce canal.",
+                },
+                { status: 403 }
+              );
+            }
+          }
+        } else if (session.role === "visitor") {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Les comptes Visiteurs ne sont pas autorisés à lancer un direct.",
+            },
+            { status: 403 }
+          );
+        }
+      } else if (session.role === "visitor") {
         return NextResponse.json(
           {
             success: false,
