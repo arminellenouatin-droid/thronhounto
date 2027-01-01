@@ -58,8 +58,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-card">
-      <div className="flex items-center justify-around px-2 py-1.5 safe-area-bottom">
+    <nav className="thron-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-card">
+      <div className="thron-bottom-nav-inner flex items-center justify-around px-1.5 sm:px-2 py-1.5 safe-area-bottom">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

@@ -400,26 +400,31 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
   // MENU GÉNÉRAL DE LA BOÎTE À OUTILS
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-6">
-      {/* EN-TÊTE ÉPURÉ : TITRE « Boite à Outils » + SOLDE WALLET EN FACE */}
-      <div className="bg-[#0A1628] rounded-3xl px-5 py-4 sm:px-6 sm:py-5 text-white border border-slate-800">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-serif text-lg sm:text-2xl font-bold text-white truncate">
-            Boite à Outils
-          </h2>
+      {/* EN-TÊTE ÉPURÉ : TITRE « Boite à Outils » + SOLDE WALLET EN FACE (SANS TRONCATURE 320px) */}
+      <div className="bg-[#0A1628] rounded-3xl px-4 py-3.5 sm:px-6 sm:py-5 text-white border border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h2 className="font-serif text-base min-[360px]:text-lg sm:text-2xl font-bold text-white whitespace-nowrap">
+              Boite à Outils
+            </h2>
+            <p className="text-[11px] text-blue-200/80">
+              Wallet, Tontines, Cérémonies &amp; Agenda
+            </p>
+          </div>
 
           {/* SOLDE WALLET EN FACE */}
           <button
             type="button"
             onClick={() => openTool("wallet")}
-            className="bg-white/10 hover:bg-white/15 backdrop-blur-md rounded-2xl px-3.5 py-2.5 border border-blue-500/25 flex items-center gap-2.5 cursor-pointer transition-all flex-shrink-0"
+            className="bg-white/10 hover:bg-white/15 backdrop-blur-md rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 border border-blue-500/25 flex items-center gap-2 cursor-pointer transition-all flex-shrink-0"
             title="Cliquez pour gérer votre Wallet"
           >
-            <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">
-              <Wallet className="w-4 h-4" />
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">
+              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
             <div className="text-left">
               <span className="text-[9px] text-blue-200 uppercase tracking-wider block leading-none">Solde Wallet</span>
-              <span className="font-serif text-sm sm:text-base font-bold text-blue-100 leading-tight">
+              <span className="font-serif text-xs sm:text-base font-bold text-blue-100 leading-tight whitespace-nowrap">
                 {formatPrice(walletBalance)}
               </span>
             </div>

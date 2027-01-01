@@ -111,6 +111,36 @@ a[role="button"] {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+/* Utilitaire barre de défilement invisible (carrousels & barres compactes) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Mode paysage mobile (ex: 667x375) : compacter l'en-tête et la barre du bas pour libérer la lecture */
+@media (max-height: 450px) and (orientation: landscape) {
+  .thron-header-shell > div {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+  .thron-header-top-row {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .thron-bottom-nav-inner {
+    padding-top: 0.2rem !important;
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom)) !important;
+  }
+  .thron-bottom-nav button {
+    min-height: 36px !important;
+    padding-top: 0.2rem !important;
+    padding-bottom: 0.2rem !important;
+  }
+}
+
 /* Scrollbars sobres */
 ::-webkit-scrollbar {
   width: 6px;

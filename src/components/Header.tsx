@@ -457,27 +457,27 @@ export const Header: React.FC<HeaderProps> = ({
   const [draftLanguage, setDraftLanguage] = useState<string>(language);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0A1628]/95 backdrop-blur-xl text-white shadow-card border-b border-slate-800/80">
+    <header className="thron-header-shell sticky top-0 z-40 w-full bg-[#0A1628]/95 backdrop-blur-xl text-white shadow-card border-b border-slate-800/80">
       {/* LIGNE PRINCIPALE DE L'EN-TÊTE SOUVERAINE BLEU / BLANC / NOIR */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-4 lg:px-6 py-1.5 sm:py-2">
         <div
-          className={`flex items-center justify-between gap-3 transition-all duration-200 ${
+          className={`thron-header-top-row flex items-center justify-between gap-1.5 sm:gap-3 transition-all duration-200 ${
             hideTopRowOnScroll
               ? "max-h-0 opacity-0 overflow-hidden pointer-events-none py-0 md:max-h-24 md:opacity-100 md:overflow-visible md:pointer-events-auto"
               : "max-h-24 opacity-100 py-0.5"
           }`}
         >
           {/* GAUCHE : TITRE OFFICIEL « THRON HOUNTO » + COMPTEUR DE LA COMMUNAUTÉ */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="font-serif font-bold text-[12px] sm:text-base md:text-lg text-white truncate tracking-wide">
+              <div className="flex items-center gap-1 sm:gap-2">
+                <span className="font-serif font-bold text-[11px] min-[360px]:text-[13px] sm:text-base md:text-lg text-white whitespace-nowrap tracking-tight sm:tracking-wide">
                   THRON HOUNTO
                 </span>
                 {totalMembersCount > 0 && (
                   <span
                     title={`${totalMembersCount.toLocaleString("fr-FR")} membres inscrits dans la communauté`}
-                    className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-600/25 border border-blue-400/35 text-[10px] font-extrabold text-blue-200 flex-shrink-0"
+                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-600/25 border border-blue-400/35 text-[9px] min-[360px]:text-[10px] font-extrabold text-blue-200 flex-shrink-0"
                   >
                     <Users className="w-2.5 h-2.5 text-blue-400" />
                     <span>{formatCompactCount(totalMembersCount)}</span>
@@ -522,16 +522,16 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* DROITE : ACTIONS MOBILE (MESSAGERIE, NOTIF, PANIER) + WALLET/AUTH + DRAPEAU */}
-          <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-            {/* Boutons rapides Mobile Ligne 1 : Messagerie, Notification, Panier avec badges */}
-            <div className="flex sm:hidden items-center gap-1">
+          <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
+            {/* Boutons rapides Mobile Ligne 1 : Messagerie, Notification, Panier avec badges (cibles >= 40-44px) */}
+            <div className="flex sm:hidden items-center gap-0.5">
               <button
                 type="button"
                 onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}
-                className="relative p-2 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
                 aria-label="Messagerie Atinsa"
               >
-                <MessageSquare className="w-5 h-5" />
+                <MessageSquare className="w-[18px] h-[18px]" />
                 {isLoggedIn && effectiveUnreadCount > 0 && (
                   <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
                     {effectiveUnreadCount > 99 ? "99+" : effectiveUnreadCount}
@@ -541,10 +541,10 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={isLoggedIn ? onOpenNotifications : onOpenLogin}
-                className="relative p-2 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
                 aria-label="Notifications"
               >
-                <Bell className="w-5 h-5" />
+                <Bell className="w-[18px] h-[18px]" />
                 {isLoggedIn && notifUnreadCount > 0 && (
                   <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
                     {notifUnreadCount}
@@ -554,10 +554,10 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenCart}
-                className="relative p-2 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
                 aria-label="Panier Thronhi"
               >
-                <ShoppingCart className="w-5 h-5" />
+                <ShoppingCart className="w-[18px] h-[18px]" />
                 {cartCount > 0 && (
                   <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
                     {cartCount}
@@ -596,7 +596,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-[11px] sm:text-xs font-bold transition-all btn-press flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] px-2 sm:px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-[11px] sm:text-xs font-bold transition-all btn-press flex items-center gap-1 cursor-pointer"
                   title="Se connecter"
                 >
                   <LogIn className="w-3.5 h-3.5 text-blue-400" />
@@ -605,14 +605,19 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenRegister}
-                  className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] sm:text-xs font-bold transition-all shadow-md shadow-blue-900/30 btn-press flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] px-2 sm:px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] sm:text-xs font-bold transition-all shadow-md shadow-blue-900/30 btn-press flex items-center gap-1 cursor-pointer"
                   title="Créer un compte"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-white" />
                   <span className="hidden sm:inline">{t("auth.register", "S'inscrire")}</span>
                 </button>
               </div>
-            ) : null}
+            ) : (
+              /* Squelette discret pendant la vérification de session (évite le flash « Connexion ») */
+              <div className="hidden sm:flex items-center gap-2" aria-hidden="true">
+                <div className="h-8 w-24 rounded-full bg-white/10 animate-pulse" />
+              </div>
+            )}
 
             {/* Sélecteur de Drapeau, Pays, Devise & Langue (Auto + Surcharge Manuelle) */}
             <div className="relative">
@@ -774,11 +779,11 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* 2ᵉ LIGNE DESKTOP/TABLETTE (sm+) : NAVIGATION PRINCIPALE À GAUCHE (md+) + 6 ICÔNES D'ACTION & PROFIL À DROITE */}
-        <div className="hidden sm:flex mt-2 pt-2 border-t border-slate-800 items-center justify-between gap-4">
+        {/* 2ᵉ LIGNE DESKTOP/TABLETTE (sm+) : NAVIGATION PRINCIPALE À GAUCHE (md+) + ICÔNES D'ACTION & PROFIL À DROITE — ZERO OVERFLOW 768..2560px */}
+        <div className="hidden sm:flex mt-2 pt-2 border-t border-slate-800 items-center justify-between gap-2 xl:gap-4 max-w-full overflow-x-auto no-scrollbar">
           {/* Navigation principale Desktop (remplace la barre de bas de page sur ordinateur) */}
           {onChangeTab && (
-            <nav aria-label="Navigation principale ordinateur" className="hidden md:flex items-center gap-1">
+            <nav aria-label="Navigation principale ordinateur" className="hidden md:flex items-center gap-0.5 lg:gap-1 flex-shrink-0">
               {[
                 { id: "togoun" as const, label: "Togoun", icon: Users },
                 { id: "tognon" as const, label: "Tognon", icon: PlaySquare },
@@ -794,13 +799,13 @@ export const Header: React.FC<HeaderProps> = ({
                     key={navItem.id}
                     type="button"
                     onClick={() => onChangeTab(navItem.id)}
-                    className={`relative px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`relative px-2 lg:px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 lg:gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                       isActive
                         ? "bg-blue-600/20 text-blue-300"
                         : "text-slate-300 hover:text-white hover:bg-white/10"
                     }`}
                   >
-                    <NavIcon className={`w-4 h-4 ${isActive ? "text-blue-400" : ""}`} />
+                    <NavIcon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-blue-400" : ""}`} />
                     <span>{navItem.label}</span>
                     {isActive && (
                       <span className="absolute -bottom-2 left-2 right-2 h-0.5 rounded-full bg-blue-500" />
@@ -811,7 +816,7 @@ export const Header: React.FC<HeaderProps> = ({
             </nav>
           )}
 
-          <div className="flex items-center gap-3 ml-auto">
+          <div className="flex items-center gap-1 lg:gap-2 xl:gap-3 ml-auto flex-shrink-0">
           {activeTab === "togoun" && onTogounSubTabChange && (
             <>
               {/* Filtre Pages / Groupes / Activités (PC) */}
@@ -819,15 +824,16 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => setTogounFilterOpen((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
                     togounSubTab === "pages" || togounSubTab === "groupes" || togounSubTab === "activites"
                       ? "bg-blue-600/25 text-blue-300"
                       : "text-slate-300 hover:text-white hover:bg-white/10"
                   }`}
                   title="Filtrer : Pages & Temples, Groupes, Activités"
+                  aria-label="Filtrer Togoun"
                 >
                   <Filter className="w-4 h-4" />
-                  <span>Filtres</span>
+                  <span className="hidden xl:inline">Filtres</span>
                 </button>
               </div>
 
@@ -835,17 +841,18 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={handleQuickCreatePost}
-                className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2 xl:px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                 title="Créer une publication sur Togoun"
+                aria-label="Publier sur Togoun"
               >
                 <Plus className="w-4 h-4" />
-                <span>Publier</span>
+                <span className="hidden xl:inline">Publier</span>
               </button>
             </>
           )}
 
           {activeTab === "lignee" && isLoggedIn && onLineageViewModeChange && (
-            <div className="flex items-center gap-1 border-r border-slate-700 pr-3 mr-1">
+            <div className="hidden xl:flex items-center gap-1 border-r border-slate-700 pr-3 mr-1">
               {[
                 { id: "landing" as const, label: "Landing Lignée" },
                 { id: "tree" as const, label: "Arbre Tactile" },
@@ -855,7 +862,7 @@ export const Header: React.FC<HeaderProps> = ({
                   key={lBtn.id}
                   type="button"
                   onClick={() => onLineageViewModeChange(lBtn.id)}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     lineageViewMode === lBtn.id
                       ? "bg-blue-600 text-white shadow-sm"
                       : "text-slate-300 hover:text-white hover:bg-white/10"
@@ -973,7 +980,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setTogounFilterOpen((v) => !v)}
               title="Filtrer : Fil, Pages & Temples, Groupes, Activités"
               aria-label="Filtrer les sections de Togoun"
-              className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+              className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                 togounFilterOpen || togounSubTab === "pages" || togounSubTab === "groupes" || togounSubTab === "activites"
                   ? "text-blue-400 bg-white/10"
                   : "text-slate-300 hover:text-white"
@@ -981,7 +988,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Filter className="w-5 h-5" />
               {(togounSubTab === "pages" || togounSubTab === "groupes" || togounSubTab === "activites") && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-500" />
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-blue-500" />
               )}
             </button>
 
@@ -997,7 +1004,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               title="Publications enregistrées"
               aria-label="Publications enregistrées"
-              className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+              className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                 togounSubTab === "favoris" ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
               }`}
             >
@@ -1011,7 +1018,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setStatsModalOpen(true)}
               title="Statistiques globales et personnelles"
               aria-label="Statistiques"
-              className={`relative flex items-center justify-center px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+              className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                 statsModalOpen ? "text-blue-400 bg-white/10" : "text-slate-300 hover:text-white"
               }`}
             >
@@ -1028,7 +1035,7 @@ export const Header: React.FC<HeaderProps> = ({
               title="Créer : Publication, Direct Live, Page, Groupe, Activité"
               aria-label="Menu Créer Togoun"
               aria-expanded={togounCreateMenuOpen}
-              className={`flex items-center justify-center w-9 h-9 rounded-full text-white shadow-md shadow-blue-600/30 transition-transform active:scale-95 cursor-pointer ${
+              className={`flex items-center justify-center w-10 h-10 rounded-full text-white shadow-md shadow-blue-600/30 transition-transform active:scale-95 cursor-pointer flex-shrink-0 ${
                 togounCreateMenuOpen ? "bg-blue-500 rotate-45" : "bg-blue-600 hover:bg-blue-700"
               }`}
             >
@@ -1039,7 +1046,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={isLoggedIn ? onOpenProfile : onOpenLogin}
-              className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 max-w-[130px] cursor-pointer"
+              className="flex items-center gap-1.5 pl-1.5 pr-2 min-h-[40px] rounded-full bg-white/10 hover:bg-white/15 border border-white/15 max-w-[110px] min-[360px]:max-w-[130px] cursor-pointer"
               title={isLoggedIn ? "Mon Profil" : "Se connecter"}
             >
               <div className="w-6 h-6 rounded-full overflow-hidden border border-blue-400 bg-blue-700 flex items-center justify-center flex-shrink-0">
@@ -1050,7 +1057,7 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </div>
               <span className="text-[10px] font-bold text-white truncate">
-                {isLoggedIn ? (userTitle || userName || "Mon profil") : "Connexion"}
+                {!authReady ? "..." : isLoggedIn ? (userTitle || userName || "Mon profil") : "Connexion"}
               </span>
             </button>
           </nav>

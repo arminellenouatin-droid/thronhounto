@@ -447,21 +447,21 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="font-serif font-bold text-xl sm:text-2xl text-[#0A1628]">Thronhi</h1>
-            <p className="hidden sm:block text-xs text-slate-600">
-              Boutique communautaire — votre argent est protégé jusqu&apos;à la livraison
+            <p className="text-[11px] sm:text-xs text-slate-600 truncate">
+              Boutique communautaire · Paiement sécurisé en séquestre
             </p>
           </div>
 
-          {/* Boutons mobiles Recherche dépliable + Filtre */}
+          {/* Boutons mobiles Recherche dépliable + Filtre (cibles 44px) */}
           {activeTab === "catalogue" && (
-            <div className="flex sm:hidden items-center gap-1.5">
+            <div className="flex sm:hidden items-center gap-1.5 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setMobileSearchOpen((o) => !o);
                   setMobileFilterOpen(false);
                 }}
-                className={`p-2 rounded-full border cursor-pointer ${
+                className={`w-11 h-11 flex items-center justify-center rounded-full border cursor-pointer ${
                   mobileSearchOpen || searchQuery
                     ? "bg-blue-600 text-white border-blue-600"
                     : "bg-slate-100 text-[#0A1628] border-slate-200"
@@ -476,7 +476,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                   setMobileFilterOpen((o) => !o);
                   setMobileSearchOpen(false);
                 }}
-                className={`relative p-2 rounded-full border cursor-pointer ${
+                className={`relative w-11 h-11 flex items-center justify-center rounded-full border cursor-pointer ${
                   mobileFilterOpen || selectedType !== "Tous"
                     ? "bg-blue-600 text-white border-blue-600"
                     : "bg-slate-100 text-[#0A1628] border-slate-200"
@@ -485,7 +485,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 {selectedType !== "Tous" && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#0A1628] border border-white" />
+                  <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#0A1628] border border-white" />
                 )}
               </button>
             </div>
@@ -578,8 +578,8 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
               </div>
             )}
 
-            {/* Pilules catégories sur Desktop/Tablette (sm+) */}
-            <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto pb-1">
+            {/* Pilules catégories sur Desktop/Tablette (sm+) — retour à la ligne propre sans débordement à 768px */}
+            <div className="hidden sm:flex flex-wrap items-center gap-1.5 pb-1 max-w-full">
               {typesLabels.map((t) => {
                 const Icon = t.icon;
                 const isSelected = selectedType === t.id;
