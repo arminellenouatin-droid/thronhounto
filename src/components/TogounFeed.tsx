@@ -1005,6 +1005,31 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
   const [newActLoc, setNewActLoc] = useState("");
   const [newActDesc, setNewActDesc] = useState("");
 
+  // Écoute des raccourcis du menu « + » dans la 2e ligne d'en-tête mobile
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onTogounAction = (e: Event) => {
+      const action = (e as CustomEvent<{ action?: string }>).detail?.action;
+      if (!action) return;
+      if (!currentUser) {
+        onOpenLogin?.();
+        return;
+      }
+      if (action === "live") {
+        if (onLaunchLive) onLaunchLive();
+        else onOpenVideoImmersion?.("post-live-now");
+      } else if (action === "create_page") {
+        setShowCreatePageModal(true);
+      } else if (action === "create_group") {
+        setShowCreateGroupModal(true);
+      } else if (action === "create_activity") {
+        setShowCreateActivityModal(true);
+      }
+    };
+    window.addEventListener("thron:togoun-action", onTogounAction);
+    return () => window.removeEventListener("thron:togoun-action", onTogounAction);
+  }, [currentUser, onLaunchLive, onOpenLogin, onOpenVideoImmersion]);
+
   // ==========================================================================
   // HANDLERS RÉSEAU SOCIAL
   // ==========================================================================
@@ -1511,6 +1536,14 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
             >
               <Plus className="w-4 h-4 text-blue-600" />
               <span>Créer une Page</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateGroupModal(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-blue-600" />
+              <span>Créer un Groupe</span>
             </button>
             <button
               type="button"

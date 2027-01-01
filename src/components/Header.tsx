@@ -142,6 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
   const [togounFilterOpen, setTogounFilterOpen] = useState(false);
+  const [togounCreateMenuOpen, setTogounCreateMenuOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [hideTopRowOnScroll, setHideTopRowOnScroll] = useState(false);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -250,6 +251,23 @@ export const Header: React.FC<HeaderProps> = ({
       active = false;
     };
   }, [statsModalOpen]);
+
+  const triggerTogounCreateAction = (
+    action: "post" | "live" | "create_page" | "create_group" | "create_activity"
+  ) => {
+    setTogounCreateMenuOpen(false);
+    if (!isLoggedIn) {
+      onOpenLogin?.();
+      return;
+    }
+    if (action === "post") {
+      handleQuickCreatePost();
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("thron:togoun-action", { detail: { action } }));
+    }
+  };
 
   const handleQuickCreatePost = () => {
     if (!isLoggedIn) {
@@ -839,13 +857,19 @@ export const Header: React.FC<HeaderProps> = ({
               <BarChart3 className="w-5 h-5" />
             </button>
 
-            {/* 4. Bouton « + » pour créer une publication */}
+            {/* 4. Bouton « + » regroupant Publier, Live, Créer Page, Groupe, Activité */}
             <button
               type="button"
-              onClick={handleQuickCreatePost}
-              title="Créer une publication"
-              aria-label="Créer une publication"
-              className="flex items-center justify-center w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/30 transition-transform active:scale-95 cursor-pointer"
+              onClick={() => {
+                setTogounFilterOpen(false);
+                setTogounCreateMenuOpen((v) => !v);
+              }}
+              title="Créer : Publication, Direct Live, Page, Groupe, Activité"
+              aria-label="Menu Créer Togoun"
+              aria-expanded={togounCreateMenuOpen}
+              className={`flex items-center justify-center w-9 h-9 rounded-full text-white shadow-md shadow-blue-600/30 transition-transform active:scale-95 cursor-pointer ${
+                togounCreateMenuOpen ? "bg-blue-500 rotate-45" : "bg-blue-600 hover:bg-blue-700"
+              }`}
             >
               <Plus className="w-5 h-5" />
             </button>
@@ -869,6 +893,58 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </button>
           </nav>
+        )}
+
+        {/* MENU POPOVER DU BOUTON « + » TOGOUN (PUBLIER, DIRECT LIVE, PAGE, GROUPE, ACTIVITÉ) */}
+        {togounCreateMenuOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setTogounCreateMenuOpen(false)} />
+            <div className="fixed right-3 top-24 md:top-28 w-[min(17rem,calc(100vw-1.5rem))] bg-[#090A0F] border border-slate-700 rounded-2xl shadow-2xl p-2 z-50 space-y-1 text-xs animate-fade-in">
+              <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-blue-400">
+                Créer sur Togoun thronton
+              </div>
+              <button
+                type="button"
+                onClick={() => triggerTogounCreateAction("post")}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-left text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4 text-blue-400" />
+                <span>Publier sur Togoun</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerTogounCreateAction("live")}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-left bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+              >
+                <Radio className="w-4 h-4 text-white" />
+                <span>Lancer un Direct Live</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerTogounCreateAction("create_page")}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-left text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Compass className="w-4 h-4 text-blue-400" />
+                <span>Créer une Page</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerTogounCreateAction("create_group")}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-left text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Users className="w-4 h-4 text-blue-400" />
+                <span>Créer un Groupe</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerTogounCreateAction("create_activity")}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-left text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Calendar className="w-4 h-4 text-blue-400" />
+                <span>Créer une Activité</span>
+              </button>
+            </div>
+          </>
         )}
 
         {/* MENU POPOVER DU BOUTON FILTRE TOGOUN (FIL, PAGES & TEMPLES, GROUPES, ACTIVITÉS) */}
