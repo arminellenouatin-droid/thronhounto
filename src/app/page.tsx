@@ -498,6 +498,9 @@ export default function Home() {
                 handleTabChange("outils");
                 setWalletViewOpen(false);
               }}
+              onOpenLives={() => {
+                setLiveAgoraOpen(true);
+              }}
               cartCount={cartCount}
               notifUnreadCount={notifUnreadCount}
               ordersCount={ordersCount}

@@ -65,6 +65,7 @@ interface HeaderProps {
   onOpenFavorites?: () => void;
   onOpenCart?: () => void;
   onOpenAnalytics?: () => void;
+  onOpenLives?: () => void;
   cartCount?: number;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
@@ -107,6 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenFavorites,
   onOpenCart,
   onOpenAnalytics,
+  onOpenLives,
   cartCount = 0,
   searchQuery = "",
   onSearchChange,
@@ -144,6 +146,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [togounFilterOpen, setTogounFilterOpen] = useState(false);
   const [togounCreateMenuOpen, setTogounCreateMenuOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [activeLivesCount, setActiveLivesCount] = useState(0);
   const [hideTopRowOnScroll, setHideTopRowOnScroll] = useState(false);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -227,6 +230,90 @@ export const Header: React.FC<HeaderProps> = ({
       if (scrollStopTimerRef.current) clearTimeout(scrollStopTimerRef.current);
     };
   }, [activeTab]);
+
+  // Récupération légère du nombre de lives en cours (/api/lives) pour l'icône Live dynamique
+  useEffect(() => {
+    let mounted = true;
+    const fetchLivesCount = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetch("/api/lives", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!mounted || !data) return;
+          const cnt = Array.isArray(data.lives) ? data.lives.length : 0;
+          setActiveLivesCount(cnt);
+        })
+        .catch(() => {});
+    };
+    fetchLivesCount();
+    const timer = setInterval(fetchLivesCount, 45000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  // Bouton Live unifié (change de couleur + affiche le nombre de lives en cours en étiquette)
+  const renderLiveIconButton = (variant: "desktop" | "mobile-flex" | "mobile-compact") => {
+    const hasLive = activeLivesCount > 0;
+    const handleClick = () => {
+      if (onOpenLives) onOpenLives();
+      else if (onSelectOutil) onSelectOutil("lives");
+    };
+    if (variant === "desktop") {
+      return (
+        <button
+          type="button"
+          onClick={handleClick}
+          className={`relative p-2 rounded-full transition-colors btn-press cursor-pointer ${
+            hasLive
+              ? "bg-blue-600/25 text-blue-400 ring-1 ring-blue-500/50 hover:bg-blue-600/35"
+              : "hover:bg-white/10 text-slate-300 hover:text-white"
+          }`}
+          title={
+            hasLive
+              ? `${activeLivesCount} Live(s) en cours — Cliquez pour regarder ou diffuser`
+              : "Lives Agora & Directs"
+          }
+          aria-label="Lives en direct"
+        >
+          <Radio className={`w-5 h-5 ${hasLive ? "animate-pulse text-blue-400" : ""}`} />
+          {hasLive && (
+            <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-black flex items-center justify-center ring-2 ring-[#0A1628]">
+              {activeLivesCount > 99 ? "99+" : activeLivesCount}
+            </span>
+          )}
+          <span className="sr-only">Lives</span>
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={handleClick}
+        title={
+          hasLive
+            ? `${activeLivesCount} Live(s) en cours`
+            : "Lives Agora & Directs"
+        }
+        aria-label="Lives en direct"
+        className={`relative ${
+          variant === "mobile-flex" ? "flex-1 min-w-[38px]" : "px-2.5"
+        } flex items-center justify-center py-2 rounded-lg transition-colors cursor-pointer ${
+          hasLive
+            ? "text-blue-400 bg-blue-600/20 ring-1 ring-blue-500/40"
+            : "text-slate-300 hover:text-white hover:bg-white/10"
+        }`}
+      >
+        <Radio className={`w-5 h-5 ${hasLive ? "animate-pulse text-blue-400" : ""}`} />
+        {hasLive && (
+          <span className="absolute top-0.5 right-1 min-w-[15px] h-3.5 px-1 bg-blue-600 text-white rounded-full text-[9px] font-black flex items-center justify-center ring-1 ring-[#0A1628]">
+            {activeLivesCount > 99 ? "99+" : activeLivesCount}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   // Charger les 3 volets de statistiques réelles (THRON HOUNTO, Lignée & Temple, Personnelles) depuis /api/stats/overview
   useEffect(() => {
@@ -712,6 +799,9 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
+          {/* 0. Lives en direct (PC — 2e ligne d'en-tête) */}
+          {renderLiveIconButton("desktop")}
+
           {/* 1. Message Atinsa */}
           <button
             onClick={isLoggedIn ? onOpenMessenger : onOpenLogin}
@@ -827,7 +917,10 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            {/* 2. Publications enregistrées */}
+            {/* 2. Lives en direct (change de couleur + badge nombre quand live actif) */}
+            {renderLiveIconButton("mobile-compact")}
+
+            {/* 3. Publications enregistrées */}
             <button
               type="button"
               onClick={() => {
@@ -1127,25 +1220,13 @@ export const Header: React.FC<HeaderProps> = ({
             document.body
           )}
 
-        {/* 2ᵉ LIGNE MOBILE : THRONHI (Écouter, Catalogue, Vendre, Commandes, Règles + Profil) */}
+        {/* 2ᵉ LIGNE MOBILE : THRONHI (Lives remplace Écouter, Catalogue, Vendre, Commandes, Règles + Profil) */}
         {activeTab === "thronhi" && onThronhiSubTabChange && (
           <nav
             aria-label="Navigation Thronhi"
             className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
           >
-            <button
-              type="button"
-              onClick={() =>
-                onSpeakPageGuide?.(
-                  "Bienvenue sur la boutique Thronhi. Touchez un article pour voir ses détails ou ouvrez le panier en haut."
-                )
-              }
-              title="Écouter le guide vocal"
-              aria-label="Écouter"
-              className="flex-1 flex items-center justify-center py-2 rounded-lg text-slate-300 hover:text-white cursor-pointer"
-            >
-              <Volume2 className="w-5 h-5" />
-            </button>
+            {renderLiveIconButton("mobile-flex")}
             {[
               { id: "catalogue" as const, label: "Catalogue", icon: Store, badge: 0 },
               { id: "vendeur" as const, label: "Vendre", icon: PlusCircle, badge: 0 },
@@ -1193,25 +1274,13 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
         )}
 
-        {/* 2ᵉ LIGNE MOBILE : NOUYIN THRONTON (Écouter, Médiathèque, Espace Éditeur, Tarifs & Quota + Profil) */}
+        {/* 2ᵉ LIGNE MOBILE : NOUYIN THRONTON (Lives remplace Écouter, Médiathèque, Espace Éditeur, Tarifs & Quota + Profil) */}
         {activeTab === "nouyin" && onNouyinSubTabChange && (
           <nav
             aria-label="Navigation Nouyin"
             className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
           >
-            <button
-              type="button"
-              onClick={() =>
-                onSpeakPageGuide?.(
-                  "Vous êtes dans la médiathèque Nouyin thronton. Appuyez sur Lecture sur n'importe quel audio ou vidéo."
-                )
-              }
-              title="Écouter le guide vocal"
-              aria-label="Écouter"
-              className="flex-1 flex items-center justify-center py-2 rounded-lg text-slate-300 hover:text-white cursor-pointer"
-            >
-              <Volume2 className="w-5 h-5" />
-            </button>
+            {renderLiveIconButton("mobile-flex")}
             {[
               { id: "mediatheque" as const, label: "Médiathèque", icon: BookOpen },
               { id: "editeur" as const, label: "Espace Éditeur", icon: Upload },
@@ -1253,12 +1322,13 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
         )}
 
-        {/* 2ᵉ LIGNE MOBILE : LIGNÉE (Arbre généalogique, Gestion & Annonces, Landing, Statistiques + Profil) */}
+        {/* 2ᵉ LIGNE MOBILE : LIGNÉE (Lives, Arbre généalogique, Gestion & Annonces, Landing, Statistiques + Profil) */}
         {activeTab === "lignee" && onLineageViewModeChange && (
           <nav
             aria-label="Navigation Lignée"
             className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-around gap-1"
           >
+            {renderLiveIconButton("mobile-flex")}
             {[
               { id: "tree" as const, label: "Arbre généalogique", icon: GitBranch },
               { id: "dashboard" as const, label: "Gestion & Annonces", icon: Megaphone },
@@ -1309,17 +1379,16 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
         )}
 
-        {/* 2ᵉ LIGNE MOBILE : OUTILS (Portefeuille, Thronhi, Tontines, Lives, Agenda, Nouyin, Stats + Profil) */}
+        {/* 2ᵉ LIGNE MOBILE : OUTILS (Lives remplace la 1re icône, Thronhi, Tontines, Agenda, Nouyin, Stats + Profil) */}
         {activeTab === "outils" && onSelectOutil && (
           <nav
             aria-label="Navigation Outils"
             className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-between gap-0.5 overflow-x-auto no-scrollbar"
           >
+            {renderLiveIconButton("mobile-flex")}
             {[
-              { id: "wallet" as const, label: "Portefeuille & Abonnements", icon: Wallet },
               { id: "thronhi" as const, label: "Marketplace Thronhi", icon: Store },
               { id: "tontines" as const, label: "Tontines, Cotisations & Dons", icon: Coins },
-              { id: "lives" as const, label: "Lives Agora & Directs", icon: Radio },
               { id: "agenda" as const, label: "Agenda, Yesoufifo & Rituels", icon: Calendar },
               { id: "nouyin" as const, label: "Nouyin thronton (Médias)", icon: BookOpen },
               { id: "stats" as const, label: "Statistiques & Audience", icon: BarChart3 },

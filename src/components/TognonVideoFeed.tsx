@@ -1468,7 +1468,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
             <span className="text-[10px] font-semibold">Amis</span>
           </button>
 
-          {/* 2. Lives */}
+          {/* 2. Lives (change de couleur + badge nombre quand il y a des lives en cours) */}
           <button
             type="button"
             onClick={() => {
@@ -1479,14 +1479,28 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 containerRef.current.scrollTo({ top: 0, behavior: "smooth" });
               }
             }}
-            className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 transition-colors cursor-pointer ${
-              navTab === "live" && !profileAuthor ? "text-white" : "text-slate-400 hover:text-slate-200"
+            className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 rounded-xl transition-colors cursor-pointer ${
+              liveCount > 0
+                ? "text-blue-400 bg-blue-600/15"
+                : navTab === "live" && !profileAuthor
+                ? "text-white"
+                : "text-slate-400 hover:text-slate-200"
             }`}
           >
             <div className="relative">
-              <Radio className={`w-5 h-5 ${navTab === "live" && !profileAuthor ? "text-blue-400" : ""}`} />
+              <Radio
+                className={`w-5 h-5 ${
+                  liveCount > 0
+                    ? "text-blue-400 animate-pulse"
+                    : navTab === "live" && !profileAuthor
+                    ? "text-blue-400"
+                    : ""
+                }`}
+              />
               {liveCount > 0 && (
-                <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-black flex items-center justify-center ring-1 ring-[#090A0F]">
+                  {liveCount > 99 ? "99+" : liveCount}
+                </span>
               )}
             </div>
             <span className="text-[10px] font-semibold">Lives</span>
