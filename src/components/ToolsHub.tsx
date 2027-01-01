@@ -22,10 +22,11 @@ import {
 import { WalletAndSubscriptions } from "./WalletAndSubscriptions";
 import { Marketplace } from "./Marketplace";
 import { TontinesAndCotisations } from "./TontinesAndCotisations";
-import { AgendaAndCeremonies } from "./AgendaAndCeremonies";
 import { BibliothequeAndZindo } from "./BibliothequeAndZindo";
 import { AnalyticsDashboard } from "./AnalyticsDashboard";
 import { LivesAgora } from "./LivesAgora";
+import { AnnoncesPanel } from "./AnnoncesPanel";
+import { AgendaEventsPanel } from "./AgendaEventsPanel";
 
 interface ToolsHubProps {
   onNavigateToTree?: () => void;
@@ -83,11 +84,15 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
   };
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const syncFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
       const toolParam = params.get("tool");
-      if (toolParam) setActiveToolView(toolParam);
-    }
+      setActiveToolView(toolParam || null);
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
   // Synchronisation si initialToolView change
@@ -280,8 +285,18 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
           </button>
         </div>
 
-        {(activeToolView === "wallet" || activeToolView === "abonnement") && (
+        {activeToolView === "wallet" && (
           <WalletAndSubscriptions
+            section="wallet"
+            initialBalance={walletBalance}
+            ligneeName={currentUserLignee}
+            currentGrade={currentUserGrade}
+            onBalanceUpdate={onBalanceUpdate}
+          />
+        )}
+        {activeToolView === "abonnement" && (
+          <WalletAndSubscriptions
+            section="abonnement"
             initialBalance={walletBalance}
             ligneeName={currentUserLignee}
             currentGrade={currentUserGrade}
@@ -295,8 +310,9 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
             onBalanceUpdate={onBalanceUpdate}
           />
         )}
-        {(activeToolView === "tontines" || activeToolView === "cotisations" || activeToolView === "dons") && (
+        {activeToolView === "tontines" && (
           <TontinesAndCotisations
+            section="tontines"
             currentUserRole={currentUserRole}
             currentUserGrade={currentUserGrade}
             currentUserLignee={currentUserLignee}
@@ -306,39 +322,35 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
             onAnnounceToTogoun={onAnnounceToTogoun}
           />
         )}
-        {activeToolView === "lives" && <LivesAgora onClose={() => setActiveToolView(null)} />}
-        {(activeToolView === "agenda" || activeToolView === "ceremonies" || activeToolView === "yesoufifo") && (
-          <AgendaAndCeremonies
-            isLoggedIn={isLoggedIn}
-            isMemberOfLignee={isMemberOfLignee}
-            onOpenLogin={onOpenLogin}
-            onJoinLive={() => setActiveToolView("lives")}
+        {activeToolView === "cotisations" && (
+          <TontinesAndCotisations
+            section="cotisations"
+            currentUserRole={currentUserRole}
+            currentUserGrade={currentUserGrade}
+            currentUserLignee={currentUserLignee}
+            currentUserTemple={currentUserTemple}
+            userWalletBalance={walletBalance}
+            onBalanceUpdate={onBalanceUpdate}
+            onAnnounceToTogoun={onAnnounceToTogoun}
           />
         )}
-        {activeToolView === "annonces" && (
-          <div className="max-w-3xl mx-auto px-3 sm:px-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <Megaphone className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-base text-[#0A1628]">Annonces officielles</h3>
-                  <p className="text-xs text-slate-500">
-                    Publiez et consultez les annonces de votre temple et de la communauté sur Togoun thronton.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigateToTogoun?.()}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
-              >
-                Ouvrir Togoun thronton
-              </button>
-            </div>
-          </div>
+        {activeToolView === "dons" && (
+          <TontinesAndCotisations
+            section="dons"
+            currentUserRole={currentUserRole}
+            currentUserGrade={currentUserGrade}
+            currentUserLignee={currentUserLignee}
+            currentUserTemple={currentUserTemple}
+            userWalletBalance={walletBalance}
+            onBalanceUpdate={onBalanceUpdate}
+            onAnnounceToTogoun={onAnnounceToTogoun}
+          />
         )}
+        {activeToolView === "lives" && <LivesAgora onClose={() => openTool(null)} />}
+        {activeToolView === "agenda" && <AgendaEventsPanel section="agenda" />}
+        {activeToolView === "ceremonies" && <AgendaEventsPanel section="ceremonies" />}
+        {activeToolView === "yesoufifo" && <AgendaEventsPanel section="yesoufifo" />}
+        {activeToolView === "annonces" && <AnnoncesPanel />}
         {activeToolView === "administration" && (
           <div className="max-w-3xl mx-auto px-3 sm:px-6">
             <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-sm">
@@ -435,7 +447,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
         </div>
       </div>
 
-      {/* GRILLE DES OUTILS INTERACTIFS (2 PAR LIGNE SUR MOBILE) */}
+      {/* GRILLE DES OUTILS INTERACTIFS (2 PAR LIGNE SUR MOBILE — PERMALIENS ACTIFS) */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
         {tools.map((t) => {
           const Icon = t.icon;
@@ -443,7 +455,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
           return (
             <div
               key={t.id}
-              onClick={() => setActiveToolView(t.id)}
+              onClick={() => openTool(t.id)}
               className="bg-white rounded-2xl p-4 border border-thron-border shadow-sm hover:shadow-md hover:border-blue-500/30 transition-all cursor-pointer flex flex-col justify-between group"
             >
               <div>

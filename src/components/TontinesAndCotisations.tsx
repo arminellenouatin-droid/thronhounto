@@ -96,6 +96,7 @@ interface TontinesAndCotisationsProps {
   userWalletBalance?: number;
   onBalanceUpdate?: (newBal: number) => void;
   onAnnounceToTogoun?: (announcement: string) => void;
+  section?: "tontines" | "cotisations" | "dons";
 }
 
 export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
@@ -106,8 +107,17 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
   userWalletBalance = 45000,
   onBalanceUpdate,
   onAnnounceToTogoun,
+  section,
 }) => {
-  const [activeTab, setActiveTab] = useState<"tontines" | "cotisations" | "dons">("tontines");
+  const [activeTab, setActiveTab] = useState<"tontines" | "cotisations" | "dons">(section || "tontines");
+  const [tontineNotifs, setTontineNotifs] = useState<{ id: string; title: string; body: string; created_at: string }[]>([]);
+  const [myTontinePayments, setMyTontinePayments] = useState<
+    { id: string; tontineNom: string; montantFCFA: number; mode: string; statut: string; reference: string; createdAt: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (section) setActiveTab(section);
+  }, [section]);
 
   // Liste des tontines chargée en direct depuis Neon (/api/tontines)
   const [tontines, setTontines] = useState<Tontine[]>([]);
@@ -149,6 +159,23 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
       if (data?.success && Array.isArray(data.tontines)) {
         setCanCreateTontine(Boolean(data.canCreate));
         setCreateBlockReason(data.createBlockReason || null);
+        const allPayments: { id: string; tontineNom: string; montantFCFA: number; mode: string; statut: string; reference: string; createdAt: string }[] = [];
+        data.tontines.forEach((t: any) => {
+          if (Array.isArray(t.payments)) {
+            t.payments.forEach((pay: any) => {
+              allPayments.push({
+                id: String(pay.id),
+                tontineNom: t.nom,
+                montantFCFA: Number(pay.montantFCFA || 0),
+                mode: pay.mode || "wallet",
+                statut: pay.statut || "valide",
+                reference: pay.reference || "",
+                createdAt: pay.createdAt || "",
+              });
+            });
+          }
+        });
+        setMyTontinePayments(allPayments);
         setTontines(
           data.tontines.map((t: any) => ({
             id: String(t.id),
@@ -191,6 +218,19 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
 
   useEffect(() => {
     loadTontines();
+    fetch("/api/notifications", { cache: "no-store", credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.success && Array.isArray(d.notifications)) {
+          setTontineNotifs(
+            d.notifications.filter((n: any) =>
+              String(n.type || "").includes("tontine") ||
+              String(n.title || "").toLowerCase().includes("tontine")
+            )
+          );
+        }
+      })
+      .catch(() => {});
   }, [loadTontines]);
 
   // Soumission de la création de tontine vers Neon (/api/tontines)
@@ -460,22 +500,34 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
 
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-6">
-      {/* BANNIÈRE ET ONGLETS */}
+      {/* BANNIÈRE DÉDIÉE À LA SECTION ACTIVE (SANS MÉLANGER TONTINES, COTISATIONS & DONS) */}
       <div className="bg-gradient-to-r from-thron-navy via-thron-blue to-thron-navy rounded-3xl p-5 sm:p-6 text-white shadow-sacred border border-blue-500/25">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span className="text-[10px] font-bold tracking-widest text-blue-500 uppercase">
-              Solidarité, Épargne & Offrandes Sacrées
+            <span className="text-[10px] font-bold tracking-widest text-blue-300 uppercase">
+              {activeTab === "tontines"
+                ? "Espace Épargne Solidaire"
+                : activeTab === "cotisations"
+                ? "Espace Cotisations & Dîmes"
+                : "Espace Offrandes & Reçus"}
             </span>
             <h2 className="font-serif text-xl sm:text-2xl font-bold mt-1">
-              Tontines, Cotisations & Dons
+              {activeTab === "tontines"
+                ? "Mes Tontines"
+                : activeTab === "cotisations"
+                ? "Cotisations du Temple & de la Lignée"
+                : "Dons & Offrandes Sacrées"}
             </h2>
             <p className="text-xs text-blue-200 mt-0.5">
-              Système de tontines certifié avec commission fixe de 8%, cotisations libres ou fixes et reçus cultuels.
+              {activeTab === "tontines"
+                ? "Suivez vos tontines accessibles, vos échéances, retards/pénalités, paiements et statistiques."
+                : activeTab === "cotisations"
+                ? "Réglez vos cotisations fixes ou libres et consultez vos justificatifs."
+                : "Effectuez un don ponctuel ou récurrent et téléchargez vos reçus officiels."}
             </p>
           </div>
 
-          {isGradeEligibleToCreate && (
+          {activeTab === "tontines" && isGradeEligibleToCreate && (
             <button
               onClick={() => setCreateTontineOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.97] text-white font-bold text-xs shadow-md shadow-blue-900/30 transition-all flex items-center gap-2 self-start sm:self-auto cursor-pointer"
@@ -485,39 +537,41 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
           )}
         </div>
 
-        {/* 3 ONGLETS */}
-        <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-          <button
-            onClick={() => setActiveTab("tontines")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "tontines"
-                ? "bg-blue-600 text-white shadow"
-                : "bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            <Coins className="w-4 h-4" /> Tontines ({tontines.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("cotisations")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "cotisations"
-                ? "bg-blue-600 text-white shadow"
-                : "bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            <CreditCard className="w-4 h-4" /> Cotisations ({cotisations.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("dons")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "dons"
-                ? "bg-blue-600 text-white shadow"
-                : "bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            <HeartHandshake className="w-4 h-4" /> Dons & Reçus ({donsHistorique.length})
-          </button>
-        </div>
+        {/* Onglets affichés uniquement si aucune section précise n'est imposée */}
+        {!section && (
+          <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+            <button
+              onClick={() => setActiveTab("tontines")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === "tontines"
+                  ? "bg-blue-600 text-white shadow"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              }`}
+            >
+              <Coins className="w-4 h-4" /> Tontines ({tontines.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("cotisations")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === "cotisations"
+                  ? "bg-blue-600 text-white shadow"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              }`}
+            >
+              <CreditCard className="w-4 h-4" /> Cotisations ({cotisations.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("dons")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === "dons"
+                  ? "bg-blue-600 text-white shadow"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              }`}
+            >
+              <HeartHandshake className="w-4 h-4" /> Dons & Reçus ({donsHistorique.length})
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ============================================================== */}
@@ -525,6 +579,103 @@ export const TontinesAndCotisations: React.FC<TontinesAndCotisationsProps> = ({
       {/* ============================================================== */}
       {activeTab === "tontines" && (
         <div className="space-y-4">
+          {/* TABLEAU DE BORD STATISTIQUES CRÉATEUR (POUR LES COMPTES TEMPLE / LIGNÉE) */}
+          {isGradeEligibleToCreate && (
+            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-blue-700">
+                Statistiques de vos tontines (Créateur)
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  {
+                    label: "Tontines actives",
+                    val: tontines.filter((t) => t.isOrganizer && t.statut !== "terminee").length,
+                  },
+                  {
+                    label: "Tontines passées",
+                    val: tontines.filter((t) => t.isOrganizer && t.statut === "terminee").length,
+                  },
+                  {
+                    label: "Total collecté",
+                    val: `${tontines
+                      .filter((t) => t.isOrganizer)
+                      .reduce((acc, t) => acc + t.soldeCollecteFCFA, 0)
+                      .toLocaleString("fr-FR")} F`,
+                  },
+                  {
+                    label: "Total reversé",
+                    val: `${tontines
+                      .filter((t) => t.isOrganizer)
+                      .reduce((acc, t) => acc + t.soldeReverseFCFA, 0)
+                      .toLocaleString("fr-FR")} F`,
+                  },
+                ].map((st) => (
+                  <div key={st.label} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span className="text-base sm:text-lg font-black text-[#0A1628] block leading-none">{st.val}</span>
+                    <span className="text-[10px] font-semibold text-slate-500 mt-1 block">{st.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SUIVI MEMBRE : MES ÉCHÉANCES, RETARDS / PÉNALITÉS, NOTIFICATIONS & PAIEMENTS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0A1628] flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-blue-600" /> Mes échéances, retards &amp; pénalités
+              </h4>
+              {tontines.filter((t) => t.isParticipant).length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Vous n&apos;êtes inscrit(e) dans aucune tontine pour le moment. Aucun retard ni pénalité.
+                </p>
+              ) : (
+                <div className="space-y-1.5 text-xs">
+                  {tontines
+                    .filter((t) => t.isParticipant)
+                    .map((t) => (
+                      <div key={t.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#0A1628] truncate">{t.nom}</p>
+                          <p className="text-[10px] text-slate-500">
+                            {t.periodicite} • Démarrage : {t.dateDemarrage}
+                          </p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold flex-shrink-0">
+                          0 pénalité
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0A1628] flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-blue-600" /> Historique des paiements &amp; notifications ({myTontinePayments.length})
+              </h4>
+              {myTontinePayments.length === 0 && tontineNotifs.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Vos paiements de parts et notifications d&apos;échéances apparaîtront ici automatiquement.
+                </p>
+              ) : (
+                <div className="space-y-1.5 max-h-36 overflow-y-auto text-[11px]">
+                  {myTontinePayments.slice(0, 6).map((p) => (
+                    <div key={p.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="font-semibold text-[#0A1628] truncate">{p.tontineNom} ({p.mode})</span>
+                      <strong className="text-blue-700 flex-shrink-0">{p.montantFCFA.toLocaleString("fr-FR")} F</strong>
+                    </div>
+                  ))}
+                  {tontineNotifs.slice(0, 4).map((n) => (
+                    <div key={n.id} className="p-2 rounded-xl bg-blue-50/60 border border-blue-200 text-slate-700">
+                      <strong className="block text-[#0A1628]">{n.title}</strong>
+                      <span className="text-[10px]">{n.body}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
           {/* Règles de gestion des tontines */}
           <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200 text-xs text-slate-700 space-y-1.5">
             <div className="flex items-center justify-between gap-2">

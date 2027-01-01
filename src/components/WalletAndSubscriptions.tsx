@@ -43,6 +43,7 @@ interface WalletAndSubscriptionsProps {
   ligneeName?: string;
   currentGrade?: string;
   onBalanceUpdate?: (newBalance: number) => void;
+  section?: "wallet" | "abonnement" | "all";
 }
 
 export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
@@ -50,7 +51,10 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
   ligneeName = "Lignée Mantinkpon ò",
   currentGrade = "Togbegan daho",
   onBalanceUpdate,
+  section = "all",
 }) => {
+  const showWalletOnly = section === "wallet";
+  const showAbonnementOnly = section === "abonnement";
   // Solde dynamique du wallet synchronisé avec l'API serveur /api/wallet et /api/subscriptions
   const { formatPrice } = useLocaleCurrency();
   const [balance, setBalance] = useState<number>(initialBalance);
@@ -361,8 +365,8 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
         </div>
       )}
 
-      {/* STATUT D'ABONNEMENT SAAS RÉEL (EXONÉRÉ À VIE VS ABONNEMENT PAYANT) */}
-      {isLifetimeExempt ? (
+      {/* STATUT D'ABONNEMENT SAAS RÉEL (UNIQUEMENT DANS ABONNEMENT, JAMAIS DANS PORTEFEUILLE WALLET) */}
+      {!showWalletOnly && (isLifetimeExempt ? (
         <div className="bg-[#0A1628] border border-blue-500/40 text-white p-4 rounded-2xl text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-blue-400 flex-shrink-0" />
@@ -400,9 +404,10 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
             {subscriptionStatus === "active" ? "Changer de formule" : "Souscrire maintenant"}
           </button>
         </div>
-      )}
+      ))}
 
-      {/* 1. CARTE DU PORTEFEUILLE STYLE WAVE / MOMO (CLARTÉ UNIVERSELLE) */}
+      {/* 1. CARTE DU PORTEFEUILLE STYLE WAVE / MOMO (MASQUÉE DANS ABONNEMENT SEUL) */}
+      {!showAbonnementOnly && (
       <div className="bg-[#0A1628] rounded-3xl p-6 sm:p-8 text-white border border-slate-800 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -458,10 +463,12 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* ============================================================== */}
-      {/* 2. GESTION DE L'ABONNEMENT DE LA LIGNÉE (Section 9.1)          */}
+      {/* 2. GESTION DE L'ABONNEMENT DE LA LIGNÉE (MASQUÉE DANS WALLET)  */}
       {/* ============================================================== */}
+      {!showWalletOnly && (
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-thron-border shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
@@ -574,10 +581,13 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* ============================================================== */}
-      {/* 3. CALCULATEUR DES COMMISSIONS (8%) & RÈGLES FINANCIÈRES       */}
+      {/* 3. CALCULATEUR DES COMMISSIONS & HISTORIQUE (WALLET UNIQUEMENT) */}
       {/* ============================================================== */}
+      {!showAbonnementOnly && (
+      <>
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-thron-border shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -695,6 +705,8 @@ export const WalletAndSubscriptions: React.FC<WalletAndSubscriptionsProps> = ({
           </table>
         </div>
       </div>
+      </>
+      )}
 
       {/* ============================================================== */}
       {/* MODAL 1 : RECHARGE KKIAPAY (Widget & Mobile Money)             */}
