@@ -420,7 +420,6 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
   }, [navSection, loadCalls]);
 
   useEffect(() => {
-    if (navSection !== "statuses") return;
     fetch("/api/stories", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -438,7 +437,7 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
         }
       })
       .catch(() => {});
-  }, [navSection]);
+  }, []);
 
   // 3. Charger les messages de la discussion active (polling 4s quand onglet visible)
   const loadMessages = useCallback(
@@ -477,6 +476,7 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
         setPeerLastSeen(data.peerLastSeen || null);
         setTypingUsers(Array.isArray(data.typingUsers) ? data.typingUsers : []);
         setGroupMembers(Array.isArray(data.groupMembers) ? data.groupMembers : []);
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("thron:messages-read"));
       } catch {
         // ignore
       }
@@ -1215,6 +1215,52 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
           </div>
         ) : (
           <>
+            {/* BARRE DE STATUTS 24H EN HAUT DANS « DISCUSSIONS » SUR MOBILE (AU-DESSUS DE LA RECHERCHE) */}
+            {navSection === "chats" && (
+              <div className="md:hidden px-3 py-2 bg-white border-b border-slate-100">
+                <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setNavSection("statuses")}
+                    className="flex flex-col items-center gap-1 flex-shrink-0 w-14 cursor-pointer"
+                  >
+                    <div className="relative w-11 h-11 rounded-full overflow-hidden border-2 border-slate-200">
+                      <img
+                        src={resolveUserPhoto(currentUser?.photoUrl, "homme")}
+                        alt="Mon statut"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center ring-2 ring-white">
+                        <Plus className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-600 truncate w-full text-center">
+                      Statuts
+                    </span>
+                  </button>
+                  {statuses.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setViewingStatus(st)}
+                      className="flex flex-col items-center gap-1 flex-shrink-0 w-14 cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-full p-[2px] ring-2 ring-blue-600 overflow-hidden">
+                        <img
+                          src={st.authorPhoto}
+                          alt={st.authorNom}
+                          className="w-full h-full rounded-full object-cover"
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-[#0A1628] truncate w-full text-center">
+                        {st.authorNom.split(" ")[0]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Recherche & Filtres */}
             <div className="p-2.5 border-b border-slate-100 space-y-2 bg-slate-50/70">
               <div className="relative">

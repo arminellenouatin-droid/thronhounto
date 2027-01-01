@@ -192,6 +192,39 @@ export async function GET(request: Request) {
       ).catch(() => {});
     }
 
+    // 0. COMPTEUR LÉGER DE MESSAGES NON LUS (POUR LE BADGE EN-TÊTE MOBILE & PC)
+    if (mode === "unread_count") {
+      if (!session) {
+        return NextResponse.json({ success: true, unreadCount: 0 });
+      }
+      const uid = String(session.id);
+      const cntRes = await queryNeon(
+        `SELECT COUNT(*)::int AS cnt
+         FROM atinsa_messages m
+         LEFT JOIN atinsa_read_receipts r ON r.conv_id = m.conv_id AND r.user_id = $1
+         LEFT JOIN togoun_groups g ON m.conv_id = ('grp-' || g.id::text)
+         WHERE m.sender_id <> $1
+           AND COALESCE(m.deleted_for_all, FALSE) = FALSE
+           AND (m.expires_at IS NULL OR m.expires_at > NOW())
+           AND m.created_at > COALESCE(r.last_read_at, '1970-01-01'::timestamptz)
+           AND (
+             (m.conv_id LIKE 'dm-%' AND (m.conv_id LIKE ('dm-' || $1 || '_%') OR m.conv_id LIKE ('%_' || $1)))
+             OR (
+               m.conv_id LIKE 'grp-%' AND (
+                 g.creator_id = $1
+                 OR EXISTS (SELECT 1 FROM togoun_group_members gm WHERE gm.group_id = g.id AND gm.user_id = $1)
+               )
+             )
+           )`,
+        [uid]
+      ).catch(() => ({ rows: [{ cnt: 0 }] }));
+
+      return NextResponse.json(
+        { success: true, unreadCount: Number(cntRes.rows?.[0]?.cnt || 0) },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
+
     // 1. LISTE DES APPELS & APPEL ENTRANT (SONNERIE)
     if (mode === "calls") {
       if (!session) return NextResponse.json({ success: false, error: "Connexion requise." }, { status: 401 });
@@ -384,7 +417,7 @@ export async function GET(request: Request) {
     // 3. LISTE DES CONVERSATIONS (AVEC VRAIS DERNIERS MESSAGES, NON-LUS, PRÉSENCE & APPEL ENTRANT)
     const uid = session ? String(session.id) : "__visitor__";
 
-    const [usersRes, groupsRes, lastMsgsRes, receiptsRes, presenceRes, prefsRes, incomingRes] = await Promise.all([
+    const [usersRes, groupsRes, lastMsgsRes, unreadByConvRes, presenceRes, prefsRes, incomingRes] = await Promise.all([
       queryNeon(
         `SELECT id::text AS id, prenom, nom, role, sexe, photo_url, temple_id
          FROM utilisateurs
@@ -413,9 +446,17 @@ export async function GET(request: Request) {
          ORDER BY conv_id, created_at DESC`
       ).catch(() => ({ rows: [] as any[] })),
       session
-        ? queryNeon(`SELECT conv_id, last_read_at FROM atinsa_read_receipts WHERE user_id = $1`, [uid]).catch(() => ({
-            rows: [] as any[],
-          }))
+        ? queryNeon(
+            `SELECT m.conv_id, COUNT(*)::int AS cnt
+             FROM atinsa_messages m
+             LEFT JOIN atinsa_read_receipts r ON r.conv_id = m.conv_id AND r.user_id = $1
+             WHERE m.sender_id <> $1
+               AND COALESCE(m.deleted_for_all, FALSE) = FALSE
+               AND (m.expires_at IS NULL OR m.expires_at > NOW())
+               AND m.created_at > COALESCE(r.last_read_at, '1970-01-01'::timestamptz)
+             GROUP BY m.conv_id`,
+            [uid]
+          ).catch(() => ({ rows: [] as any[] }))
         : Promise.resolve({ rows: [] as any[] }),
       queryNeon(`SELECT user_id, last_seen FROM atinsa_presence`).catch(() => ({ rows: [] as any[] })),
       session
@@ -438,9 +479,9 @@ export async function GET(request: Request) {
     for (const lm of lastMsgsRes.rows || []) {
       lastMsgMap.set(String(lm.conv_id), lm);
     }
-    const receiptMap = new Map<string, number>();
-    for (const rc of receiptsRes.rows || []) {
-      receiptMap.set(String(rc.conv_id), new Date(rc.last_read_at).getTime());
+    const unreadMap = new Map<string, number>();
+    for (const ur of unreadByConvRes.rows || []) {
+      unreadMap.set(String(ur.conv_id), Number(ur.cnt || 0));
     }
     const presenceMap = new Map<string, number>();
     for (const pr of presenceRes.rows || []) {
@@ -469,8 +510,7 @@ export async function GET(request: Request) {
             ? "Vidéo"
             : "Document");
       const createdMs = lm.created_at ? new Date(lm.created_at).getTime() : 0;
-      const readMs = receiptMap.get(convKey) || 0;
-      const unread = session && String(lm.sender_id) !== uid && createdMs > readMs ? 1 : 0;
+      const unread = session ? unreadMap.get(convKey) || 0 : 0;
       const time = lm.created_at
         ? new Date(lm.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
         : "";
@@ -920,24 +960,65 @@ export async function POST(request: Request) {
       }
     }
 
-    // Notifications
+    // Notifications Push (in-app + barre OS + FCM) :
+    // - DM : vers le destinataire (sauf si conversation en sourdine)
+    // - Groupe Privé : vers tous les membres du groupe (sauf l'expéditeur et ceux en sourdine)
+    // - Groupe Public : vers la communauté
+    const notifBody = text
+      ? text.slice(0, 120)
+      : mediaType === "audio"
+      ? "Note vocale reçue"
+      : mediaType === "image"
+      ? "Photo reçue"
+      : mediaType === "video"
+      ? "Vidéo reçue"
+      : "Pièce jointe reçue";
+
     if (!isGroup && access.peerId) {
-      await dispatchSiteNotification({
-        targetUserId: access.peerId,
-        excludeUserId: uid,
-        type: "message",
-        title: `Nouveau message de ${senderNom}`,
-        body: text ? text.slice(0, 120) : "Pièce jointe envoyée",
-        targetTab: "togoun",
-        url: "/?tab=togoun",
-      }).catch(() => {});
+      const mutedRes = await queryNeon(
+        `SELECT 1 FROM atinsa_user_prefs WHERE user_id = $1 AND target_key = $2 AND is_muted = TRUE LIMIT 1`,
+        [access.peerId, convId]
+      ).catch(() => ({ rows: [] as any[] }));
+      if (mutedRes.rows.length === 0) {
+        await dispatchSiteNotification({
+          targetUserId: access.peerId,
+          excludeUserId: uid,
+          type: "message",
+          title: `💬 Nouveau message de ${senderNom}`,
+          body: notifBody,
+          targetTab: "togoun",
+          url: "/?tab=togoun",
+        }).catch(() => {});
+      }
+    } else if (isGroup && access.groupUuid && !publishedToFeed) {
+      const membersRes = await queryNeon(
+        `SELECT m.user_id
+         FROM togoun_group_members m
+         LEFT JOIN atinsa_user_prefs p ON p.user_id = m.user_id AND p.target_key = $2 AND p.is_muted = TRUE
+         WHERE m.group_id = $1::uuid AND m.user_id <> $3 AND p.user_id IS NULL
+         LIMIT 80`,
+        [access.groupUuid, convId, uid]
+      ).catch(() => ({ rows: [] as any[] }));
+      await Promise.all(
+        (membersRes.rows || []).map((mr: any) =>
+          dispatchSiteNotification({
+            targetUserId: String(mr.user_id),
+            excludeUserId: uid,
+            type: "group_message",
+            title: `💬 ${senderNom} dans un groupe`,
+            body: notifBody,
+            targetTab: "togoun",
+            url: "/?tab=togoun",
+          }).catch(() => {})
+        )
+      );
     } else if (publishedToFeed) {
       await dispatchSiteNotification({
         targetUserId: "all",
         excludeUserId: uid,
         type: "group_message",
-        title: `Nouvelle activité de ${senderNom}`,
-        body: text ? text.slice(0, 120) : "Nouveau média partagé dans un groupe public.",
+        title: `💬 ${senderNom} dans un groupe public`,
+        body: notifBody,
         targetTab: "togoun",
         url: "/?tab=togoun",
       }).catch(() => {});

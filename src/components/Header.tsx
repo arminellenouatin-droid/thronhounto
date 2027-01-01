@@ -158,6 +158,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [togounCreateMenuOpen, setTogounCreateMenuOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [livesMenuOpen, setLivesMenuOpen] = useState(false);
+  const [liveUnreadMessages, setLiveUnreadMessages] = useState(0);
+  const effectiveUnreadCount = Math.max(unreadCount, liveUnreadMessages);
   const [activeLives, setActiveLives] = useState<
     {
       id: string;
@@ -256,6 +258,35 @@ export const Header: React.FC<HeaderProps> = ({
       if (scrollStopTimerRef.current) clearTimeout(scrollStopTimerRef.current);
     };
   }, [activeTab]);
+
+  // Récupération légère du nombre de messages reçus non lus (/api/messages?mode=unread_count)
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setLiveUnreadMessages(0);
+      return;
+    }
+    let mounted = true;
+    const fetchUnread = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetch("/api/messages?mode=unread_count", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (mounted && data?.success) {
+            setLiveUnreadMessages(Number(data.unreadCount || 0));
+          }
+        })
+        .catch(() => {});
+    };
+    fetchUnread();
+    const timer = setInterval(fetchUnread, 30000);
+    const onRead = () => fetchUnread();
+    if (typeof window !== "undefined") window.addEventListener("thron:messages-read", onRead);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+      if (typeof window !== "undefined") window.removeEventListener("thron:messages-read", onRead);
+    };
+  }, [isLoggedIn]);
 
   // Récupération légère des lives en cours (/api/lives) pour l'icône Live dynamique et son panneau
   useEffect(() => {
@@ -501,9 +532,9 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-label="Messagerie Atinsa"
               >
                 <MessageSquare className="w-5 h-5" />
-                {isLoggedIn && unreadCount > 0 && (
+                {isLoggedIn && effectiveUnreadCount > 0 && (
                   <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
-                    {unreadCount}
+                    {effectiveUnreadCount > 99 ? "99+" : effectiveUnreadCount}
                   </span>
                 )}
               </button>
@@ -846,9 +877,9 @@ export const Header: React.FC<HeaderProps> = ({
             title={isLoggedIn ? "Messages Atinsa" : "Se connecter pour accéder aux messages Atinsa"}
           >
             <MessageSquare className="w-5 h-5" />
-            {isLoggedIn && unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 bg-blue-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
-                {unreadCount}
+            {isLoggedIn && effectiveUnreadCount > 0 && (
+              <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-blue-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-[#0A1628]">
+                {effectiveUnreadCount > 99 ? "99+" : effectiveUnreadCount}
               </span>
             )}
             <span className="sr-only">Messages</span>

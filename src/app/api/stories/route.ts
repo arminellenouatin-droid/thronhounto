@@ -142,8 +142,8 @@ export async function POST(request: Request) {
         targetUserId: "all",
         excludeUserId: String(session.id),
         type: "story",
-        title: `Nouvelle Story de ${session.prenom} ${session.nom}`,
-        body: caption || "Découvrez la nouvelle Story sur Togoun thronton.",
+        title: `Nouveau statut de ${session.prenom} ${session.nom}`,
+        body: caption || "Votre proche vient de publier un nouveau statut 24h.",
         targetTab: "togoun",
         url: "/?tab=togoun",
       }).catch(() => {});
