@@ -15,6 +15,7 @@ import {
   setAdmin2faCookie,
   verifyTotpCode,
 } from "@/lib/totp";
+import { generateQrCodeSvgDataUri } from "@/lib/qrcodeSvg";
 
 export const dynamic = "force-dynamic";
 
@@ -132,11 +133,13 @@ export async function POST(request: Request) {
 
       const accountName = session.email || "admin@thron.site";
       const otpauthUri = buildOtpAuthUri(secret, accountName, "THRON HOUNTO SaaS");
+      const qrCodeDataUri = generateQrCodeSvgDataUri(otpauthUri);
 
       return NextResponse.json({
         success: true,
         manualKey: formatManualKey(secret),
         otpauthUri,
+        qrCodeDataUri,
         accountName,
         issuer: "THRON HOUNTO SaaS",
       });

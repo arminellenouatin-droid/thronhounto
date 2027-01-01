@@ -100,7 +100,12 @@ export const MasterAdminDashboard: React.FC = () => {
   const [twoFaCode, setTwoFaCode] = useState("");
   const [twoFaError, setTwoFaError] = useState<string | null>(null);
   const [twoFaSubmitting, setTwoFaSubmitting] = useState(false);
-  const [setupData, setSetupData] = useState<{ manualKey: string; otpauthUri: string; accountName: string } | null>(null);
+  const [setupData, setSetupData] = useState<{
+    manualKey: string;
+    otpauthUri: string;
+    qrCodeDataUri?: string;
+    accountName: string;
+  } | null>(null);
   const [recoveryCodesOnce, setRecoveryCodesOnce] = useState<string[] | null>(null);
 
   const showToast = (msg: string) => {
@@ -175,6 +180,7 @@ export const MasterAdminDashboard: React.FC = () => {
       setSetupData({
         manualKey: data.manualKey,
         otpauthUri: data.otpauthUri,
+        qrCodeDataUri: data.qrCodeDataUri,
         accountName: data.accountName,
       });
     } catch {
@@ -435,12 +441,24 @@ export const MasterAdminDashboard: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleConfirm2faSetup} className="space-y-4">
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
                   <p className="font-bold text-[#0A1628]">
-                    Étape 1 : Ajoutez cette clé dans Google Authenticator
+                    Étape 1 : Scannez ce QR Code dans Google Authenticator
                   </p>
+                  {setupData.qrCodeDataUri && (
+                    <div className="flex flex-col items-center justify-center bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                      <img
+                        src={setupData.qrCodeDataUri}
+                        alt="QR Code Google Authenticator 2FA"
+                        className="w-48 h-48 sm:w-52 sm:h-52 object-contain"
+                      />
+                      <span className="mt-2 text-[10px] font-semibold text-slate-500">
+                        Google Authenticator → + → Scanner un code QR
+                      </span>
+                    </div>
+                  )}
                   <p className="text-[11px] text-slate-600">
-                    Dans Google Authenticator, touchez <strong>+</strong> → <strong>Saisir une clé de configuration</strong> (Type : Basé sur l&apos;heure) :
+                    Ou saisissez la clé manuellement (<strong>+</strong> → <strong>Saisir une clé de configuration</strong>, Type : Basé sur l&apos;heure) :
                   </p>
                   <div className="p-3 rounded-xl bg-[#0A1628] text-blue-300 font-mono text-xs tracking-wider break-all flex items-center justify-between gap-2">
                     <span>{setupData.manualKey}</span>
