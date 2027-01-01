@@ -172,6 +172,16 @@ export default function Home() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [walletViewOpen, setWalletViewOpen] = useState(false);
   const [liveAgoraOpen, setLiveAgoraOpen] = useState(false);
+  const [joiningLive, setJoiningLive] = useState<{
+    id?: string;
+    hostNom: string;
+    hostGrade?: string;
+    hostPhoto?: string;
+    lignee?: string;
+    temple?: string;
+    title?: string;
+    channelName?: string;
+  } | null>(null);
   const [atinsaMessengerOpen, setAtinsaMessengerOpen] = useState(false);
   const [consultationModalOpen, setConsultationModalOpen] = useState(false);
   const [donationModalOpen, setDonationModalOpen] = useState(false);
@@ -499,6 +509,11 @@ export default function Home() {
                 setWalletViewOpen(false);
               }}
               onOpenLives={() => {
+                setJoiningLive(null);
+                setLiveAgoraOpen(true);
+              }}
+              onJoinLive={(lv) => {
+                setJoiningLive(lv);
                 setLiveAgoraOpen(true);
               }}
               cartCount={cartCount}
@@ -787,13 +802,17 @@ export default function Home() {
         </div>
       )}
 
-      {/* 6. STUDIO LIVE AGORA STYLE TIKTOK LIVE (SOUS L'IDENTITÉ RÉELLE DU COMPTE) */}
+      {/* 6. STUDIO LIVE AGORA STYLE TIKTOK LIVE (HÔTE OU SPECTATEUR PARTICIPANT) */}
       {liveAgoraOpen && (
         <LivesAgora
           currentUser={currentUser}
-          mode="host"
+          mode={joiningLive ? "viewer" : "host"}
+          initialLive={joiningLive}
           onBalanceUpdate={handleBalanceUpdate}
-          onClose={() => setLiveAgoraOpen(false)}
+          onClose={() => {
+            setLiveAgoraOpen(false);
+            setJoiningLive(null);
+          }}
         />
       )}
 

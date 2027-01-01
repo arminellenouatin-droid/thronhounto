@@ -1060,6 +1060,26 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
           )}
         </div>
 
+        {/* BOUTON « + » POUR LANCER SON PROPRE LIVE EN MODE FIL LIVE (MASQUÉ DÈS QU'ON PARTICIPE À UN LIVE) */}
+        {navTab === "live" && !activeLiveAgora && !profileAuthor && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!currentUser) {
+                onOpenLogin?.();
+              } else if (onLaunchLive) {
+                onLaunchLive();
+              }
+            }}
+            title="Lancer mon propre Live"
+            aria-label="Lancer mon propre Live"
+            className="absolute top-16 lg:top-6 right-4 z-40 px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-2xl border border-white/25 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Lancer un Live</span>
+          </button>
+        )}
+
         {/* FLUX VERTICAL SNAP-SCROLL */}
         {filteredItems.length === 0 ? (
           <div className="text-center space-y-3 px-6 pb-20 lg:pb-0">
@@ -1116,11 +1136,27 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 <section
                   className="w-full h-full snap-start snap-always flex items-center justify-center lg:py-4 lg:gap-4 relative"
                 >
-                  {/* LECTEUR VIDÉO 9:16 */}
+                  {/* LECTEUR VIDÉO 9:16 (CLIC SUR UN LIVE = PARTICIPER DIRECTEMENT) */}
                   <div
-                    onClick={() => handleStageTap(item.id)}
+                    onClick={() => {
+                      if (item.isLive) {
+                        setActiveLiveAgora(item);
+                      } else {
+                        handleStageTap(item.id);
+                      }
+                    }}
                     className="relative w-full h-full lg:w-[410px] lg:h-[calc(100vh-32px)] lg:rounded-2xl overflow-hidden bg-[#090A0F] lg:border lg:border-slate-800 cursor-pointer flex items-center justify-center"
                   >
+                    {item.isLive && (
+                      <div className="absolute top-20 lg:top-5 left-4 z-20 flex items-center gap-2 pointer-events-none">
+                        <span className="px-2.5 py-1 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-lg">
+                          <Radio className="w-3 h-3 animate-pulse" /> EN DIRECT
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-bold border border-white/15">
+                          Toucher pour participer
+                        </span>
+                      </div>
+                    )}
                     <video
                       ref={(el) => {
                         videoRefs.current[item.id] = el;

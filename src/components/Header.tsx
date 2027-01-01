@@ -66,6 +66,16 @@ interface HeaderProps {
   onOpenCart?: () => void;
   onOpenAnalytics?: () => void;
   onOpenLives?: () => void;
+  onJoinLive?: (live: {
+    id: string;
+    hostNom: string;
+    hostGrade?: string;
+    hostPhoto?: string;
+    lignee?: string;
+    temple?: string;
+    title?: string;
+    channelName?: string;
+  }) => void;
   cartCount?: number;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
@@ -109,6 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCart,
   onOpenAnalytics,
   onOpenLives,
+  onJoinLive,
   cartCount = 0,
   searchQuery = "",
   onSearchChange,
@@ -146,7 +157,22 @@ export const Header: React.FC<HeaderProps> = ({
   const [togounFilterOpen, setTogounFilterOpen] = useState(false);
   const [togounCreateMenuOpen, setTogounCreateMenuOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
-  const [activeLivesCount, setActiveLivesCount] = useState(0);
+  const [livesMenuOpen, setLivesMenuOpen] = useState(false);
+  const [activeLives, setActiveLives] = useState<
+    {
+      id: string;
+      host_nom: string;
+      host_grade?: string;
+      host_photo?: string;
+      lignee?: string;
+      temple?: string;
+      title: string;
+      category?: string;
+      channel_name: string;
+      viewers_count?: number;
+    }[]
+  >([]);
+  const activeLivesCount = activeLives.length;
   const [hideTopRowOnScroll, setHideTopRowOnScroll] = useState(false);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -231,34 +257,45 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [activeTab]);
 
-  // Récupération légère du nombre de lives en cours (/api/lives) pour l'icône Live dynamique
+  // Récupération légère des lives en cours (/api/lives) pour l'icône Live dynamique et son panneau
   useEffect(() => {
     let mounted = true;
-    const fetchLivesCount = () => {
+    const fetchLives = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       fetch("/api/lives", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!mounted || !data) return;
-          const cnt = Array.isArray(data.lives) ? data.lives.length : 0;
-          setActiveLivesCount(cnt);
+          setActiveLives(Array.isArray(data.lives) ? data.lives : []);
         })
         .catch(() => {});
     };
-    fetchLivesCount();
-    const timer = setInterval(fetchLivesCount, 45000);
+    fetchLives();
+    const timer = setInterval(fetchLives, 45000);
     return () => {
       mounted = false;
       clearInterval(timer);
     };
   }, []);
 
-  // Bouton Live unifié (change de couleur + affiche le nombre de lives en cours en étiquette)
+  // Rafraîchir immédiatement la liste des lives dès l'ouverture du panneau Live
+  useEffect(() => {
+    if (!livesMenuOpen) return;
+    fetch("/api/lives", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.lives)) setActiveLives(data.lives);
+      })
+      .catch(() => {});
+  }, [livesMenuOpen]);
+
+  // Bouton Live unifié (ouvre le panneau : bouton "Lancer un live" + liste des lives en cours)
   const renderLiveIconButton = (variant: "desktop" | "mobile-flex" | "mobile-compact") => {
     const hasLive = activeLivesCount > 0;
     const handleClick = () => {
-      if (onOpenLives) onOpenLives();
-      else if (onSelectOutil) onSelectOutil("lives");
+      setTogounFilterOpen(false);
+      setTogounCreateMenuOpen(false);
+      setLivesMenuOpen(true);
     };
     if (variant === "desktop") {
       return (
@@ -1077,6 +1114,141 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </>
         )}
+
+        {/* MODALE / PANNEAU LIVES EN DIRECT (LANCER UN LIVE + LISTE DES LIVES EN COURS) */}
+        {livesMenuOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+              onClick={() => setLivesMenuOpen(false)}
+            >
+              <div
+                className="bg-white text-[#0A1628] rounded-3xl w-full max-w-md overflow-hidden border border-slate-200 shadow-2xl my-auto max-h-[88vh] flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* En-tête */}
+                <div className="bg-[#0A1628] text-white px-5 py-4 flex items-center justify-between gap-3 flex-shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`w-9 h-9 rounded-2xl flex items-center justify-center ${
+                        activeLivesCount > 0 ? "bg-blue-600 text-white" : "bg-white/10 text-blue-300"
+                      }`}
+                    >
+                      <Radio className={`w-5 h-5 ${activeLivesCount > 0 ? "animate-pulse" : ""}`} />
+                    </span>
+                    <div>
+                      <h3 className="font-serif font-bold text-base leading-tight">Lives en direct</h3>
+                      <p className="text-[11px] text-blue-200">
+                        {activeLivesCount > 0
+                          ? `${activeLivesCount} direct(s) en cours sur THRON HOUNTO`
+                          : "Aucun direct en cours actuellement"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLivesMenuOpen(false)}
+                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Corps */}
+                <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+                  {/* Bouton Lancer un live (toujours disponible) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLivesMenuOpen(false);
+                      if (!isLoggedIn) {
+                        onOpenLogin?.();
+                        return;
+                      }
+                      if (onOpenLives) onOpenLives();
+                      else if (onSelectOutil) onSelectOutil("lives");
+                    }}
+                    className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-600/25 cursor-pointer transition-colors"
+                  >
+                    <Radio className="w-4 h-4" />
+                    <span>Lancer un Live</span>
+                  </button>
+
+                  {/* Liste des lives en cours ou état vide */}
+                  {activeLivesCount === 0 ? (
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-2">
+                      <Radio className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-xs font-bold text-[#0A1628]">Aucun live en cours</p>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        Cliquez sur « Lancer un Live » ci-dessus pour démarrer une diffusion en direct avec votre communauté.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        Lives en cours — cliquez pour participer
+                      </p>
+                      {activeLives.map((lv) => (
+                        <button
+                          key={lv.id}
+                          type="button"
+                          onClick={() => {
+                            setLivesMenuOpen(false);
+                            if (onJoinLive) {
+                              onJoinLive({
+                                id: lv.id,
+                                hostNom: lv.host_nom,
+                                hostGrade: lv.host_grade,
+                                hostPhoto: lv.host_photo,
+                                lignee: lv.lignee,
+                                temple: lv.temple,
+                                title: lv.title,
+                                channelName: lv.channel_name,
+                              });
+                            } else if (onOpenLives) {
+                              onOpenLives();
+                            }
+                          }}
+                          className="w-full text-left bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-400 rounded-2xl p-3 flex items-center gap-3 transition-all cursor-pointer group"
+                        >
+                          <div className="relative flex-shrink-0">
+                            <img
+                              src={lv.host_photo || "/avatar-homme.svg"}
+                              alt={lv.host_nom}
+                              className="w-12 h-12 rounded-full object-cover border-2 border-blue-600"
+                            />
+                            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[8px] font-black uppercase tracking-wider">
+                              LIVE
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-xs sm:text-sm text-[#0A1628] truncate group-hover:text-blue-700">
+                              {lv.title || "Direct en cours"}
+                            </p>
+                            <p className="text-[11px] text-slate-600 truncate">
+                              {lv.host_nom} {lv.host_grade ? `• ${lv.host_grade}` : ""}
+                            </p>
+                            <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500">
+                              <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
+                                <Users className="w-3 h-3" /> {Number(lv.viewers_count || 1)} spectateur(s)
+                              </span>
+                              {lv.category && <span>• {lv.category}</span>}
+                            </div>
+                          </div>
+                          <span className="px-2.5 py-1.5 rounded-xl bg-[#0A1628] group-hover:bg-blue-600 text-white text-[10px] font-bold flex-shrink-0 transition-colors">
+                            Participer
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
 
         {/* MODALE STATISTIQUES GLOBALES DU SITE & PERSONNELLES DU COMPTE (PORTAL AU PREMIER PLAN) */}
         {statsModalOpen &&
