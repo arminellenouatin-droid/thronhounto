@@ -49,67 +49,72 @@ export async function GET(request: Request) {
 
     await ensureAuthColumns();
     await ensureDelegationColumns();
+    await queryNeon(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS family_links JSONB DEFAULT '[]'::jsonb`).catch(() => {});
 
-    // Liste des membres sous l'autorité de cette tête (descendance récursive + membres du même temple)
-    // Pour master_admin : accès à toute la lignée/plateforme
-    const membersRes =
-      session.role === "master_admin"
-        ? await queryNeon(
-            `SELECT u.id::text AS id, u.nom, u.prenom, u.sexe, u.email, u.telephone, u.role,
-                    u.affiliation, u.grade_id, COALESCE(g.nom, u.grade_id, 'Aucun') AS grade_nom,
-                    u.lignee_id, l.nom AS lignee_nom,
-                    u.temple_id, t.nom AS temple_nom,
-                    u.maitre_id::text AS maitre_id, u.statut_validation, u.photo_url,
-                    u.temple_responsibilities, u.delegated_permissions, u.delegated_by_head_id::text AS delegated_by_head_id,
-                    u.created_at
-             FROM utilisateurs u
-             LEFT JOIN grades g ON g.id = u.grade_id
-             LEFT JOIN lignees l ON l.id = u.lignee_id
-             LEFT JOIN temples t ON t.id = u.temple_id
-             WHERE u.lignee_id IS NOT NULL AND u.id <> $1
-             ORDER BY u.created_at DESC
-             LIMIT 300`,
-            [session.id]
-          )
-        : await queryNeon(
-            `WITH RECURSIVE sub AS (
-               SELECT id FROM utilisateurs WHERE maitre_id = $1 OR pere_direct_id = $1
-               UNION
-               SELECT u.id FROM utilisateurs u INNER JOIN sub s ON u.maitre_id = s.id OR u.pere_direct_id = s.id
-             )
-             SELECT u.id::text AS id, u.nom, u.prenom, u.sexe, u.email, u.telephone, u.role,
-                    u.affiliation, u.grade_id, COALESCE(g.nom, u.grade_id, 'Aucun') AS grade_nom,
-                    u.lignee_id, l.nom AS lignee_nom,
-                    u.temple_id, t.nom AS temple_nom,
-                    u.maitre_id::text AS maitre_id, u.statut_validation, u.photo_url,
-                    u.temple_responsibilities, u.delegated_permissions, u.delegated_by_head_id::text AS delegated_by_head_id,
-                    u.created_at
-             FROM utilisateurs u
-             LEFT JOIN grades g ON g.id = u.grade_id
-             LEFT JOIN lignees l ON l.id = u.lignee_id
-             LEFT JOIN temples t ON t.id = u.temple_id
-             WHERE (
-               u.id IN (SELECT id FROM sub)
-               OR (u.temple_id IS NOT NULL AND u.temple_id = (SELECT temple_id FROM utilisateurs WHERE id = $1 LIMIT 1))
-             )
-             AND u.id <> $1
-             ORDER BY u.created_at DESC
-             LIMIT 300`,
-            [session.id]
-          );
+    // RÈGLE HIÉRARCHIQUE STRICTE (y compris pour master_admin dans son espace Temple) :
+    // Seuls les membres situés STRICTEMENT EN DESSOUS de cette tête dans l'arbre généalogique sont listés.
+    // Aucun supérieur ni branche parallèle ne peut apparaître ici.
+    const membersRes = await queryNeon(
+      `WITH RECURSIVE sub AS (
+         SELECT u.id, 1 AS niveau, ARRAY[$1::uuid, u.id] AS path
+         FROM utilisateurs u
+         WHERE (u.maitre_id = $1::uuid OR u.pere_direct_id = $1::uuid)
+           AND u.id <> $1::uuid
+         UNION ALL
+         SELECT u.id, s.niveau + 1, s.path || u.id
+         FROM utilisateurs u
+         INNER JOIN sub s ON (u.maitre_id = s.id OR u.pere_direct_id = s.id)
+         WHERE NOT (u.id = ANY(s.path))
+           AND s.niveau < 15
+       ),
+       descendants AS (
+         SELECT id, MIN(niveau) AS niveau
+         FROM sub
+         GROUP BY id
+       )
+       SELECT u.id::text AS id, d.niveau, u.nom, u.prenom, u.sexe, u.email, u.telephone, u.role,
+              u.affiliation, u.family_links, u.grade_id, COALESCE(g.nom, u.grade_id, 'Aucun') AS grade_nom,
+              u.lignee_id, l.nom AS lignee_nom,
+              u.temple_id, t.nom AS temple_nom,
+              u.maitre_id::text AS maitre_id, u.statut_validation, u.photo_url,
+              u.temple_responsibilities, u.delegated_permissions, u.delegated_by_head_id::text AS delegated_by_head_id,
+              u.created_at
+       FROM descendants d
+       INNER JOIN utilisateurs u ON u.id = d.id
+       LEFT JOIN grades g ON g.id = u.grade_id
+       LEFT JOIN lignees l ON l.id = u.lignee_id
+       LEFT JOIN temples t ON t.id = u.temple_id
+       ORDER BY d.niveau ASC, u.created_at DESC
+       LIMIT 500`,
+      [session.id]
+    );
 
-    // Liste des têtes disponibles dans la lignée pour corriger la position dans l'arbre généalogique
+    // Têtes disponibles pour repositionner un membre : uniquement la tête active + ses sous-têtes descendantes
     const headsRes = await queryNeon(
-      `SELECT u.id::text AS id, u.prenom, u.nom, COALESCE(g.nom, u.grade_id, 'Hounnon') AS grade_nom
+      `WITH RECURSIVE sub AS (
+         SELECT u.id, ARRAY[$1::uuid, u.id] AS path
+         FROM utilisateurs u
+         WHERE (u.maitre_id = $1::uuid OR u.pere_direct_id = $1::uuid)
+           AND u.id <> $1::uuid
+         UNION ALL
+         SELECT u.id, s.path || u.id
+         FROM utilisateurs u
+         INNER JOIN sub s ON (u.maitre_id = s.id OR u.pere_direct_id = s.id)
+         WHERE NOT (u.id = ANY(s.path))
+       )
+       SELECT u.id::text AS id, u.prenom, u.nom, COALESCE(g.nom, u.grade_id, 'Hounnon') AS grade_nom
        FROM utilisateurs u
        LEFT JOIN grades g ON g.id = u.grade_id
-       WHERE u.role IN ('lineage_admin', 'master_admin')
-       ORDER BY u.prenom ASC, u.nom ASC
-       LIMIT 150`
+       WHERE u.id = $1::uuid
+          OR (u.id IN (SELECT id FROM sub) AND u.role IN ('lineage_admin', 'master_admin'))
+       ORDER BY (u.id = $1::uuid) DESC, u.prenom ASC, u.nom ASC
+       LIMIT 150`,
+      [session.id]
     );
 
     const members = (membersRes.rows || []).map((r: any) => ({
       id: String(r.id),
+      niveau: Number(r.niveau || 1),
       nom: r.nom || "",
       prenom: r.prenom || "",
       nomComplet: `${r.prenom || ""} ${r.nom || ""}`.trim(),
@@ -118,6 +123,7 @@ export async function GET(request: Request) {
       telephone: r.telephone || "",
       role: r.role || "member",
       affiliation: r.affiliation || "Hounvi",
+      familyLinks: Array.isArray(r.family_links) ? r.family_links : [],
       gradeId: r.grade_id || "aucun",
       gradeNom: r.grade_nom || "Aucun",
       ligneeNom: r.lignee_nom || "Lignée Mantinkpon ò",
@@ -138,7 +144,12 @@ export async function GET(request: Request) {
     }));
 
     return NextResponse.json(
-      { success: true, members, heads },
+      {
+        success: true,
+        members,
+        heads,
+        isMasterAdmin: session.role === "master_admin",
+      },
       { headers: { "Cache-Control": "private, no-store, max-age=0" } }
     );
   } catch (error: any) {
@@ -181,25 +192,27 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, error: "Membre invalide." }, { status: 400 });
     }
 
-    // Vérifier que ce membre appartient bien à la communauté de cette tête (sauf master_admin)
-    if (session.role !== "master_admin") {
-      const checkRes = await queryNeon(
-        `WITH RECURSIVE sub AS (
-           SELECT id FROM utilisateurs WHERE maitre_id = $1 OR pere_direct_id = $1
-           UNION
-           SELECT u.id FROM utilisateurs u INNER JOIN sub s ON u.maitre_id = s.id OR u.pere_direct_id = s.id
-         )
-         SELECT id FROM utilisateurs
-         WHERE id = $2 AND (
-           id IN (SELECT id FROM sub)
-           OR (temple_id IS NOT NULL AND temple_id = (SELECT temple_id FROM utilisateurs WHERE id = $1 LIMIT 1))
-         )
-         LIMIT 1`,
-        [session.id, memberId]
+    // Vérifier STRICTEMENT que ce membre est en dessous de la tête active dans l'arbre (y compris pour master_admin dans son espace Temple)
+    const checkRes = await queryNeon(
+      `WITH RECURSIVE sub AS (
+         SELECT u.id, ARRAY[$1::uuid, u.id] AS path
+         FROM utilisateurs u
+         WHERE (u.maitre_id = $1::uuid OR u.pere_direct_id = $1::uuid)
+           AND u.id <> $1::uuid
+         UNION ALL
+         SELECT u.id, s.path || u.id
+         FROM utilisateurs u
+         INNER JOIN sub s ON (u.maitre_id = s.id OR u.pere_direct_id = s.id)
+         WHERE NOT (u.id = ANY(s.path))
+       )
+       SELECT id FROM sub WHERE id = $2::uuid LIMIT 1`,
+      [session.id, memberId]
+    );
+    if (checkRes.rows.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Ce membre n'est pas situé en dessous de votre tête dans l'arbre généalogique." },
+        { status: 403 }
       );
-      if (checkRes.rows.length === 0) {
-        return NextResponse.json({ success: false, error: "Ce membre n'appartient pas à votre communauté." }, { status: 403 });
-      }
     }
 
     const action = String(body.action || "update_member");
@@ -235,6 +248,38 @@ export async function PATCH(request: Request) {
       body.maitreId && isValidUuid(String(body.maitreId)) && String(body.maitreId) !== memberId
         ? String(body.maitreId)
         : null;
+
+    // Vérifier que le nouveau parrain est bien la tête active ou une sous-tête en dessous d'elle
+    if (newMaitreId && newMaitreId !== session.id) {
+      const headCheck = await queryNeon(
+        `WITH RECURSIVE sub AS (
+           SELECT u.id, ARRAY[$1::uuid, u.id] AS path
+           FROM utilisateurs u
+           WHERE (u.maitre_id = $1::uuid OR u.pere_direct_id = $1::uuid)
+             AND u.id <> $1::uuid
+           UNION ALL
+           SELECT u.id, s.path || u.id
+           FROM utilisateurs u
+           INNER JOIN sub s ON (u.maitre_id = s.id OR u.pere_direct_id = s.id)
+           WHERE NOT (u.id = ANY(s.path))
+         )
+         SELECT id FROM sub WHERE id = $2::uuid LIMIT 1`,
+        [session.id, newMaitreId]
+      );
+      if (headCheck.rows.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "Impossible de rattacher un membre à une tête en dehors de votre descendance." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const familyLinks: string[] | null = Array.isArray(body.familyLinks)
+      ? body.familyLinks
+          .map((f: any) => String(f).trim().slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 10)
+      : null;
     const statutValidation = ["valide", "en_attente"].includes(String(body.statutValidation || ""))
       ? String(body.statutValidation)
       : null;
@@ -260,8 +305,9 @@ export async function PATCH(request: Request) {
            statut_validation = COALESCE($4, statut_validation),
            temple_responsibilities = $5::jsonb,
            delegated_permissions = $6::jsonb,
-           delegated_by_head_id = CASE WHEN jsonb_array_length($6::jsonb) > 0 THEN $7 ELSE NULL END
-       WHERE id = $8`,
+           delegated_by_head_id = CASE WHEN jsonb_array_length($6::jsonb) > 0 THEN $7 ELSE NULL END,
+           family_links = COALESCE($8::jsonb, family_links)
+       WHERE id = $9`,
       [
         gradeId,
         affiliation,
@@ -270,6 +316,7 @@ export async function PATCH(request: Request) {
         JSON.stringify(responsibilities),
         JSON.stringify(delegatedPermissions),
         session.id,
+        familyLinks ? JSON.stringify(familyLinks) : null,
         memberId,
       ]
     );

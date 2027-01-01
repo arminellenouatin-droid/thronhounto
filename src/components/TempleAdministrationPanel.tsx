@@ -17,10 +17,14 @@ import {
   KeyRound,
   AlertTriangle,
   RefreshCw,
+  Lock,
+  ArrowLeft,
 } from "lucide-react";
+import { MasterAdminDashboard } from "./MasterAdminDashboard";
 
 interface AdminMember {
   id: string;
+  niveau: number;
   nom: string;
   prenom: string;
   nomComplet: string;
@@ -29,6 +33,7 @@ interface AdminMember {
   telephone: string;
   role: string;
   affiliation: string;
+  familyLinks: string[];
   gradeId: string;
   gradeNom: string;
   ligneeNom: string;
@@ -57,6 +62,16 @@ const TEMPLE_RESPONSIBILITIES = [
   "Tassinon",
   "Conseiller",
   "Chargé de Communication",
+] as const;
+
+const FAMILY_LINK_OPTIONS = [
+  { id: "Vi", label: "Vi (Enfant)" },
+  { id: "Nonvi", label: "Nonvi (Frère / Sœur)" },
+  { id: "Assi", label: "Assi (Épouse)" },
+  { id: "To", label: "To (Père)" },
+  { id: "Non", label: "Non (Mère)" },
+  { id: "Atavi/Atagan", label: "Atavi / Atagan (Tante)" },
+  { id: "Yonlon", label: "Yonlon (Allié / Proche)" },
 ] as const;
 
 const DELEGATED_PERMISSIONS = [
@@ -99,15 +114,18 @@ const DELEGATED_PERMISSIONS = [
 
 const MALE_GRADE_OPTIONS = [
   { id: "aucun", label: "Aucun" },
-  { id: "m_hounvi", label: "Hounvi" },
-  { id: "m_atinkindouvi", label: "Atinkindouvi" },
-  { id: "m_kpindjigan", label: "Kpindjigan" },
-  { id: "m_hounondalidji", label: "Hounondalidji" },
-  { id: "m_hounnon", label: "Hounnon" },
-  { id: "m_hounnongan", label: "Hounnongan" },
-  { id: "m_hounnongangan", label: "Hounnongangan" },
-  { id: "m_hounnongan_daho", label: "Hounnongan daho" },
-  { id: "m_togbe", label: "Togbé" },
+  { id: "h_hounvi", label: "Hounvi" },
+  { id: "h_atinkindouvi", label: "Atinkindouvi" },
+  { id: "h_kpindjigan", label: "Kpindjigan" },
+  { id: "h_hounnon_do_alidji", label: "Hounondalidji" },
+  { id: "h_hounnon", label: "Hounnon" },
+  { id: "h_hounnongan", label: "Hounnongan" },
+  { id: "h_hounnongangan", label: "Hounnongangan" },
+  { id: "h_hounnongan_daho", label: "Hounnongan daho" },
+  { id: "h_togbe", label: "Togbé" },
+  { id: "h_togbegan", label: "Togbégan" },
+  { id: "h_togbegagangan", label: "Togbégangan" },
+  { id: "h_togbegan_daho", label: "Togbegan daho" },
 ];
 
 const FEMALE_GRADE_OPTIONS = [
@@ -116,7 +134,7 @@ const FEMALE_GRADE_OPTIONS = [
   { id: "f_atinkindouvi", label: "Atinkindouvi" },
   { id: "f_hounonsi", label: "Hounnonsi" },
   { id: "f_tassinon", label: "Tassinon" },
-  { id: "f_confonon", label: "Confonon" },
+  { id: "f_konfonon", label: "Confonon" },
   { id: "f_gbefa", label: "Gbéfa" },
 ];
 
@@ -131,22 +149,27 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
 }) => {
   const [members, setMembers] = useState<AdminMember[]>([]);
   const [heads, setHeads] = useState<AdminHead[]>([]);
+  const [isMasterAdmin, setIsMasterAdmin] = useState(false);
+  const [showMasterAdminView, setShowMasterAdminView] = useState(false);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Recherche et filtres
+  // Recherche et filtres sur la descendance
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterLevel, setFilterLevel] = useState("tous");
   const [filterGrade, setFilterGrade] = useState("tous");
   const [filterStatus, setFilterStatus] = useState("tous");
   const [filterResp, setFilterResp] = useState("tous");
+  const [filterFamily, setFilterFamily] = useState("tous");
   const [showFilters, setShowFilters] = useState(false);
 
   // Membre sélectionné pour édition complète
   const [selected, setSelected] = useState<AdminMember | null>(null);
   const [editGradeId, setEditGradeId] = useState("aucun");
   const [editAffiliation, setEditAffiliation] = useState("Hounvi");
+  const [editFamilyLinks, setEditFamilyLinks] = useState<string[]>([]);
   const [editMaitreId, setEditMaitreId] = useState("");
   const [editStatus, setEditStatus] = useState("valide");
   const [editResps, setEditResps] = useState<string[]>([]);
@@ -171,6 +194,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
       } else {
         setMembers(Array.isArray(data.members) ? data.members : []);
         setHeads(Array.isArray(data.heads) ? data.heads : []);
+        setIsMasterAdmin(Boolean(data.isMasterAdmin));
       }
     } catch {
       setErrorMsg("Erreur réseau lors du chargement de l'administration.");
@@ -187,6 +211,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
     setSelected(m);
     setEditGradeId(m.gradeId || "aucun");
     setEditAffiliation(m.affiliation || "Hounvi");
+    setEditFamilyLinks(Array.isArray(m.familyLinks) ? [...m.familyLinks] : []);
     setEditMaitreId(m.maitreId || "");
     setEditStatus(m.statutValidation || "valide");
     setEditResps(Array.isArray(m.responsibilities) ? [...m.responsibilities] : []);
@@ -216,6 +241,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
           memberId: selected.id,
           gradeId: editGradeId,
           affiliation: editAffiliation,
+          familyLinks: editFamilyLinks,
           maitreId: editMaitreId || null,
           statutValidation: editStatus,
           responsibilities: editResps,
@@ -265,6 +291,12 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
     }
   };
 
+  const uniqueLevels = useMemo(() => {
+    const s = new Set<number>();
+    members.forEach((m) => s.add(m.niveau || 1));
+    return Array.from(s).sort((a, b) => a - b);
+  }, [members]);
+
   const uniqueGrades = useMemo(() => {
     const s = new Set<string>();
     members.forEach((m) => {
@@ -277,15 +309,25 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
     const q = searchQuery.trim().toLowerCase();
     return members.filter((m) => {
       if (q) {
-        const hay = `${m.nomComplet} ${m.email} ${m.telephone} ${m.gradeNom} ${m.templeNom}`.toLowerCase();
+        const hay = `${m.nomComplet} ${m.email} ${m.telephone} ${m.gradeNom} ${m.templeNom} ${m.affiliation} ${m.familyLinks.join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (filterLevel !== "tous" && String(m.niveau) !== filterLevel) return false;
       if (filterGrade !== "tous" && m.gradeNom !== filterGrade) return false;
       if (filterStatus !== "tous" && m.statutValidation !== filterStatus) return false;
       if (filterResp !== "tous" && !m.responsibilities.includes(filterResp)) return false;
+      if (filterFamily !== "tous") {
+        const matchesFamilyLink = m.familyLinks.includes(filterFamily);
+        const matchesAffiliation = m.affiliation.toLowerCase() === filterFamily.toLowerCase();
+        if (!matchesFamilyLink && !matchesAffiliation) return false;
+      }
       return true;
     });
-  }, [members, searchQuery, filterGrade, filterStatus, filterResp]);
+  }, [members, searchQuery, filterLevel, filterGrade, filterStatus, filterResp, filterFamily]);
+
+  const activeFiltersCount = [filterLevel, filterGrade, filterStatus, filterResp, filterFamily].filter(
+    (v) => v !== "tous"
+  ).length;
 
   const stats = useMemo(() => {
     const pending = members.filter((m) => m.statutValidation === "en_attente").length;
@@ -293,6 +335,30 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
     const titled = members.filter((m) => m.responsibilities.length > 0).length;
     return { total: members.length, pending, delegated, titled };
   }, [members]);
+
+  // VUE MASTER ADMIN SAAS (PROTÉGÉE PAR 2FA GOOGLE AUTHENTICATOR)
+  if (showMasterAdminView && isMasterAdmin) {
+    return (
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 space-y-4 pb-10">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0A1628] text-white rounded-2xl px-4 py-3 border border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <Lock className="w-4 h-4 text-blue-400" />
+            <span className="text-xs font-bold">
+              Espace Master Admin SaaS (Protégé par 2FA Google Authenticator)
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowMasterAdminView(false)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Retour à mon espace Temple
+          </button>
+        </div>
+        <MasterAdminDashboard />
+      </div>
+    );
+  }
 
   if (forbidden) {
     return (
@@ -305,7 +371,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
             Espace réservé aux responsables de Temple ou Lignée
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-lg mx-auto">
-            L&apos;administration des membres, l&apos;attribution des responsabilités (Président, Secrétaire, Noukonto, Singan, Tassinon...) et la délégation des droits sont réservées aux comptes Têtes de temple ou de lignée.
+            L&apos;administration des membres en dessous de votre tête, l&apos;attribution des responsabilités (Président, Secrétaire, Noukonto, Singan, Tassinon...) et la délégation des droits sont réservées aux comptes Têtes de temple ou de lignée.
           </p>
           {onNavigateToTree && (
             <button
@@ -335,11 +401,21 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
                 Administrations et droits
               </h2>
               <p className="text-xs text-blue-200">
-                Gérez les membres, responsabilités, positions d&apos;arbre et délégations de votre temple ou lignée.
+                Membres situés en dessous de votre tête : grades, responsabilités, position d&apos;arbre et délégations.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isMasterAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowMasterAdminView(true)}
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+                title="Accéder à l'administration globale du SaaS (2FA Google Authenticator)"
+              >
+                <Lock className="w-3.5 h-3.5" /> Master Admin
+              </button>
+            )}
             {onNavigateToTree && (
               <button
                 type="button"
@@ -363,7 +439,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
         {/* KPIs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="bg-white/10 rounded-2xl p-3 border border-white/10">
-            <span className="text-[10px] uppercase tracking-wider text-blue-200 block">Membres</span>
+            <span className="text-[10px] uppercase tracking-wider text-blue-200 block">Sous ma tête</span>
             <strong className="text-lg font-bold text-white">{stats.total}</strong>
           </div>
           <div className="bg-white/10 rounded-2xl p-3 border border-white/10">
@@ -407,7 +483,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
         </div>
       )}
 
-      {/* RECHERCHE & FILTRES */}
+      {/* RECHERCHE & FILTRES (NIVEAU, GRADE, RESPONSABILITÉ, FAMILLE, STATUT) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3 shadow-sm">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
@@ -424,18 +500,33 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer flex-shrink-0 ${
-              showFilters || filterGrade !== "tous" || filterStatus !== "tous" || filterResp !== "tous"
+              showFilters || activeFiltersCount > 0
                 ? "bg-[#0A1628] text-white border-[#0A1628]"
                 : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
             }`}
           >
             <Filter className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Filtres</span>
+            <span>Filtres{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ""}</span>
           </button>
         </div>
 
         {showFilters && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100">
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Niveau arbre</label>
+              <select
+                value={filterLevel}
+                onChange={(e) => setFilterLevel(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0A1628]"
+              >
+                <option value="tous">Tous les niveaux</option>
+                {uniqueLevels.map((lvl) => (
+                  <option key={lvl} value={String(lvl)}>
+                    Niveau {lvl} {lvl === 1 ? "(Directs)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Grade</label>
               <select
@@ -452,6 +543,38 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
               </select>
             </div>
             <div>
+              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Responsabilité</label>
+              <select
+                value={filterResp}
+                onChange={(e) => setFilterResp(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0A1628]"
+              >
+                <option value="tous">Toutes</option>
+                {TEMPLE_RESPONSIBILITIES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Famille / Affiliation</label>
+              <select
+                value={filterFamily}
+                onChange={(e) => setFilterFamily(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0A1628]"
+              >
+                <option value="tous">Tous les liens</option>
+                {FAMILY_LINK_OPTIONS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+                <option value="Hounvi">Affiliation : Hounvi</option>
+                <option value="Vidjidji">Affiliation : Vidjidji</option>
+              </select>
+            </div>
+            <div>
               <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Statut</label>
               <select
                 value={filterStatus}
@@ -463,36 +586,21 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
                 <option value="en_attente">En attente</option>
               </select>
             </div>
-            <div>
-              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Responsabilité</label>
-              <select
-                value={filterResp}
-                onChange={(e) => setFilterResp(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0A1628]"
-              >
-                <option value="tous">Toutes responsabilités</option>
-                {TEMPLE_RESPONSIBILITIES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
         )}
       </div>
 
-      {/* LISTE DES MEMBRES */}
+      {/* LISTE DES MEMBRES EN DESSOUS DE LA TÊTE */}
       {loading ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-          Chargement des membres de votre communauté...
+          Chargement des membres situés en dessous de votre tête...
         </div>
       ) : filteredMembers.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
           <Users className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm font-bold text-[#0A1628]">Aucun membre trouvé</p>
+          <p className="text-sm font-bold text-[#0A1628]">Aucun membre trouvé en dessous de votre tête</p>
           <p className="text-xs text-slate-500">
-            Ajustez vos filtres ou invitez vos fidèles et sous-branches à rejoindre votre temple.
+            Ajustez vos filtres ou invitez vos fidèles et sous-branches à s&apos;inscrire sous votre temple.
           </p>
         </div>
       ) : (
@@ -512,18 +620,24 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="font-bold text-sm text-[#0A1628] truncate">{m.nomComplet}</h4>
-                  {m.statutValidation === "en_attente" ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold flex-shrink-0">
-                      <Clock className="w-3 h-3" /> En attente
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                      Niv. {m.niveau}
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold flex-shrink-0">
-                      <CheckCircle2 className="w-3 h-3" /> Validé
-                    </span>
-                  )}
+                    {m.statutValidation === "en_attente" ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] font-bold">
+                        <Clock className="w-3 h-3" /> En attente
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">
+                        <CheckCircle2 className="w-3 h-3" /> Validé
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className="text-[11px] text-slate-600 truncate">
-                  <strong>{m.gradeNom}</strong> • {m.affiliation} • {m.templeNom}
+                  <strong>{m.gradeNom}</strong> • {m.affiliation}
+                  {m.familyLinks.length > 0 ? ` (${m.familyLinks.join(", ")})` : ""}
                 </p>
                 <div className="flex flex-wrap gap-1 pt-0.5">
                   {m.responsibilities.map((r) => (
@@ -559,7 +673,12 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
                   className="w-11 h-11 rounded-full object-cover border-2 border-blue-400 flex-shrink-0"
                 />
                 <div className="min-w-0">
-                  <h3 className="font-serif font-bold text-base truncate">{selected.nomComplet}</h3>
+                  <h3 className="font-serif font-bold text-base truncate">
+                    {selected.nomComplet}{" "}
+                    <span className="text-[11px] font-sans font-semibold text-blue-300">
+                      (Niveau {selected.niveau})
+                    </span>
+                  </h3>
                   <p className="text-[11px] text-blue-200 truncate">
                     {selected.email || selected.telephone || "Membre"} • {selected.templeNom}
                   </p>
@@ -630,7 +749,7 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
                   </div>
                   <div>
                     <label className="text-[11px] font-bold text-[#0A1628] block mb-1">
-                      Parrain / Tête directe (Arbre)
+                      Parrain / Tête directe (dans votre descendance)
                     </label>
                     <select
                       value={editMaitreId}
@@ -646,6 +765,31 @@ export const TempleAdministrationPanel: React.FC<TempleAdministrationPanelProps>
                           </option>
                         ))}
                     </select>
+                  </div>
+                </div>
+
+                {/* Liens de famille */}
+                <div className="pt-1">
+                  <label className="text-[11px] font-bold text-[#0A1628] block mb-1.5">Liens de famille</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FAMILY_LINK_OPTIONS.map((fl) => {
+                      const active = editFamilyLinks.includes(fl.id);
+                      return (
+                        <button
+                          key={fl.id}
+                          type="button"
+                          onClick={() => toggleItem(editFamilyLinks, fl.id, setEditFamilyLinks)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                            active
+                              ? "bg-blue-600 text-white border-blue-600"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          {active ? "✓ " : "+ "}
+                          {fl.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
