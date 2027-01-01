@@ -33,6 +33,11 @@ import {
   FlipHorizontal2,
   Trophy,
   Clock,
+  ShoppingBag,
+  Minus,
+  Plus,
+  CreditCard,
+  Wallet,
 } from "lucide-react";
 import { getAgoraRTC } from "@/lib/agora";
 import { resolveUserPhoto } from "@/lib/avatar";
@@ -47,6 +52,7 @@ interface LiveEventItem {
     | "guest_accepted"
     | "guest_rejected"
     | "gift"
+    | "purchase"
     | "mod_action";
   userId: string | null;
   userNom: string;
@@ -88,6 +94,18 @@ interface TopDonorItem {
   totalFCFA: number;
 }
 
+interface LiveShopProduct {
+  id: string;
+  titre: string;
+  categorie: string;
+  type: string;
+  prixFCFA: number;
+  stock: number;
+  nbVendus?: number;
+  imageUrl: string;
+  description?: string;
+}
+
 export interface LiveSessionInfo {
   id?: string;
   hostNom: string;
@@ -103,6 +121,8 @@ interface LivesAgoraProps {
   onClose?: () => void;
   currentUser?: {
     id?: string;
+    role?: string;
+    email?: string;
     nom: string;
     prenom: string;
     grade?: string;
@@ -225,6 +245,24 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
   const [mirrorCamera, setMirrorCamera] = useState(true);
   const [showPreLiveOptions, setShowPreLiveOptions] = useState(false);
 
+  // Live Shopping (Vente en ligne Thronhi intégrée au Live)
+  const canHostLiveShop =
+    currentUser?.role === "lineage_admin" || currentUser?.role === "master_admin";
+  const [enableLiveShopping, setEnableLiveShopping] = useState(false);
+  const [myShopProducts, setMyShopProducts] = useState<LiveShopProduct[]>([]);
+  const [selectedShopIds, setSelectedShopIds] = useState<string[]>([]);
+  const [roomIsLiveShopping, setRoomIsLiveShopping] = useState(false);
+  const [shoppingProducts, setShoppingProducts] = useState<LiveShopProduct[]>([]);
+  const [pinnedProductId, setPinnedProductId] = useState<string | null>(null);
+  const [shoppingSalesCount, setShoppingSalesCount] = useState(0);
+  const [shoppingRevenueFCFA, setShoppingRevenueFCFA] = useState(0);
+  const [pinnedCardMinimized, setPinnedCardMinimized] = useState(false);
+  const [showShopDrawer, setShowShopDrawer] = useState(false);
+  const [checkoutProduct, setCheckoutProduct] = useState<LiveShopProduct | null>(null);
+  const [checkoutQty, setCheckoutQty] = useState(1);
+  const [checkoutPayMethod, setCheckoutPayMethod] = useState<"wallet" | "moneroo">("wallet");
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+
   // Disposition multi-invités (auto = 1, 2, 3, 2x2, 2x3, 3x3)
   const [layoutMode, setLayoutMode] = useState<"auto" | "grid" | "spotlight">("auto");
   const [lockHostPosition, setLockHostPosition] = useState(true);
@@ -305,6 +343,35 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3000);
   }, []);
+
+  // Charger les produits Thronhi du créateur (Pré-live et gestion Boutique Live)
+  useEffect(() => {
+    if (!isHostMode || !canHostLiveShop) return;
+    fetch("/api/marketplace?mine=1", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.products)) {
+          const activeProds: LiveShopProduct[] = data.products
+            .filter((p: any) => p.status !== "paused")
+            .map((p: any) => ({
+              id: String(p.id),
+              titre: p.titre,
+              categorie: p.categorie || "Thronhi",
+              type: p.type || "physique",
+              prixFCFA: Number(p.prixFCFA || 0),
+              stock: Number(p.stock ?? 0),
+              nbVendus: Number(p.nbProduitsVendus || 0),
+              imageUrl: p.imageUrl,
+              description: p.description || "",
+            }));
+          setMyShopProducts(activeProds);
+          setSelectedShopIds((prev) =>
+            prev.length > 0 ? prev : activeProds.slice(0, 10).map((p) => p.id)
+          );
+        }
+      })
+      .catch(() => {});
+  }, [isHostMode, canHostLiveShop]);
 
   // 1. Prévisualisation caméra réelle sur l'écran pré-live créateur OU préparation invité
   useEffect(() => {
@@ -420,6 +487,13 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
       setHideJoinEvents(Boolean(r.hideJoinEvents));
       setMaxGuests(Number(r.maxGuests || 8));
       setPinnedEvent(r.pinnedEvent || null);
+      setRoomIsLiveShopping(Boolean(r.isLiveShopping));
+      setPinnedProductId(r.pinnedProductId || null);
+      setShoppingSalesCount(Number(r.shoppingSalesCount || 0));
+      setShoppingRevenueFCFA(Number(r.shoppingRevenueFCFA || 0));
+      if (Array.isArray(data.shoppingProducts)) {
+        setShoppingProducts(data.shoppingProducts);
+      }
 
       const nextGuests: LiveGuestItem[] = Array.isArray(data.guests) ? data.guests : [];
       setGuests(nextGuests);
@@ -618,6 +692,8 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
           guestPolicy,
           audioOnly: audioOnlyStart,
           maxGuests,
+          isLiveShopping: enableLiveShopping && selectedShopIds.length > 0,
+          shoppingProductIds: enableLiveShopping ? selectedShopIds : [],
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -975,6 +1051,78 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
     }
   };
 
+  const handleOpenCheckout = (prod: LiveShopProduct) => {
+    const bal = currentUser?.walletBalance ?? 0;
+    setCheckoutProduct(prod);
+    setCheckoutQty(1);
+    setCheckoutPayMethod(bal >= prod.prixFCFA ? "wallet" : "moneroo");
+    setShowShopDrawer(true);
+  };
+
+  const handleConfirmLivePurchase = async () => {
+    if (!checkoutProduct) return;
+    if (!currentUser) {
+      showToast("Connectez-vous pour commander ce produit.");
+      return;
+    }
+    const totalFCFA = checkoutProduct.prixFCFA * checkoutQty;
+    setCheckoutBusy(true);
+    try {
+      if (checkoutPayMethod === "wallet") {
+        const res = await postRoomAction({
+          action: "buy_product_wallet",
+          productId: checkoutProduct.id,
+          quantity: checkoutQty,
+        });
+        if (res?.success) {
+          if (typeof res.soldeApresFCFA === "number") {
+            onBalanceUpdate?.(res.soldeApresFCFA);
+          }
+          showToast(res.message || "Commande validée !");
+          setCheckoutProduct(null);
+          setShowShopDrawer(false);
+          syncRoom();
+        }
+      } else {
+        // Paiement Moneroo (Mobile Money / Carte) — ouvre le guichet sécurisé
+        const mRes = await fetch("/api/payments/moneroo/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amountFCFA: totalFCFA,
+            description: `Live Shopping Thronhi : ${checkoutProduct.titre} x${checkoutQty}`,
+            customerEmail: currentUser.email || "client@thron.site",
+            customerFirstName: currentUser.prenom || "Client",
+            customerLastName: currentUser.nom || "Thron",
+            metadata: {
+              source: "live_shopping",
+              liveId: activeLiveId,
+              productId: checkoutProduct.id,
+              quantity: checkoutQty,
+            },
+          }),
+        });
+        const mData = await mRes.json().catch(() => ({}));
+        if (mRes.ok && mData?.checkoutUrl) {
+          window.open(mData.checkoutUrl, "_blank", "noopener,noreferrer");
+          showToast("Page de paiement Moneroo ouverte dans un nouvel onglet.");
+          setCheckoutProduct(null);
+          setShowShopDrawer(false);
+        } else {
+          showToast(mData?.error || "Impossible d'initialiser Moneroo.");
+        }
+      }
+    } catch {
+      showToast("Erreur réseau lors de la commande.");
+    } finally {
+      setCheckoutBusy(false);
+    }
+  };
+
+  const pinnedProduct =
+    shoppingProducts.find((p) => p.id === pinnedProductId) ||
+    (roomIsLiveShopping && shoppingProducts.length > 0 ? shoppingProducts[0] : null);
+
   const onStageGuests = guests.filter((g) => g.status === "on_stage");
   const pendingGuests = guests.filter((g) => g.status === "pending");
   const acceptedGuests = guests.filter((g) => g.status === "accepted");
@@ -1261,6 +1409,57 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
                     ))}
                   </select>
                 </div>
+              </div>
+            )}
+
+            {/* Option Live Shopping (Vente Thronhi) pour propriétaires de Temple / Lignée */}
+            {canHostLiveShop && (
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-white">
+                    <ShoppingBag className="w-3.5 h-3.5 text-blue-400" />
+                    Mode Live Shopping (Vente Thronhi)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={enableLiveShopping}
+                    onChange={(e) => setEnableLiveShopping(e.target.checked)}
+                    className="accent-blue-600 w-4 h-4"
+                  />
+                </label>
+                {enableLiveShopping && (
+                  myShopProducts.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">
+                      Aucun produit actif trouvé dans votre boutique Thronhi. Créez d&apos;abord vos articles dans Thronhi.
+                    </p>
+                  ) : (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                      {myShopProducts.map((p) => {
+                        const checked = selectedShopIds.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedShopIds((prev) =>
+                                prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                              )
+                            }
+                            className={`flex items-center gap-1.5 px-2 py-1 rounded-xl border text-[10px] font-bold whitespace-nowrap cursor-pointer transition-transform active:scale-[0.97] ${
+                              checked
+                                ? "bg-blue-600/30 border-blue-400 text-white"
+                                : "bg-white/5 border-white/10 text-slate-300"
+                            }`}
+                          >
+                            <img src={p.imageUrl} alt="" className="w-5 h-5 rounded-md object-cover" />
+                            <span className="max-w-[90px] truncate">{p.titre}</span>
+                            <span className="text-blue-300">{formatPrice(p.prixFCFA)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
               </div>
             )}
           </div>
@@ -1654,13 +1853,15 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
           </div>
         )}
 
-        {/* FLUX DE CHAT & ÉVÉNEMENTS TEMPS RÉEL (PAUSE AU TOUCHER) */}
+        {/* FLUX DE CHAT & ÉVÉNEMENTS TEMPS RÉEL (S'AJUSTE PROPREMENT AU-DESSUS DE LA CAPSULE PRODUIT) */}
         <div
           ref={chatScrollRef}
           onClick={(e) => e.stopPropagation()}
           onTouchStart={() => setChatPaused(true)}
           onMouseDown={() => setChatPaused(true)}
-          className="absolute bottom-20 left-3 right-14 z-20 max-h-48 overflow-y-auto space-y-1.5 pr-2 no-scrollbar"
+          className={`absolute left-3 right-14 z-20 max-h-44 overflow-y-auto space-y-1.5 pr-2 no-scrollbar transition-[bottom] duration-200 ease-out ${
+            pinnedProduct && !pinnedCardMinimized ? "bottom-[5.75rem]" : "bottom-20"
+          }`}
         >
           {events.length === 0 ? (
             <p className="inline-block px-3 py-1.5 rounded-2xl bg-black/50 text-[11px] text-slate-300">
@@ -1688,6 +1889,8 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
                     className={`inline-flex items-start gap-2 px-3 py-1.5 rounded-2xl text-xs max-w-full ${
                       ev.eventType === "gift"
                         ? "bg-blue-600/85 border border-blue-400/50 text-white"
+                        : ev.eventType === "purchase"
+                        ? "bg-[#0A1628]/90 border border-blue-400/50 text-blue-100"
                         : ev.eventType === "guest_request" || ev.eventType === "guest_accepted"
                         ? "bg-[#0A1628]/85 border border-blue-500/40 text-blue-100"
                         : ev.eventType === "mod_action"
@@ -1723,7 +1926,61 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
           </button>
         )}
 
-        {/* BARRE BASSE : CHAT + MULTI-INVITÉS + MICRO/CAM + CADEAUX + TAPOTAGE */}
+        {/* CAPSULE PRODUIT ÉPINGLÉ LIVE SHOPPING (ULTRA-COMPACTE, NON ENCOMBRANTE, REPLIABLE) */}
+        {pinnedProduct && !pinnedCardMinimized && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-[4.15rem] left-3 z-30 max-w-[268px] bg-[#0A1628]/88 backdrop-blur-md border border-white/15 rounded-xl p-1.5 pr-2 flex items-center gap-2 transition-transform duration-200 ease-out"
+          >
+            <img
+              src={pinnedProduct.imageUrl}
+              alt={pinnedProduct.titre}
+              className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-white/10"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold text-white truncate leading-tight">
+                {pinnedProduct.titre}
+              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-[11px] font-black text-blue-300 font-mono">
+                  {formatPrice(pinnedProduct.prixFCFA)}
+                </span>
+                <span className="text-[9px] text-slate-400">
+                  {pinnedProduct.stock > 0 ? `• ${pinnedProduct.stock} disp.` : "• Épuisé"}
+                </span>
+              </div>
+            </div>
+            {isHostMode ? (
+              <button
+                type="button"
+                onClick={() => setShowShopDrawer(true)}
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold cursor-pointer active:scale-[0.97] transition-transform flex-shrink-0"
+              >
+                Gérer
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={pinnedProduct.stock <= 0}
+                onClick={() => handleOpenCheckout(pinnedProduct)}
+                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer active:scale-[0.97] transition-transform flex-shrink-0"
+              >
+                Acheter
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPinnedCardMinimized(true)}
+              className="p-0.5 text-slate-400 hover:text-white cursor-pointer flex-shrink-0"
+              title="Masquer la carte produit"
+              aria-label="Masquer la carte produit"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        {/* BARRE BASSE : CHAT + BOUTIQUE LIVE + MULTI-INVITÉS + MICRO/CAM + CADEAUX + TAPOTAGE */}
         <div
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-3 inset-x-3 z-30 flex items-center gap-1.5"
@@ -1811,6 +2068,31 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
                 {isVideoMuted ? <VideoOff className="w-4 h-4 text-slate-400" /> : <Video className="w-4 h-4" />}
               </button>
             </>
+          )}
+
+          {/* Bouton Boutique Live Shopping (visible si Live Shopping actif OU pour le créateur Temple/Lignée) */}
+          {(roomIsLiveShopping || shoppingProducts.length > 0 || (isHostMode && canHostLiveShop)) && (
+            <button
+              type="button"
+              onClick={() => {
+                setPinnedCardMinimized(false);
+                setCheckoutProduct(null);
+                setShowShopDrawer(true);
+              }}
+              className={`relative p-2.5 rounded-full border text-white transition-transform active:scale-[0.97] cursor-pointer ${
+                shoppingProducts.length > 0
+                  ? "bg-blue-600 border-blue-400"
+                  : "bg-black/65 border-white/20 hover:bg-blue-600"
+              }`}
+              title="Boutique Live Shopping Thronhi"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              {shoppingProducts.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-white text-[#0A1628] text-[9px] font-black flex items-center justify-center">
+                  {shoppingProducts.length}
+                </span>
+              )}
+            </button>
           )}
 
           {/* Cadeaux / Dons */}
@@ -1913,6 +2195,228 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
                 {joiningStageBusy ? "Connexion à la scène..." : "Rejoindre le live"}
               </button>
             </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TIROIR LIVE SHOPPING THRONHI & PAIEMENT EXPRESS (WALLET/MONEROO) */}
+        {/* ================================================================ */}
+        {showShopDrawer && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-x-0 bottom-0 z-40 bg-[#0A1628]/98 backdrop-blur-xl border-t border-slate-700 rounded-t-2xl p-4 space-y-3 max-h-[68vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="w-4 h-4 text-blue-400" />
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-white">
+                    {checkoutProduct ? "Commander dans le Live" : "Boutique Live Thronhi"}
+                  </h4>
+                  {isHostMode && (shoppingSalesCount > 0 || shoppingRevenueFCFA > 0) && (
+                    <p className="text-[10px] text-blue-300">
+                      {shoppingSalesCount} vente(s) • {formatPrice(shoppingRevenueFCFA)} encaissés
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCheckoutProduct(null);
+                  setShowShopDrawer(false);
+                }}
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* MODE CHECKOUT EXPRESS SPECTATEUR */}
+            {checkoutProduct ? (
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-white/10">
+                  <img
+                    src={checkoutProduct.imageUrl}
+                    alt={checkoutProduct.titre}
+                    className="w-14 h-14 rounded-lg object-cover flex-shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-white truncate">{checkoutProduct.titre}</p>
+                    <p className="text-[11px] text-blue-300 font-mono font-bold mt-0.5">
+                      {formatPrice(checkoutProduct.prixFCFA)} / unité
+                    </p>
+                    <p className="text-[10px] text-slate-400">{checkoutProduct.stock} disponible(s)</p>
+                  </div>
+                </div>
+
+                {/* Quantité */}
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5">
+                  <span className="font-semibold text-slate-200">Quantité</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutQty((q) => Math.max(1, q - 1))}
+                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-mono font-bold text-sm w-6 text-center">{checkoutQty}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutQty((q) => Math.min(checkoutProduct.stock, q + 1))}
+                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Choix paiement : Wallet par défaut si solde suffisant, sinon Moneroo */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutPayMethod("wallet")}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-transform active:scale-[0.98] ${
+                      checkoutPayMethod === "wallet"
+                        ? "bg-blue-600/25 border-blue-400 text-white"
+                        : "bg-white/5 border-white/10 text-slate-300"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 font-bold text-[11px]">
+                      <Wallet className="w-3.5 h-3.5 text-blue-400" /> Wallet
+                    </span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                      Solde : {formatPrice(currentUser?.walletBalance ?? 0)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutPayMethod("moneroo")}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-transform active:scale-[0.98] ${
+                      checkoutPayMethod === "moneroo"
+                        ? "bg-blue-600/25 border-blue-400 text-white"
+                        : "bg-white/5 border-white/10 text-slate-300"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 font-bold text-[11px]">
+                      <CreditCard className="w-3.5 h-3.5 text-blue-400" /> Moneroo
+                    </span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">Mobile Money / Carte</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutProduct(null)}
+                    className="px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold cursor-pointer"
+                  >
+                    Retour
+                  </button>
+                  <button
+                    type="button"
+                    disabled={checkoutBusy}
+                    onClick={handleConfirmLivePurchase}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold cursor-pointer active:scale-[0.98] transition-transform disabled:opacity-50"
+                  >
+                    {checkoutBusy
+                      ? "Traitement..."
+                      : `Payer ${formatPrice(checkoutProduct.prixFCFA * checkoutQty)}`}
+                  </button>
+                </div>
+              </div>
+            ) : isHostMode ? (
+              /* MODE GESTION CRÉATEUR : SÉLECTION & ÉPINGLAGE DES PRODUITS THRONHI */
+              <div className="space-y-2.5 text-xs">
+                {myShopProducts.length === 0 ? (
+                  <p className="text-center text-slate-400 py-4">
+                    Aucun produit actif dans votre boutique Thronhi. Ajoutez vos articles dans Thronhi pour les vendre en direct.
+                  </p>
+                ) : (
+                  myShopProducts.map((p) => {
+                    const isPinned = pinnedProductId === p.id;
+                    const inLive = shoppingProducts.some((sp) => sp.id === p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center gap-2.5 p-2 rounded-xl border ${
+                          isPinned ? "bg-blue-600/20 border-blue-400" : "bg-white/5 border-white/10"
+                        }`}
+                      >
+                        <img src={p.imageUrl} alt="" className="w-11 h-11 rounded-lg object-cover flex-shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-white truncate">{p.titre}</p>
+                          <p className="text-[11px] text-blue-300 font-mono">
+                            {formatPrice(p.prixFCFA)} • {p.stock} en stock
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!inLive) {
+                              const nextIds = Array.from(new Set([...shoppingProducts.map((x) => x.id), p.id]));
+                              await postRoomAction({
+                                action: "set_shopping_products",
+                                isLiveShopping: true,
+                                productIds: nextIds,
+                                pinnedProductId: p.id,
+                              });
+                            } else {
+                              await postRoomAction({
+                                action: "pin_product",
+                                productId: isPinned ? null : p.id,
+                              });
+                            }
+                            syncRoom();
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold cursor-pointer active:scale-[0.97] transition-transform flex-shrink-0 ${
+                            isPinned
+                              ? "bg-white text-[#0A1628]"
+                              : "bg-blue-600 hover:bg-blue-500 text-white"
+                          }`}
+                        >
+                          {isPinned ? "Épinglé ✓" : "Épingler"}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : (
+              /* MODE CATALOGUE SPECTATEUR */
+              <div className="space-y-2 text-xs">
+                {shoppingProducts.length === 0 ? (
+                  <p className="text-center text-slate-400 py-4">Aucun article en vente sur ce direct.</p>
+                ) : (
+                  shoppingProducts.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center gap-2.5 p-2 rounded-xl bg-white/5 border border-white/10"
+                    >
+                      <img src={p.imageUrl} alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-white truncate">{p.titre}</p>
+                        <p className="text-[11px] text-blue-300 font-mono font-bold">
+                          {formatPrice(p.prixFCFA)}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {p.stock > 0 ? `${p.stock} en stock` : "Épuisé"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={p.stock <= 0}
+                        onClick={() => handleOpenCheckout(p)}
+                        className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-[11px] font-bold cursor-pointer active:scale-[0.97] transition-transform flex-shrink-0"
+                      >
+                        Acheter
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         )}
 

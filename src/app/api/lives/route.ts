@@ -37,6 +37,11 @@ async function ensureLivesTable() {
         hide_join_events BOOLEAN DEFAULT FALSE,
         peak_viewers INTEGER DEFAULT 1,
         pinned_event_id UUID,
+        is_live_shopping BOOLEAN DEFAULT FALSE,
+        shopping_product_ids JSONB DEFAULT '[]'::jsonb,
+        pinned_product_id VARCHAR(100),
+        shopping_sales_count INTEGER DEFAULT 0,
+        shopping_revenue_fcfa BIGINT DEFAULT 0,
         started_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         ended_at TIMESTAMP WITH TIME ZONE
       );
@@ -50,6 +55,11 @@ async function ensureLivesTable() {
     await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS hide_join_events BOOLEAN DEFAULT FALSE`).catch(() => {});
     await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS peak_viewers INTEGER DEFAULT 1`).catch(() => {});
     await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS pinned_event_id UUID`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS is_live_shopping BOOLEAN DEFAULT FALSE`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS shopping_product_ids JSONB DEFAULT '[]'::jsonb`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS pinned_product_id VARCHAR(100)`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS shopping_sales_count INTEGER DEFAULT 0`).catch(() => {});
+    await queryNeon(`ALTER TABLE active_lives ADD COLUMN IF NOT EXISTS shopping_revenue_fcfa BIGINT DEFAULT 0`).catch(() => {});
     livesTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensureLivesTable:", err?.message || err);
@@ -166,6 +176,13 @@ export async function POST(request: Request) {
         : "all";
       const audioOnly = Boolean(body.audioOnly);
       const maxGuests = Math.max(1, Math.min(8, Math.round(Number(body.maxGuests || 8))));
+      const canLiveShop = session.role === "lineage_admin" || session.role === "master_admin";
+      const isLiveShopping = canLiveShop && Boolean(body.isLiveShopping);
+      const shoppingProductIds: string[] =
+        isLiveShopping && Array.isArray(body.shoppingProductIds)
+          ? body.shoppingProductIds.map((x: any) => String(x).trim().slice(0, 80)).filter(Boolean).slice(0, 30)
+          : [];
+      const pinnedProductId = isLiveShopping && shoppingProductIds.length > 0 ? shoppingProductIds[0] : null;
       const safeHostSlug = String(session.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
       const channelName = `thron-live-${safeHostSlug}-${Date.now().toString(36)}`;
 
@@ -178,8 +195,9 @@ export async function POST(request: Request) {
       const inserted = await queryNeon(
         `INSERT INTO active_lives
           (host_id, host_nom, host_grade, host_photo, lignee, temple, title, category, channel_name, status,
-           visibility, allow_comments, allow_gifts, guest_policy, audio_only, max_guests)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'live', $10, $11, $12, $13, $14, $15)
+           visibility, allow_comments, allow_gifts, guest_policy, audio_only, max_guests,
+           is_live_shopping, shopping_product_ids, pinned_product_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'live', $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18)
          RETURNING id, channel_name, started_at`,
         [
           String(session.id),
@@ -197,6 +215,9 @@ export async function POST(request: Request) {
           guestPolicy,
           audioOnly,
           maxGuests,
+          isLiveShopping,
+          JSON.stringify(shoppingProductIds),
+          pinnedProductId,
         ]
       );
 

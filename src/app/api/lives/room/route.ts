@@ -187,8 +187,13 @@ export async function GET(request: Request) {
       ).catch(() => {}),
     ]);
 
-    // 2. Lecture de l'état complet de la salle
-    const [presenceRes, guestsRes, eventsRes, modsRes, donorsRes, bansRes] = await Promise.all([
+    // 2. Lecture de l'état complet de la salle (+ produits Live Shopping Thronhi si activé)
+    const rawShopIds: string[] = Array.isArray(liveRow.shopping_product_ids)
+      ? liveRow.shopping_product_ids.map((x: any) => String(x))
+      : [];
+    const isLiveShopping = Boolean(liveRow.is_live_shopping) || rawShopIds.length > 0;
+
+    const [presenceRes, guestsRes, eventsRes, modsRes, donorsRes, bansRes, shopProductsRes] = await Promise.all([
       queryNeon(
         `SELECT COUNT(*)::int AS cnt FROM live_presence WHERE live_id = $1::uuid AND last_seen >= NOW() - INTERVAL '25 seconds'`,
         [liveId]
@@ -224,6 +229,23 @@ export async function GET(request: Request) {
             `SELECT ban_type FROM live_bans WHERE live_id = $1::uuid AND user_id = $2`,
             [liveId, String(session.id)]
           ).catch(() => ({ rows: [] as any[] }))
+        : Promise.resolve({ rows: [] as any[] }),
+      isLiveShopping
+        ? rawShopIds.length > 0
+          ? queryNeon(
+              `SELECT id::text AS id, titre, categorie, type, prix_fcfa, stock, image_url, description, nb_vendus
+               FROM thronhi_products
+               WHERE status = 'active' AND id::text = ANY($1::text[])
+               ORDER BY created_at DESC LIMIT 30`,
+              [rawShopIds]
+            ).catch(() => ({ rows: [] as any[] }))
+          : queryNeon(
+              `SELECT id::text AS id, titre, categorie, type, prix_fcfa, stock, image_url, description, nb_vendus
+               FROM thronhi_products
+               WHERE status = 'active' AND (seller_id = $1 OR revenue_wallet_owner_id = $1)
+               ORDER BY created_at DESC LIMIT 30`,
+              [String(liveRow.host_id)]
+            ).catch(() => ({ rows: [] as any[] }))
         : Promise.resolve({ rows: [] as any[] }),
     ]);
 
@@ -289,6 +311,18 @@ export async function GET(request: Request) {
       ? (modsRes.rows || []).find((m: any) => String(m.user_id) === String(session.id))
       : null;
 
+    const shoppingProducts = (shopProductsRes.rows || []).map((p: any) => ({
+      id: String(p.id),
+      titre: p.titre,
+      categorie: p.categorie || "Thronhi",
+      type: p.type || "physique",
+      prixFCFA: Number(p.prix_fcfa || 0),
+      stock: Number(p.stock ?? 0),
+      nbVendus: Number(p.nb_vendus || 0),
+      imageUrl: p.image_url || "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400&auto=format&fit=crop&q=80",
+      description: p.description || "",
+    }));
+
     return NextResponse.json(
       {
         success: true,
@@ -312,9 +346,14 @@ export async function GET(request: Request) {
           peakViewers,
           tapsCount: Number(liveRow.taps_count || 0),
           giftsTotalFCFA: Number(liveRow.gifts_total_fcfa || 0),
+          isLiveShopping,
+          pinnedProductId: liveRow.pinned_product_id ? String(liveRow.pinned_product_id) : null,
+          shoppingSalesCount: Number(liveRow.shopping_sales_count || 0),
+          shoppingRevenueFCFA: Number(liveRow.shopping_revenue_fcfa || 0),
           startedAt: liveRow.started_at,
           pinnedEvent,
         },
+        shoppingProducts,
         guests,
         myGuestRequest,
         events,
@@ -841,10 +880,164 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
+    // 13. LIVE SHOPPING : CONFIGURER / ÉPINGLER PRODUITS THRONHI (CRÉATEUR TEMPLE / LIGNÉE)
+    if (action === "set_shopping_products" || action === "pin_product") {
+      if (userId !== hostId) {
+        return NextResponse.json({ success: false, error: "Réservé au créateur du LIVE." }, { status: 403 });
+      }
+      if (action === "pin_product") {
+        const productId = body.productId ? String(body.productId).trim().slice(0, 100) : null;
+        await queryNeon(`UPDATE active_lives SET pinned_product_id = $1 WHERE id = $2::uuid`, [
+          productId,
+          liveId,
+        ]);
+        return NextResponse.json({ success: true });
+      }
+      const isEnabled = Boolean(body.isLiveShopping);
+      const ids: string[] = Array.isArray(body.productIds)
+        ? body.productIds.map((x: any) => String(x).trim().slice(0, 80)).filter(Boolean).slice(0, 30)
+        : [];
+      const nextPinned = isEnabled && ids.length > 0 ? String(body.pinnedProductId || ids[0]) : null;
+      await queryNeon(
+        `UPDATE active_lives
+         SET is_live_shopping = $1,
+             shopping_product_ids = $2::jsonb,
+             pinned_product_id = $3
+         WHERE id = $4::uuid`,
+        [isEnabled, JSON.stringify(ids), nextPinned, liveId]
+      );
+      return NextResponse.json({ success: true });
+    }
+
+    // 14. LIVE SHOPPING : ACHAT DIRECT PAR WALLET DANS LE LIVE (TRANSACTION ATOMIQUE, PRIX & STOCK SERVEUR)
+    if (action === "buy_product_wallet") {
+      const productId = String(body.productId || "").trim();
+      const quantity = Math.max(1, Math.min(20, Math.round(Number(body.quantity || 1))));
+      if (!productId || !isValidUuid(userId)) {
+        return NextResponse.json({ success: false, error: "Produit ou session invalide." }, { status: 400 });
+      }
+
+      const ref = `LIVESHOP-${liveId.slice(0, 8)}-${userId.slice(0, 6)}-${Date.now()}`;
+      const buyRes = await withTransaction(async (txQuery) => {
+        const pRow = (
+          await txQuery(
+            `SELECT id, titre, prix_fcfa, stock, seller_id, revenue_wallet_owner_id
+             FROM thronhi_products
+             WHERE id::text = $1 AND status = 'active'
+             FOR UPDATE`,
+            [productId]
+          )
+        ).rows[0];
+        if (!pRow) throw new Error("PRODUCT_NOT_FOUND");
+        const availableStock = Number(pRow.stock ?? 0);
+        if (availableStock < quantity) throw new Error("OUT_OF_STOCK");
+
+        // LE SERVEUR DÉCIDE DU PRIX TOTAL
+        const unitPrice = Number(pRow.prix_fcfa || 0);
+        const totalAmount = unitPrice * quantity;
+        if (totalAmount <= 0) throw new Error("INVALID_PRICE");
+
+        const buyerRow = (
+          await txQuery(`SELECT wallet_solde_fcfa FROM utilisateurs WHERE id = $1::uuid FOR UPDATE`, [userId])
+        ).rows[0];
+        const buyerBefore = Number(buyerRow?.wallet_solde_fcfa || 0);
+        if (buyerBefore < totalAmount) throw new Error("INSUFFICIENT_BALANCE");
+
+        const buyerAfter = buyerBefore - totalAmount;
+        await txQuery(`UPDATE utilisateurs SET wallet_solde_fcfa = $1 WHERE id = $2::uuid`, [
+          buyerAfter,
+          userId,
+        ]);
+        await txQuery(
+          `INSERT INTO wallet_transactions (user_id, type, montant_fcfa, solde_avant_fcfa, solde_apres_fcfa, reference, description)
+           VALUES ($1::uuid, 'achat_live_thronhi', $2, $3, $4, $5, $6)`,
+          [userId, -totalAmount, buyerBefore, buyerAfter, ref, `Live Shopping : ${pRow.titre} ×${quantity}`]
+        ).catch(() => {});
+
+        // Décrémenter stock & incrémenter ventes atomiquement
+        await txQuery(
+          `UPDATE thronhi_products SET stock = GREATEST(0, stock - $1), nb_vendus = COALESCE(nb_vendus, 0) + $1 WHERE id = $2`,
+          [quantity, pRow.id]
+        );
+
+        // Créditer le Wallet du vendeur (ou du responsable de la tête si délégué !)
+        const payoutOwnerId = String(pRow.revenue_wallet_owner_id || pRow.seller_id || hostId);
+        if (isValidUuid(payoutOwnerId) && payoutOwnerId !== userId) {
+          const sellerRow = (
+            await txQuery(
+              `SELECT wallet_solde_fcfa, exempt_fees FROM utilisateurs WHERE id = $1::uuid FOR UPDATE`,
+              [payoutOwnerId]
+            )
+          ).rows[0];
+          if (sellerRow) {
+            const exemptFees: string[] = Array.isArray(sellerRow.exempt_fees) ? sellerRow.exempt_fees : [];
+            const commissionPct = exemptFees.includes("marketplace_commission") ? 0 : 8;
+            const netSeller = Math.round(totalAmount * (1 - commissionPct / 100));
+            const sellerBefore = Number(sellerRow.wallet_solde_fcfa || 0);
+            const sellerAfter = sellerBefore + netSeller;
+            await txQuery(`UPDATE utilisateurs SET wallet_solde_fcfa = $1 WHERE id = $2::uuid`, [
+              sellerAfter,
+              payoutOwnerId,
+            ]);
+            await txQuery(
+              `INSERT INTO wallet_transactions (user_id, type, montant_fcfa, solde_avant_fcfa, solde_apres_fcfa, reference, description)
+               VALUES ($1::uuid, 'vente_live_thronhi', $2, $3, $4, $5, $6)`,
+              [
+                payoutOwnerId,
+                netSeller,
+                sellerBefore,
+                sellerAfter,
+                `${ref}-SELLER`,
+                `Vente Live Thronhi : ${pRow.titre} ×${quantity} (net après ${commissionPct}% comm.)`,
+              ]
+            ).catch(() => {});
+          }
+        }
+
+        // Mettre à jour stats Live Shopping + diffuser événement d'achat dans le chat
+        await txQuery(
+          `UPDATE active_lives
+           SET shopping_sales_count = COALESCE(shopping_sales_count, 0) + $1,
+               shopping_revenue_fcfa = COALESCE(shopping_revenue_fcfa, 0) + $2
+           WHERE id = $3::uuid`,
+          [quantity, totalAmount, liveId]
+        );
+
+        await txQuery(
+          `INSERT INTO live_events (live_id, event_type, user_id, user_nom, user_grade, user_photo, content, gift_amount_fcfa)
+           VALUES ($1::uuid, 'purchase', $2, $3, $4, $5, $6, $7)`,
+          [
+            liveId,
+            userId,
+            senderName,
+            senderGrade,
+            senderPhoto,
+            `vient de commander ${pRow.titre} ×${quantity}`,
+            totalAmount,
+          ]
+        );
+
+        return { buyerAfter, titre: pRow.titre, totalAmount, reference: ref };
+      });
+
+      return NextResponse.json({
+        success: true,
+        soldeApresFCFA: buyRes.buyerAfter,
+        reference: buyRes.reference,
+        message: `Commande confirmée : ${buyRes.titre} ×${quantity} (${buyRes.totalAmount.toLocaleString("fr-FR")} F CFA).`,
+      });
+    }
+
     return NextResponse.json({ success: false, error: "Action inconnue." }, { status: 400 });
   } catch (error: any) {
     if (error?.message === "INSUFFICIENT_BALANCE") {
-      return NextResponse.json({ success: false, error: "Solde Wallet insuffisant pour ce cadeau." }, { status: 402 });
+      return NextResponse.json({ success: false, error: "Solde Wallet insuffisant. Utilisez Moneroo (Mobile Money / Carte)." }, { status: 402 });
+    }
+    if (error?.message === "OUT_OF_STOCK") {
+      return NextResponse.json({ success: false, error: "Stock insuffisant pour cette quantité." }, { status: 409 });
+    }
+    if (error?.message === "PRODUCT_NOT_FOUND") {
+      return NextResponse.json({ success: false, error: "Ce produit n'est plus disponible." }, { status: 404 });
     }
     console.error("Erreur POST /api/lives/room:", error?.message || error);
     return NextResponse.json({ success: false, error: "Impossible de traiter cette action LIVE." }, { status: 500 });
