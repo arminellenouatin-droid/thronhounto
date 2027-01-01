@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { dispatchSiteNotification } from "@/lib/pushDispatcher";
+import { checkPermissionAndWalletOwner } from "@/lib/delegation";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ async function ensureNouyinTable() {
       );
     `);
     await queryNeon(`ALTER TABLE nouyin_media ADD COLUMN IF NOT EXISTS is_boosted BOOLEAN DEFAULT FALSE`).catch(() => {});
+    await queryNeon(`ALTER TABLE nouyin_media ADD COLUMN IF NOT EXISTS revenue_wallet_owner_id VARCHAR(100)`).catch(() => {});
     nouyinTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensureNouyinTable:", err?.message || err);
@@ -52,26 +54,31 @@ export async function GET(request: Request) {
     const mine = searchParams.get("mine") === "1";
     const session = await getServerSession().catch(() => null);
 
-    const res =
-      mine && session
-        ? await queryNeon(
-            `SELECT m.*, u.role AS creator_role FROM nouyin_media m
-             LEFT JOIN utilisateurs u ON u.id::text = m.creator_id
-             WHERE m.creator_id = $1
-             ORDER BY m.created_at DESC LIMIT 100`,
-            [String(session.id)]
-          )
-        : await queryNeon(
-            `SELECT m.*, u.role AS creator_role FROM nouyin_media m
-             LEFT JOIN utilisateurs u ON u.id::text = m.creator_id
-             WHERE m.status = 'active'
-             ORDER BY (COALESCE(m.is_boosted, FALSE) OR u.role = 'master_admin' OR m.creator_id = 'a18e6be7-231f-4f8e-839f-2de29e5d9817') DESC, m.created_at DESC
-             LIMIT 100`
-          );
+    let res;
+    if (mine && session) {
+      const perm = await checkPermissionAndWalletOwner(session, "manage_nouyin");
+      const headId = perm.isDelegated ? perm.revenueWalletOwnerId : String(session.id);
+      res = await queryNeon(
+        `SELECT m.*, u.role AS creator_role FROM nouyin_media m
+         LEFT JOIN utilisateurs u ON u.id::text = m.creator_id
+         WHERE m.creator_id = $1 OR m.revenue_wallet_owner_id = $1 OR m.creator_id = $2 OR m.revenue_wallet_owner_id = $2
+         ORDER BY m.created_at DESC LIMIT 100`,
+        [String(session.id), headId]
+      );
+    } else {
+      res = await queryNeon(
+        `SELECT m.*, u.role AS creator_role FROM nouyin_media m
+         LEFT JOIN utilisateurs u ON u.id::text = m.creator_id
+         WHERE m.status = 'active'
+         ORDER BY (COALESCE(m.is_boosted, FALSE) OR u.role = 'master_admin' OR m.creator_id = 'a18e6be7-231f-4f8e-839f-2de29e5d9817') DESC, m.created_at DESC
+         LIMIT 100`
+      );
+    }
 
     const medias = (res.rows || []).map((r: any) => ({
       id: String(r.id),
       creatorId: String(r.creator_id),
+      revenueWalletOwnerId: String(r.revenue_wallet_owner_id || r.creator_id),
       titre: r.titre,
       type: r.type === "video" ? "video" : "audio",
       categorie: r.categorie || "Enseignements des Fondateurs",
@@ -126,13 +133,14 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ success: false, error: "Connexion requise pour publier un média." }, { status: 401 });
     }
-    if (session.role === "visitor") {
+    const perm = await checkPermissionAndWalletOwner(session, "manage_nouyin");
+    if (session.role === "visitor" && !perm.allowed) {
       return NextResponse.json(
         {
           success: false,
           code: "VISITOR_CREATOR_FORBIDDEN",
           error:
-            "Les comptes Visiteurs ne sont pas autorisés à publier de médias sur Nouyin thronton. Affiliez-vous à un temple ou une lignée pour devenir éditeur.",
+            "Les comptes Visiteurs ne sont pas autorisés à publier de médias sur Nouyin thronton. Affiliez-vous à un temple ou obtenez une délégation Nouyin.",
         },
         { status: 403 }
       );
@@ -167,19 +175,23 @@ export async function POST(request: Request) {
       );
     }
 
+    // RÈGLE FINANCIÈRE STRICTE : si délégué, les revenus Nouyin créditent le Wallet du responsable de la tête
+    const revenueWalletOwnerId = perm.isDelegated ? perm.revenueWalletOwnerId : String(session.id);
     const prixMinute = type === "video" ? 35 : 15;
     const prixDownload = type === "video" ? 2000 : 1000;
     const autoBoosted =
       session.role === "master_admin" ||
-      String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
+      String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817" ||
+      revenueWalletOwnerId === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
 
     const inserted = await queryNeon(
       `INSERT INTO nouyin_media
-        (creator_id, creator_nom, lignee, titre, type, categorie, duree_minutes, intervenant, image_url, media_url, description, prix_minute_fcfa, prix_telechargement_fcfa, status, is_boosted)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14)
+        (creator_id, revenue_wallet_owner_id, creator_nom, lignee, titre, type, categorie, duree_minutes, intervenant, image_url, media_url, description, prix_minute_fcfa, prix_telechargement_fcfa, status, is_boosted)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'active', $15)
        RETURNING id, created_at`,
       [
         String(session.id),
+        revenueWalletOwnerId,
         `${session.prenom} ${session.nom}`,
         session.lignee || "Communauté Thron",
         titre,
@@ -241,10 +253,21 @@ export async function PATCH(request: Request) {
     const session = await getServerSession();
     if (!session) return NextResponse.json({ success: false, error: "Connexion requise." }, { status: 401 });
 
-    const ownerCheck = await queryNeon(`SELECT creator_id FROM nouyin_media WHERE id::text = $1 LIMIT 1`, [id]);
+    const ownerCheck = await queryNeon(
+      `SELECT creator_id, revenue_wallet_owner_id FROM nouyin_media WHERE id::text = $1 LIMIT 1`,
+      [id]
+    );
     const row = ownerCheck.rows?.[0];
     if (!row) return NextResponse.json({ success: false, error: "Média introuvable." }, { status: 404 });
-    if (String(row.creator_id) !== String(session.id) && session.role !== "master_admin") {
+    const perm = await checkPermissionAndWalletOwner(session, "manage_nouyin");
+    const canManage =
+      String(row.creator_id) === String(session.id) ||
+      String(row.revenue_wallet_owner_id || "") === String(session.id) ||
+      (perm.isDelegated &&
+        (String(row.creator_id) === perm.revenueWalletOwnerId ||
+          String(row.revenue_wallet_owner_id || "") === perm.revenueWalletOwnerId)) ||
+      session.role === "master_admin";
+    if (!canManage) {
       return NextResponse.json({ success: false, error: "Accès refusé." }, { status: 403 });
     }
 
@@ -276,10 +299,21 @@ export async function DELETE(request: Request) {
     const id = String(searchParams.get("id") || "").trim();
     if (!id) return NextResponse.json({ success: false, error: "ID manquant." }, { status: 400 });
 
-    const ownerCheck = await queryNeon(`SELECT creator_id FROM nouyin_media WHERE id::text = $1 LIMIT 1`, [id]);
+    const ownerCheck = await queryNeon(
+      `SELECT creator_id, revenue_wallet_owner_id FROM nouyin_media WHERE id::text = $1 LIMIT 1`,
+      [id]
+    );
     const row = ownerCheck.rows?.[0];
     if (!row) return NextResponse.json({ success: false, error: "Média introuvable." }, { status: 404 });
-    if (String(row.creator_id) !== String(session.id) && session.role !== "master_admin") {
+    const perm = await checkPermissionAndWalletOwner(session, "manage_nouyin");
+    const canManage =
+      String(row.creator_id) === String(session.id) ||
+      String(row.revenue_wallet_owner_id || "") === String(session.id) ||
+      (perm.isDelegated &&
+        (String(row.creator_id) === perm.revenueWalletOwnerId ||
+          String(row.revenue_wallet_owner_id || "") === perm.revenueWalletOwnerId)) ||
+      session.role === "master_admin";
+    if (!canManage) {
       return NextResponse.json({ success: false, error: "Accès refusé." }, { status: 403 });
     }
 

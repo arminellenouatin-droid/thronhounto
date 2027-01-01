@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { ensureAuthColumns, getServerSession, isValidUuid, verifySameOrigin } from "@/lib/auth";
 import { dispatchSiteNotification } from "@/lib/pushDispatcher";
+import { checkPermissionAndWalletOwner } from "@/lib/delegation";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,8 @@ export async function GET(request: Request) {
 
     await ensureAgendaTable();
 
-    const isHead = session.role === "lineage_admin" || session.role === "master_admin";
+    const permEvents = await checkPermissionAndWalletOwner(session, "manage_events");
+    const isHead = permEvents.allowed;
 
     const [eRes, mRes] = await Promise.all([
       queryNeon(`SELECT * FROM agenda_events ORDER BY event_date ASC, event_time ASC LIMIT 120`),
@@ -147,7 +149,8 @@ export async function POST(request: Request) {
     await ensureAgendaTable();
 
     const body = await request.json();
-    const isHead = session.role === "lineage_admin" || session.role === "master_admin";
+    const permEvents = await checkPermissionAndWalletOwner(session, "manage_events");
+    const isHead = permEvents.allowed;
     const requestedScope = body.scope === "communaute" && isHead ? "communaute" : "personnel";
     const allowedTypes = ["rendez_vous", "ceremonie", "evenement", "yesoufifo", "rituel"];
     const eventType = allowedTypes.includes(body.eventType) ? body.eventType : "rendez_vous";

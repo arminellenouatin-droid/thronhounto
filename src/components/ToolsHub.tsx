@@ -27,6 +27,7 @@ import { AnalyticsDashboard } from "./AnalyticsDashboard";
 import { LivesAgora } from "./LivesAgora";
 import { AnnoncesPanel } from "./AnnoncesPanel";
 import { AgendaEventsPanel } from "./AgendaEventsPanel";
+import { TempleAdministrationPanel } from "./TempleAdministrationPanel";
 
 interface ToolsHubProps {
   onNavigateToTree?: () => void;
@@ -352,28 +353,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
         {activeToolView === "yesoufifo" && <AgendaEventsPanel section="yesoufifo" />}
         {activeToolView === "annonces" && <AnnoncesPanel />}
         {activeToolView === "administration" && (
-          <div className="max-w-3xl mx-auto px-3 sm:px-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-[#0A1628] text-blue-400 flex items-center justify-center">
-                  <ShieldCheck className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-base text-[#0A1628]">Administrations et droits</h3>
-                  <p className="text-xs text-slate-500">
-                    Gérez les validations de membres, les sous-branches et les autorisations de votre temple ou lignée.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigateToTree?.()}
-                className="px-5 py-2.5 rounded-xl bg-[#0A1628] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
-              >
-                Ouvrir l&apos;Arbre &amp; la Gestion des droits
-              </button>
-            </div>
-          </div>
+          <TempleAdministrationPanel onNavigateToTree={onNavigateToTree} />
         )}
         {activeToolView === "parametrages" && (
           <div className="max-w-3xl mx-auto px-3 sm:px-6">

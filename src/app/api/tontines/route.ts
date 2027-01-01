@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon, withTransaction } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { ensureAuthColumns, getServerSession, isValidUuid, verifySameOrigin } from "@/lib/auth";
 import { dispatchSiteNotification } from "@/lib/pushDispatcher";
+import { checkPermissionAndWalletOwner } from "@/lib/delegation";
 
 export const dynamic = "force-dynamic";
 
@@ -146,9 +147,16 @@ export async function GET(request: Request) {
 
     await ensureTontinesTables();
 
-    const subCheck = isValidUuid(session.id)
-      ? await checkActiveTempleSubscription(session.id, session.role)
-      : { eligible: false, reason: "Session invalide." };
+    const perm = isValidUuid(session.id)
+      ? await checkPermissionAndWalletOwner(session, "manage_tontines")
+      : { allowed: false, isDelegated: false, revenueWalletOwnerId: session.id };
+
+    const subCheck = perm.allowed
+      ? await checkActiveTempleSubscription(
+          perm.revenueWalletOwnerId,
+          perm.isDelegated ? "lineage_admin" : session.role
+        )
+      : { eligible: false, reason: "Seul un compte Temple, Lignée ou membre délégué (droit Tontines) peut lancer une tontine." };
 
     const [tRes, pRes, payRes] = await Promise.all([
       queryNeon(`SELECT * FROM tontines ORDER BY created_at DESC LIMIT 50`),
@@ -214,7 +222,10 @@ export async function GET(request: Request) {
         reglementNom: t.reglement_nom || "",
         participants,
         payments,
-        isOrganizer: String(t.organisateur_id) === String(session.id) || session.role === "master_admin",
+        isOrganizer:
+          String(t.organisateur_id) === String(session.id) ||
+          (perm.isDelegated && String(t.organisateur_id) === String(perm.revenueWalletOwnerId)) ||
+          session.role === "master_admin",
         isParticipant: participants.some((p) => p.userId === String(session.id)),
       };
     });
@@ -266,9 +277,24 @@ export async function POST(request: Request) {
     const body = await request.json();
     const action = String(body.action || "create");
 
-    // 1. CRÉATION D'UNE TONTINE (TEMPLE / LIGNÉE AVEC ABONNEMENT ACTIF UNIQUEMENT)
+    // 1. CRÉATION D'UNE TONTINE (TEMPLE / LIGNÉE OU DÉLÉGUÉ AUTORISÉ, AVEC ABONNEMENT ACTIF DU RESPONSABLE)
     if (action === "create") {
-      const subCheck = await checkActiveTempleSubscription(session.id, session.role);
+      const perm = await checkPermissionAndWalletOwner(session, "manage_tontines");
+      if (!perm.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "PERMISSION_DENIED",
+            error: "Seul un compte Temple, Lignée ou un membre disposant du droit délégué « Tontines » peut lancer une tontine.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const subCheck = await checkActiveTempleSubscription(
+        perm.revenueWalletOwnerId,
+        perm.isDelegated ? "lineage_admin" : session.role
+      );
       if (!subCheck.eligible) {
         return NextResponse.json(
           {
@@ -279,6 +305,9 @@ export async function POST(request: Request) {
           { status: 402 }
         );
       }
+
+      // RÈGLE FINANCIÈRE STRICTE : l'organisateur financier est TOUJOURS le responsable de la tête
+      const financialOwnerId = perm.revenueWalletOwnerId;
 
       const nom = String(body.nom || "").trim().slice(0, 180);
       const typeTontine = ["rotative", "periodique", "ceremonie"].includes(body.typeTontine)
@@ -325,8 +354,8 @@ export async function POST(request: Request) {
           typeEntite,
           nomEntite,
           session.lignee || "Lignée Mantinkpon ò",
-          session.id,
-          `${session.prenom} ${session.nom}`,
+          financialOwnerId,
+          `${session.prenom} ${session.nom}${perm.isDelegated ? " (Délégué)" : ""}`,
           session.grade || "Hounnon",
           quotePart,
           periodicite,
@@ -456,8 +485,13 @@ export async function POST(request: Request) {
       const tRes = await queryNeon(`SELECT * FROM tontines WHERE id = $1 LIMIT 1`, [tontineId]);
       const tRow = tRes.rows?.[0];
       if (!tRow) return NextResponse.json({ success: false, error: "Tontine introuvable." }, { status: 404 });
-      if (String(tRow.organisateur_id) !== session.id && session.role !== "master_admin") {
-        return NextResponse.json({ success: false, error: "Seul le responsable de la tontine peut confirmer un versement manuel." }, { status: 403 });
+      const perm = await checkPermissionAndWalletOwner(session, "manage_tontines");
+      const canManageThisTontine =
+        String(tRow.organisateur_id) === session.id ||
+        session.role === "master_admin" ||
+        (perm.isDelegated && String(tRow.organisateur_id) === perm.revenueWalletOwnerId);
+      if (!canManageThisTontine) {
+        return NextResponse.json({ success: false, error: "Seul le responsable de la tontine ou son délégué autorisé peut confirmer un versement manuel." }, { status: 403 });
       }
 
       const montant = Number(tRow.quote_part_fcfa || 0);
@@ -493,10 +527,11 @@ export async function POST(request: Request) {
       });
     }
 
-    // 5. REVERSEMENT VERS LE WALLET DU BÉNÉFICIAIRE OU RETRAIT RESPONSABLE (MODE AUTOMATIQUE)
+    // 5. REVERSEMENT VERS LE WALLET DU BÉNÉFICIAIRE OU DU RESPONSABLE DE LA TÊTE (JAMAIS LE WALLET DU DÉLÉGUÉ)
     if (action === "disburse") {
       const tontineId = String(body.tontineId || "");
-      const beneficiaryUserId = String(body.beneficiaryUserId || session.id);
+      const perm = await checkPermissionAndWalletOwner(session, "manage_tontines");
+      let beneficiaryUserId = String(body.beneficiaryUserId || (perm.isDelegated ? perm.revenueWalletOwnerId : session.id));
       const requestedAmount = Math.round(Number(body.montantFCFA || 0));
 
       if (!isValidUuid(tontineId) || !isValidUuid(beneficiaryUserId) || requestedAmount <= 0) {
@@ -507,8 +542,17 @@ export async function POST(request: Request) {
       const result = await withTransaction(async (txQuery) => {
         const tRow = (await txQuery(`SELECT * FROM tontines WHERE id = $1 FOR UPDATE`, [tontineId])).rows[0];
         if (!tRow) throw new Error("TONTINE_NOT_FOUND");
-        if (String(tRow.organisateur_id) !== session.id && session.role !== "master_admin") {
+        const canManageThisTontine =
+          String(tRow.organisateur_id) === session.id ||
+          session.role === "master_admin" ||
+          (perm.isDelegated && String(tRow.organisateur_id) === perm.revenueWalletOwnerId);
+        if (!canManageThisTontine) {
           throw new Error("FORBIDDEN");
+        }
+        // RÈGLE FINANCIÈRE STRICTE : si un membre délégué effectue un retrait sans bénéficiaire tiers,
+        // l'argent est obligatoirement versé sur le Wallet du responsable de la tête (organisateur_id).
+        if (perm.isDelegated && beneficiaryUserId === session.id) {
+          beneficiaryUserId = String(tRow.organisateur_id);
         }
         const available = Number(tRow.solde_collecte_fcfa || 0) - Number(tRow.solde_reverse_fcfa || 0);
         if (requestedAmount > available) throw new Error("INSUFFICIENT_POT");

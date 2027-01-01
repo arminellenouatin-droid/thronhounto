@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { ensureAuthColumns, getServerSession, isValidUuid, verifySameOrigin } from "@/lib/auth";
 import { dispatchSiteNotification } from "@/lib/pushDispatcher";
+import { checkPermissionAndWalletOwner } from "@/lib/delegation";
 
 export const dynamic = "force-dynamic";
 
@@ -56,9 +57,15 @@ export async function GET(request: Request) {
 
     await ensureAnnoncesTable();
 
+    const [permEvents, permPage] = await Promise.all([
+      checkPermissionAndWalletOwner(session, "manage_events"),
+      checkPermissionAndWalletOwner(session, "manage_page"),
+    ]);
+    const canCreateAnnonce = permEvents.allowed || permPage.allowed;
+
     const [aRes, mRes] = await Promise.all([
       queryNeon(`SELECT * FROM annonces_communaute ORDER BY created_at DESC LIMIT 50`),
-      session.role === "lineage_admin" || session.role === "master_admin"
+      canCreateAnnonce
         ? queryNeon(
             `SELECT u.id::text AS id, u.prenom, u.nom, COALESCE(g.nom, u.grade_id, 'Hounvi') AS grade
              FROM utilisateurs u
@@ -107,7 +114,7 @@ export async function GET(request: Request) {
         success: true,
         annonces,
         members,
-        canCreate: session.role === "lineage_admin" || session.role === "master_admin",
+        canCreate: canCreateAnnonce,
       },
       { headers: { "Cache-Control": "private, no-store, max-age=0" } }
     );
@@ -135,9 +142,13 @@ export async function POST(request: Request) {
     if (!session || !isValidUuid(session.id)) {
       return NextResponse.json({ success: false, error: "Connexion requise." }, { status: 401 });
     }
-    if (session.role !== "lineage_admin" && session.role !== "master_admin") {
+    const [permEvents, permPage] = await Promise.all([
+      checkPermissionAndWalletOwner(session, "manage_events"),
+      checkPermissionAndWalletOwner(session, "manage_page"),
+    ]);
+    if (!permEvents.allowed && !permPage.allowed) {
       return NextResponse.json(
-        { success: false, error: "Seul un compte Temple ou Lignée peut diffuser une annonce officielle." },
+        { success: false, error: "Seul un compte Temple, Lignée ou un membre délégué autorisé peut diffuser une annonce officielle." },
         { status: 403 }
       );
     }

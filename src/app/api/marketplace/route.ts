@@ -4,6 +4,7 @@ import { getServerSession, verifySameOrigin } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveUserPhoto } from "@/lib/avatar";
 import { dispatchSiteNotification } from "@/lib/pushDispatcher";
+import { checkPermissionAndWalletOwner } from "@/lib/delegation";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ async function ensureMarketplaceTable() {
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await queryNeon(`ALTER TABLE thronhi_products ADD COLUMN IF NOT EXISTS revenue_wallet_owner_id VARCHAR(100)`).catch(() => {});
     marketTableEnsured = true;
   } catch (err: any) {
     console.error("Notice ensureMarketplaceTable:", err?.message || err);
@@ -61,14 +63,16 @@ export async function GET(request: Request) {
 
     let res;
     if (mine && session) {
+      const perm = await checkPermissionAndWalletOwner(session, "manage_shop");
+      const headId = perm.isDelegated ? perm.revenueWalletOwnerId : String(session.id);
       res = await queryNeon(
         `SELECT p.*, COALESCE(NULLIF(u.photo_url, ''), p.seller_photo) AS resolved_photo, u.sexe AS seller_sexe
          FROM thronhi_products p
          LEFT JOIN utilisateurs u ON u.id::text = p.seller_id
-         WHERE p.seller_id = $1
+         WHERE p.seller_id = $1 OR p.revenue_wallet_owner_id = $1 OR p.seller_id = $2 OR p.revenue_wallet_owner_id = $2
          ORDER BY p.created_at DESC
          LIMIT 100`,
-        [String(session.id)]
+        [String(session.id), headId]
       );
     } else {
       res = await queryNeon(
@@ -84,6 +88,7 @@ export async function GET(request: Request) {
     const products = (res.rows || []).map((r: any) => ({
       id: String(r.id),
       sellerId: String(r.seller_id),
+      revenueWalletOwnerId: String(r.revenue_wallet_owner_id || r.seller_id),
       titre: r.titre,
       type: ALLOWED_TYPES.has(r.type) ? r.type : "physique",
       categorie: r.categorie || "Objets Rituels",
@@ -131,13 +136,14 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ success: false, error: "Connexion requise pour publier un produit." }, { status: 401 });
     }
-    if (session.role === "visitor") {
+    const perm = await checkPermissionAndWalletOwner(session, "manage_shop");
+    if (session.role === "visitor" && !perm.allowed) {
       return NextResponse.json(
         {
           success: false,
           code: "VISITOR_SELLER_FORBIDDEN",
           error:
-            "Les comptes Visiteurs ne sont pas autorisés à publier de produits sur Thronhi. Rejoignez un temple ou passez en compte vendeur/initié.",
+            "Les comptes Visiteurs ne sont pas autorisés à publier de produits sur Thronhi. Rejoignez un temple ou obtenez une délégation Boutique.",
         },
         { status: 403 }
       );
@@ -166,17 +172,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const sellerNom = `${session.prenom} ${session.nom}`;
+    // RÈGLE FINANCIÈRE STRICTE : si délégué, les ventes créditent le Wallet du responsable de la tête
+    const revenueWalletOwnerId = perm.isDelegated ? perm.revenueWalletOwnerId : String(session.id);
+    const sellerNom = `${session.prenom} ${session.nom}${perm.isDelegated ? " (Boutique Temple)" : ""}`;
     const autoBoosted =
       session.role === "master_admin" ||
-      String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
+      String(session.id) === "a18e6be7-231f-4f8e-839f-2de29e5d9817" ||
+      revenueWalletOwnerId === "a18e6be7-231f-4f8e-839f-2de29e5d9817";
     const inserted = await queryNeon(
       `INSERT INTO thronhi_products
-        (seller_id, seller_nom, seller_grade, seller_photo, lignee, titre, type, categorie, prix_fcfa, stock, image_url, description, status, is_boosted)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active', $13)
+        (seller_id, revenue_wallet_owner_id, seller_nom, seller_grade, seller_photo, lignee, titre, type, categorie, prix_fcfa, stock, image_url, description, status, is_boosted)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14)
        RETURNING id, created_at`,
       [
         String(session.id),
+        revenueWalletOwnerId,
         sellerNom,
         session.grade || "Membre",
         session.photoUrl || null,
@@ -234,10 +244,21 @@ export async function PATCH(request: Request) {
     const id = String(body.id || "").trim();
     if (!id) return NextResponse.json({ success: false, error: "ID produit manquant." }, { status: 400 });
 
-    const ownerCheck = await queryNeon(`SELECT seller_id FROM thronhi_products WHERE id::text = $1 LIMIT 1`, [id]);
+    const ownerCheck = await queryNeon(
+      `SELECT seller_id, revenue_wallet_owner_id FROM thronhi_products WHERE id::text = $1 LIMIT 1`,
+      [id]
+    );
     const row = ownerCheck.rows?.[0];
     if (!row) return NextResponse.json({ success: false, error: "Produit introuvable." }, { status: 404 });
-    if (String(row.seller_id) !== String(session.id) && session.role !== "master_admin") {
+    const perm = await checkPermissionAndWalletOwner(session, "manage_shop");
+    const canManage =
+      String(row.seller_id) === String(session.id) ||
+      String(row.revenue_wallet_owner_id || "") === String(session.id) ||
+      (perm.isDelegated &&
+        (String(row.seller_id) === perm.revenueWalletOwnerId ||
+          String(row.revenue_wallet_owner_id || "") === perm.revenueWalletOwnerId)) ||
+      session.role === "master_admin";
+    if (!canManage) {
       return NextResponse.json({ success: false, error: "Accès refusé." }, { status: 403 });
     }
 
@@ -298,10 +319,21 @@ export async function DELETE(request: Request) {
     const id = String(searchParams.get("id") || "").trim();
     if (!id) return NextResponse.json({ success: false, error: "ID manquant." }, { status: 400 });
 
-    const ownerCheck = await queryNeon(`SELECT seller_id FROM thronhi_products WHERE id::text = $1 LIMIT 1`, [id]);
+    const ownerCheck = await queryNeon(
+      `SELECT seller_id, revenue_wallet_owner_id FROM thronhi_products WHERE id::text = $1 LIMIT 1`,
+      [id]
+    );
     const row = ownerCheck.rows?.[0];
     if (!row) return NextResponse.json({ success: false, error: "Produit introuvable." }, { status: 404 });
-    if (String(row.seller_id) !== String(session.id) && session.role !== "master_admin") {
+    const perm = await checkPermissionAndWalletOwner(session, "manage_shop");
+    const canManage =
+      String(row.seller_id) === String(session.id) ||
+      String(row.revenue_wallet_owner_id || "") === String(session.id) ||
+      (perm.isDelegated &&
+        (String(row.seller_id) === perm.revenueWalletOwnerId ||
+          String(row.revenue_wallet_owner_id || "") === perm.revenueWalletOwnerId)) ||
+      session.role === "master_admin";
+    if (!canManage) {
       return NextResponse.json({ success: false, error: "Accès refusé." }, { status: 403 });
     }
 
