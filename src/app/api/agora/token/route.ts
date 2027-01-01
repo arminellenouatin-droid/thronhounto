@@ -25,27 +25,50 @@ export async function GET(request: Request) {
     const rawUid = searchParams.get("uid") || "0";
     const requestedRole = searchParams.get("role") === "host" ? "host" : "audience";
 
-    // 2. Assainissement et liste blanche de préfixe de canal
+    // 2. Assainissement et liste blanche de préfixe de canal (Live ou Appel Atinsa)
     const channelName =
       rawChannel.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "thron-live-general";
-    if (!channelName.startsWith("thron-live-")) {
+    const isLiveChannel = channelName.startsWith("thron-live-");
+    const isCallChannel = channelName.startsWith("atinsa-call-");
+    if (!isLiveChannel && !isCallChannel) {
       return NextResponse.json(
         { success: false, error: "Canal de diffusion non autorisé." },
         { status: 403 }
       );
     }
 
-    // 3. Diffuser en direct (host / invité sur scène) exige une session authentifiée + autorisation serveur sur CE canal (C-01)
+    // 3. Diffuser en direct (host / invité sur scène / participant appel Atinsa) exige une autorisation serveur stricte
     if (requestedRole === "host") {
       const session = await getServerSession();
       if (!session) {
         return NextResponse.json(
-          { success: false, error: "Connexion requise pour démarrer ou monter sur un direct." },
+          { success: false, error: "Connexion requise pour démarrer ou rejoindre ce canal." },
           { status: 401 }
         );
       }
 
-      if (isDatabaseConfigured) {
+      if (isCallChannel) {
+        // Vérifier que l'utilisateur participe bien à cet appel Atinsa
+        if (isDatabaseConfigured) {
+          const callRes = await queryNeon(
+            `SELECT id, caller_id, callee_id, conv_id FROM atinsa_calls WHERE channel_name = $1 ORDER BY started_at DESC LIMIT 1`,
+            [channelName]
+          ).catch(() => ({ rows: [] as any[] }));
+          const callRow = callRes.rows?.[0];
+          if (callRow) {
+            const uidStr = String(session.id);
+            const isDirectParticipant =
+              String(callRow.caller_id) === uidStr || String(callRow.callee_id || "") === uidStr;
+            const isGroupCall = String(callRow.conv_id || "").startsWith("grp-");
+            if (!isDirectParticipant && !isGroupCall) {
+              return NextResponse.json(
+                { success: false, error: "Vous ne faites pas partie de cet appel." },
+                { status: 403 }
+              );
+            }
+          }
+        }
+      } else if (isDatabaseConfigured) {
         const liveRes = await queryNeon(
           `SELECT id, host_id FROM active_lives WHERE channel_name = $1 AND status = 'live' ORDER BY started_at DESC LIMIT 1`,
           [channelName]
