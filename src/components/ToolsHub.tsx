@@ -28,6 +28,7 @@ import { LivesAgora } from "./LivesAgora";
 import { AnnoncesPanel } from "./AnnoncesPanel";
 import { AgendaEventsPanel } from "./AgendaEventsPanel";
 import { TempleAdministrationPanel } from "./TempleAdministrationPanel";
+import { CampaignsHub } from "./CampaignsHub";
 
 interface ToolsHubProps {
   onNavigateToTree?: () => void;
@@ -150,6 +151,22 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
       icon: HeartHandshake,
       color: "from-blue-600 to-blue-800",
       badge: "Soutien",
+    },
+    {
+      id: "cagnotte",
+      title: "Cagnotte / Allodo",
+      desc: "Mobilisations des temples (construction, cérémonie, santé, aide) avec relai Live.",
+      icon: HeartHandshake,
+      color: "from-[#0A1628] to-blue-700",
+      badge: "Allodo",
+    },
+    {
+      id: "zindo",
+      title: "Zindo",
+      desc: "Lancez un Zindo avec mise de départ au profit d'un temple bénéficiaire.",
+      icon: Flame,
+      color: "from-blue-600 to-[#0A1628]",
+      badge: "Collecte",
     },
     {
       id: "ceremonies",
@@ -345,6 +362,26 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
             userWalletBalance={walletBalance}
             onBalanceUpdate={onBalanceUpdate}
             onAnnounceToTogoun={onAnnounceToTogoun}
+          />
+        )}
+        {activeToolView === "cagnotte" && (
+          <CampaignsHub
+            mode="cagnotte"
+            currentUserRole={currentUserRole}
+            currentUserGrade={currentUserGrade}
+            walletBalance={walletBalance}
+            onBalanceUpdate={onBalanceUpdate}
+            onLaunchLiveForCampaign={() => openTool("lives")}
+          />
+        )}
+        {activeToolView === "zindo" && (
+          <CampaignsHub
+            mode="zindo"
+            currentUserRole={currentUserRole}
+            currentUserGrade={currentUserGrade}
+            walletBalance={walletBalance}
+            onBalanceUpdate={onBalanceUpdate}
+            onLaunchLiveForCampaign={() => openTool("lives")}
           />
         )}
         {activeToolView === "lives" && <LivesAgora onClose={() => openTool(null)} />}

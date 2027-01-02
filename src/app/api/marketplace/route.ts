@@ -10,12 +10,11 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_TYPES = new Set([
   "physique",
-  "service",
-  "telechargeable",
-  "document",
-  "video",
-  "audio",
   "formation",
+  "telechargeable",
+  "service",
+  "consultation",
+  "rituels",
 ]);
 
 let marketTableEnsured = false;

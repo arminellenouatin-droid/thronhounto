@@ -281,6 +281,26 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
   // Annuaire dynamique (lignées + temples réels chargés depuis Neon /api/temples)
   const [directoryItems, setDirectoryItems] = useState<SubscribedLineage[]>(LIGNEES_ABONNEES);
   const [showDirectoryFilters, setShowDirectoryFilters] = useState(false);
+  const [followedTempleIds, setFollowedTempleIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem("thron_followed_temples");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggleFollowTemple = (templeId: string) => {
+    setFollowedTempleIds((prev) => {
+      const next = prev.includes(templeId) ? prev.filter((id) => id !== templeId) : [...prev, templeId];
+      try {
+        window.localStorage.setItem("thron_followed_temples", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [siteStats, setSiteStats] = useState<{
     fidelesCount: number;
     ligneesCount: number;
@@ -893,7 +913,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-4 flex items-center gap-2">
+                  <div className="pt-4 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -916,15 +936,27 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                           commune: item.commune || item.ville,
                         });
                       }}
-                      className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-1 cursor-pointer btn-press"
+                      className="flex-1 min-h-[40px] py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-1 cursor-pointer btn-press"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Devenir membre
                     </button>
 
                     <button
                       type="button"
+                      onClick={() => toggleFollowTemple(item.id)}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer btn-press ${
+                        followedTempleIds.includes(item.id)
+                          ? "bg-[#0A1628] text-white"
+                          : "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
+                      }`}
+                    >
+                      {followedTempleIds.includes(item.id) ? "Suivi ✓" : "Suivre"}
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setSelectedLineageForDetail(item)}
-                      className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer btn-press"
+                      className="min-h-[40px] px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer btn-press"
                     >
                       Voir plus
                     </button>

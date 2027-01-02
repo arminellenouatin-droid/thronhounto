@@ -49,6 +49,7 @@ interface RegistrationModalProps {
   onSuccess: (userData: any) => void;
   onSwitchToLogin?: () => void;
   preselectedTemple?: PreselectedTempleContext | null;
+  initialProfileType?: RegistrationType | null;
   currentUser?: {
     id?: string;
     nom?: string;
@@ -97,6 +98,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   onSuccess,
   onSwitchToLogin,
   preselectedTemple = null,
+  initialProfileType = null,
   currentUser = null,
 }) => {
   const [profileType, setProfileType] = useState<RegistrationType | null>(null);
@@ -154,6 +156,14 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     currentUser?.email &&
       email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()
   );
+
+  useEffect(() => {
+    if (!isOpen || preselectedTemple) return;
+    if (initialProfileType === "membre" || initialProfileType === "chef") {
+      setProfileType(initialProfileType);
+      setStep(2);
+    }
+  }, [isOpen, initialProfileType, preselectedTemple]);
 
   useEffect(() => {
     if (!isOpen || !currentUser) return;

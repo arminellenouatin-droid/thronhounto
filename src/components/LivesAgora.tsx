@@ -228,6 +228,131 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
     initialLive?.title ||
       (currentUser ? `Direct de ${currentUser.prenom} ${currentUser.nom}` : "Direct communautaire")
   );
+
+  // Cagnotte / Allodo ou Zindo lié à ce LIVE (évolution automatique en temps réel sur écrans Créateur & Spectateur)
+  const [liveCampaign, setLiveCampaign] = useState<{
+    id: string;
+    kind: "cagnotte" | "zindo";
+    title: string;
+    beneficiaryTempleNom: string;
+    targetFCFA: number;
+    collectedFCFA: number;
+    contributorsCount: number;
+  } | null>(null);
+  const [availableCampaigns, setAvailableCampaigns] = useState<any[]>([]);
+  const [showCampaignContribModal, setShowCampaignContribModal] = useState(false);
+  const [liveContribAmount, setLiveContribAmount] = useState("2000");
+  const [liveContribMethod, setLiveContribMethod] = useState<"wallet" | "moneroo">("moneroo");
+  const [isSendingLiveContrib, setIsSendingLiveContrib] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.sessionStorage.getItem("thron_active_live_campaign");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.id) {
+          setLiveCampaign(parsed);
+          if (isHostMode) {
+            setLiveTitle(`${parsed.kind === "zindo" ? "LIVE Zindo" : "LIVE Cagnotte"} : ${parsed.title}`);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+    fetch("/api/campaigns", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.success && Array.isArray(d.campaigns)) {
+          setAvailableCampaigns(d.campaigns);
+        }
+      })
+      .catch(() => {});
+  }, [isHostMode]);
+
+  // Mise à jour automatique en direct des souscriptions toutes les 5s pendant le LIVE
+  useEffect(() => {
+    if (phase !== "live" || !liveCampaign?.id) return;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/campaigns?id=${encodeURIComponent(liveCampaign.id)}`, { cache: "no-store" });
+        if (res.ok) {
+          const d = await res.json();
+          if (d?.success && d.campaign) {
+            setLiveCampaign((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    collectedFCFA: Number(d.campaign.collectedFCFA || 0),
+                    contributorsCount: Number(d.campaign.contributorsCount || 0),
+                    targetFCFA: Number(d.campaign.targetFCFA || 0),
+                  }
+                : prev
+            );
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+    const t = setInterval(poll, 5000);
+    return () => clearInterval(t);
+  }, [phase, liveCampaign?.id]);
+
+  const handleLiveCampaignContribute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!liveCampaign) return;
+    const amt = Math.round(Number(liveContribAmount || 0));
+    if (amt < 100) return;
+    setIsSendingLiveContrib(true);
+    try {
+      if (liveContribMethod === "moneroo") {
+        const res = await fetch("/api/payments/moneroo/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: amt,
+            purpose: liveCampaign.kind,
+            description: `LIVE ${liveCampaign.kind.toUpperCase()} : ${liveCampaign.title} (${liveCampaign.beneficiaryTempleNom})`,
+          }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d?.checkoutUrl) {
+          window.location.href = d.checkoutUrl;
+          return;
+        }
+        return;
+      }
+      const res = await fetch("/api/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "contribute",
+          campaignId: liveCampaign.id,
+          amountFCFA: amt,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d?.success) {
+        if (typeof d.newBalance === "number") onBalanceUpdate?.(d.newBalance);
+        setLiveCampaign((prev) =>
+          prev
+            ? {
+                ...prev,
+                collectedFCFA: Number(d.collectedFCFA ?? prev.collectedFCFA + amt),
+                contributorsCount: prev.contributorsCount + 1,
+              }
+            : prev
+        );
+        setShowCampaignContribModal(false);
+      } else if (d?.code === "INSUFFICIENT_WALLET") {
+        setLiveContribMethod("moneroo");
+      }
+    } finally {
+      setIsSendingLiveContrib(false);
+    }
+  };
   const [liveCategory, setLiveCategory] = useState(LIVE_CATEGORIES[0]);
   const [activeLiveId, setActiveLiveId] = useState<string | null>(initialLive?.id || null);
   const [channelName, setChannelName] = useState<string>(
@@ -1412,6 +1537,33 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
               </div>
             )}
 
+            {/* Option relayer une Cagnotte / Allodo ou un Zindo (5 000 F CFA — 100% crédité au Wallet du temple bénéficiaire) */}
+            {availableCampaigns.length > 0 && (
+              <div className="pt-2 border-t border-white/10 space-y-1.5 text-xs">
+                <label className="block font-bold text-blue-300 text-[11px]">
+                  Relayer une Cagnotte / Allodo ou un Zindo (optionnel)
+                </label>
+                <select
+                  value={liveCampaign?.id || ""}
+                  onChange={(e) => {
+                    const found = availableCampaigns.find((c) => c.id === e.target.value) || null;
+                    setLiveCampaign(found);
+                    if (found) {
+                      setLiveTitle(`${found.kind === "zindo" ? "LIVE Zindo" : "LIVE Cagnotte"} : ${found.title}`);
+                    }
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-[11px] text-white"
+                >
+                  <option value="">Aucune collecte associée</option>
+                  {availableCampaigns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      [{c.kind === "zindo" ? "Zindo" : "Cagnotte"}] {c.title} — {c.beneficiaryTempleNom}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Option Live Shopping (Vente Thronhi) pour propriétaires de Temple / Lignée */}
             {canHostLiveShop && (
               <div className="pt-2 border-t border-white/10 space-y-2">
@@ -1924,6 +2076,117 @@ export const LivesAgora: React.FC<LivesAgoraProps> = ({
           >
             Reprendre le défilement ↓
           </button>
+        )}
+
+        {/* CAPSULE CAGNOTTE / ALLODO / ZINDO EN DIRECT (ÉVOLUTION TEMPS RÉEL SUR ÉCRAN CRÉATEUR & SPECTATEUR) */}
+        {liveCampaign && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-[4.4rem] left-3 right-3 sm:right-auto sm:w-[290px] z-30 bg-[#0A1628]/88 backdrop-blur-md border border-blue-500/40 rounded-2xl p-2.5 text-white shadow-xl space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-[9px] font-black uppercase tracking-wider text-blue-300 block">
+                  {liveCampaign.kind === "zindo" ? "ZINDO EN DIRECT" : "CAGNOTTE / ALLODO"} • {liveCampaign.beneficiaryTempleNom}
+                </span>
+                <p className="text-xs font-bold truncate">{liveCampaign.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setLiveContribMethod((currentUser?.walletBalance ?? 0) >= 2000 ? "wallet" : "moneroo");
+                  setShowCampaignContribModal(true);
+                }}
+                className="px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-extrabold flex-shrink-0 cursor-pointer"
+              >
+                Soutenir
+              </button>
+            </div>
+            <div className="flex items-center justify-between text-[10px]">
+              <strong className="text-blue-300 font-mono">{formatPrice(liveCampaign.collectedFCFA)}</strong>
+              <span className="text-slate-300">
+                {liveCampaign.targetFCFA > 0
+                  ? `/ ${formatPrice(liveCampaign.targetFCFA)}`
+                  : `${liveCampaign.contributorsCount} souscription(s)`}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full bg-blue-500 rounded-full transition-all duration-500"
+                style={{
+                  width: `${
+                    liveCampaign.targetFCFA > 0
+                      ? Math.min(100, Math.round((liveCampaign.collectedFCFA / liveCampaign.targetFCFA) * 100))
+                      : 100
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* MODALE CONTRIBUTION RAPIDE PENDANT LE LIVE */}
+        {showCampaignContribModal && liveCampaign && (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowCampaignContribModal(false);
+            }}
+            className="fixed inset-0 z-[95] bg-black/75 flex items-center justify-center p-4"
+          >
+            <form
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={handleLiveCampaignContribute}
+              className="bg-white text-[#0A1628] rounded-2xl p-5 max-w-sm w-full border border-slate-200 space-y-3 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 className="font-bold text-sm truncate">Soutenir : {liveCampaign.title}</h3>
+                <button type="button" onClick={() => setShowCampaignContribModal(false)} className="p-1 text-slate-400 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-600 bg-blue-50 p-2 rounded-xl border border-blue-100">
+                100% crédité directement au Wallet de <strong>{liveCampaign.beneficiaryTempleNom}</strong>.
+              </p>
+              <input
+                type="number"
+                min={100}
+                value={liveContribAmount}
+                onChange={(e) => setLiveContribAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold"
+                required
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLiveContribMethod("wallet")}
+                  className={`p-2 rounded-xl border-2 text-left cursor-pointer ${
+                    liveContribMethod === "wallet" ? "border-blue-600 bg-blue-50" : "border-slate-200"
+                  }`}
+                >
+                  <span className="font-bold block">Wallet</span>
+                  <span className="text-[10px] text-slate-500">{formatPrice(currentUser?.walletBalance ?? 0)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiveContribMethod("moneroo")}
+                  className={`p-2 rounded-xl border-2 text-left cursor-pointer ${
+                    liveContribMethod === "moneroo" ? "border-blue-600 bg-blue-50" : "border-slate-200"
+                  }`}
+                >
+                  <span className="font-bold block">Moneroo</span>
+                  <span className="text-[10px] text-slate-500">Mobile Money / Carte</span>
+                </button>
+              </div>
+              <button
+                type="submit"
+                disabled={isSendingLiveContrib}
+                className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+              >
+                {isSendingLiveContrib ? "Envoi..." : `Confirmer (${formatPrice(Number(liveContribAmount || 0))})`}
+              </button>
+            </form>
+          </div>
         )}
 
         {/* CAPSULE PRODUIT ÉPINGLÉ LIVE SHOPPING (ULTRA-COMPACTE, NON ENCOMBRANTE, REPLIABLE) */}

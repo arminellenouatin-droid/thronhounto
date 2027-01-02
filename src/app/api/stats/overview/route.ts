@@ -47,7 +47,7 @@ export async function GET() {
       queryNeon(`SELECT COUNT(DISTINCT COALESCE(NULLIF(TRIM(pays), ''), 'Bénin'))::int AS total FROM temples`).catch(() => ({ rows: [{ total: 1 }] })),
       queryNeon(`SELECT COUNT(*)::int AS total FROM togoun_posts`).catch(() => ({ rows: [{ total: 0 }] })),
       queryNeon(`SELECT COUNT(*)::int AS total FROM togoun_posts WHERE video_url IS NOT NULL AND video_url <> ''`).catch(() => ({ rows: [{ total: 0 }] })),
-      queryNeon(`SELECT COUNT(*)::int AS total FROM marketplace_products`).catch(() => ({ rows: [{ total: 0 }] })),
+      queryNeon(`SELECT COUNT(*)::int AS total FROM thronhi_products WHERE status = 'active'`).catch(() => ({ rows: [{ total: 0 }] })),
       queryNeon(`SELECT COUNT(*)::int AS total FROM nouyin_medias`).catch(() => ({ rows: [{ total: 0 }] })),
       queryNeon(`SELECT COUNT(*)::int AS total FROM tontines`).catch(() => ({ rows: [{ total: 0 }] })),
     ]);
@@ -104,35 +104,58 @@ export async function GET() {
       if (me?.lignee_id || me?.temple_id || session.isMemberOfLignee) {
         const ligneeId = me?.lignee_id || "mantinkpon-o";
         const [descRes, ligTemplesRes, ligTontRes] = await Promise.all([
-          // Compte récursif de tous les descendants sous cette tête (ou de toute sa lignée si membre simple)
+          // Compte récursif sans doublon (DISTINCT id) de tous les descendants sous cette tête
           session.role === "lineage_admin" || session.role === "master_admin"
             ? queryNeon(
                 `WITH RECURSIVE sub AS (
-                   SELECT id, grade_id, sexe, affiliation
+                   SELECT id, grade_id, sexe, affiliation, temple_id, nom
                    FROM utilisateurs
                    WHERE maitre_id = $1 OR pere_direct_id = $1
                    UNION
-                   SELECT u.id, u.grade_id, u.sexe, u.affiliation
+                   SELECT u.id, u.grade_id, u.sexe, u.affiliation, u.temple_id, u.nom
                    FROM utilisateurs u
                    INNER JOIN sub s ON u.maitre_id = s.id OR u.pere_direct_id = s.id
                  )
                  SELECT
-                   COUNT(*)::int AS fideles,
-                   COUNT(*) FILTER (WHERE grade_id IN ('h_hounnon','h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnons,
-                   COUNT(*) FILTER (WHERE grade_id IN ('h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnongans
+                   COUNT(DISTINCT id)::int AS fideles,
+                   COUNT(DISTINCT id) FILTER (WHERE grade_id IN ('h_hounnon','h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnons,
+                   COUNT(DISTINCT id) FILTER (WHERE grade_id IN ('h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnongans
                  FROM sub`,
                 [session.id]
               ).catch(() => ({ rows: [{ fideles: 0, hounnons: 0, hounnongans: 0 }] }))
             : queryNeon(
                 `SELECT
-                   COUNT(*)::int AS fideles,
-                   COUNT(*) FILTER (WHERE grade_id IN ('h_hounnon','h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnons,
-                   COUNT(*) FILTER (WHERE grade_id IN ('h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnongans
+                   COUNT(DISTINCT id)::int AS fideles,
+                   COUNT(DISTINCT id) FILTER (WHERE grade_id IN ('h_hounnon','h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnons,
+                   COUNT(DISTINCT id) FILTER (WHERE grade_id IN ('h_hounnongan','h_hounnongangan','h_hounnongan_daho','h_togbe','h_togbegan','h_togbegagangan','h_togbegan_daho'))::int AS hounnongans
                  FROM utilisateurs
                  WHERE ($1::text IS NOT NULL AND temple_id = $1) OR lignee_id = $2`,
                 [me?.temple_id || null, ligneeId]
               ).catch(() => ({ rows: [{ fideles: 0, hounnons: 0, hounnongans: 0 }] })),
-          queryNeon(`SELECT COUNT(*)::int AS total FROM temples WHERE lignee_id = $1`, [ligneeId]).catch(() => ({ rows: [{ total: 0 }] })),
+          // Nombre exact de temples affiliés à cette tête = tous les temples sous elle + son/ses propre(s) temple(s) (sans doublon)
+          session.role === "lineage_admin" || session.role === "master_admin"
+            ? queryNeon(
+                `WITH RECURSIVE tree_members AS (
+                   SELECT id, temple_id, nom, prenom
+                   FROM utilisateurs
+                   WHERE id = $1
+                   UNION
+                   SELECT u.id, u.temple_id, u.nom, u.prenom
+                   FROM utilisateurs u
+                   INNER JOIN tree_members tm ON u.maitre_id = tm.id OR u.pere_direct_id = tm.id
+                 )
+                 SELECT COUNT(DISTINCT t.id)::int AS total
+                 FROM temples t
+                 WHERE t.id IN (SELECT temple_id FROM tree_members WHERE temple_id IS NOT NULL)
+                    OR EXISTS (
+                      SELECT 1 FROM tree_members tm
+                      WHERE t.responsable_nom IS NOT NULL
+                        AND LENGTH(TRIM(tm.nom)) >= 4
+                        AND LOWER(t.responsable_nom) LIKE '%' || LOWER(TRIM(tm.nom)) || '%'
+                    )`,
+                [session.id]
+              ).catch(() => ({ rows: [{ total: 0 }] }))
+            : queryNeon(`SELECT COUNT(*)::int AS total FROM temples WHERE lignee_id = $1`, [ligneeId]).catch(() => ({ rows: [{ total: 0 }] })),
           queryNeon(`SELECT COUNT(*)::int AS total FROM tontines`).catch(() => ({ rows: [{ total: 0 }] })),
         ]);
 

@@ -28,6 +28,7 @@ import {
 import { SocialShareModal } from "./SocialShareModal";
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { UploadProgressBar } from "./UploadProgressBar";
+import { ContentReviewsSection } from "./ContentReviewsSection";
 
 export type NouyinMediaType = "audio" | "video";
 
@@ -1064,6 +1065,15 @@ export const BibliothequeAndZindo: React.FC<BibliothequeProps> = ({
                   <p className="text-slate-700">{cm.text}</p>
                 </div>
               ))}
+              <ContentReviewsSection
+                targetType="nouyin"
+                targetId={commentsModalItem.id}
+                isLoggedIn={Boolean(currentUser)}
+                onOpenLogin={() => {
+                  setCommentsModalItem(null);
+                  onOpenLogin?.();
+                }}
+              />
             </div>
             <form
               onSubmit={(e) => {

@@ -27,15 +27,15 @@ import {
 import { VoiceGuideButton } from "./VoiceGuideButton";
 import { UploadProgressBar } from "./UploadProgressBar";
 import { useLocaleCurrency } from "@/lib/localeCurrency";
+import { ContentReviewsSection } from "./ContentReviewsSection";
 
 export type ProductType =
   | "physique"
-  | "service"
+  | "formation"
   | "telechargeable"
-  | "document"
-  | "video"
-  | "audio"
-  | "formation";
+  | "service"
+  | "consultation"
+  | "rituels";
 
 export interface ThronhiProduct {
   id: string;
@@ -167,13 +167,12 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
 
   const typesLabels: { id: ProductType | "Tous"; label: string; icon: any }[] = [
     { id: "Tous", label: "Tous", icon: ShoppingBag },
-    { id: "physique", label: "Physiques", icon: Package },
-    { id: "service", label: "Services", icon: Calendar },
-    { id: "telechargeable", label: "Téléchargeables", icon: Download },
-    { id: "document", label: "Documents", icon: FileText },
-    { id: "video", label: "Vidéos", icon: Video },
-    { id: "audio", label: "Audios", icon: Headphones },
-    { id: "formation", label: "Formations", icon: GraduationCap },
+    { id: "physique", label: "Physique", icon: Package },
+    { id: "formation", label: "Formation", icon: GraduationCap },
+    { id: "telechargeable", label: "Téléchargeable", icon: Download },
+    { id: "service", label: "Service", icon: Calendar },
+    { id: "consultation", label: "Consultation", icon: FileText },
+    { id: "rituels", label: "Rituels", icon: TrendingUp },
   ];
 
   const [products, setProducts] = useState<ThronhiProduct[]>([]);
@@ -917,7 +916,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
       {/* MODALE DÉTAIL PRODUIT */}
       {selectedProduct && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-lg w-full border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl p-6 max-w-lg w-full border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <span className="text-xs font-bold text-blue-600 uppercase">{selectedProduct.categorie}</span>
               <button type="button" onClick={() => setSelectedProduct(null)} className="p-1 text-slate-400 cursor-pointer">
@@ -965,6 +964,22 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* AVIS CLIENTS THRONHI + MODÉRATION AUTOMATIQUE (1/3, 50% HCVT, >50% LISTE ROUGE, 70% RETRAIT) */}
+            <ContentReviewsSection
+              targetType="thronhi"
+              targetId={selectedProduct.id}
+              isLoggedIn={Boolean(currentUser)}
+              onOpenLogin={() => {
+                setSelectedProduct(null);
+                onOpenLogin?.();
+              }}
+              onRemovedAuto={() => {
+                setSelectedProduct(null);
+                loadMarketplaceProducts();
+                showToast("Ce produit a atteint 70% d'avis défavorables et a été retiré automatiquement.");
+              }}
+            />
           </div>
         </div>
       )}
@@ -1114,13 +1129,12 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
                 onChange={(e) => setNewType(e.target.value as ProductType)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
               >
-                <option value="physique">Produit Physique</option>
-                <option value="service">Service &amp; Consultation</option>
-                <option value="telechargeable">Téléchargeable</option>
-                <option value="document">Document PDF</option>
-                <option value="video">Vidéo</option>
-                <option value="audio">Audio MP3</option>
+                <option value="physique">Physique</option>
                 <option value="formation">Formation</option>
+                <option value="telechargeable">Téléchargeable</option>
+                <option value="service">Service</option>
+                <option value="consultation">Consultation</option>
+                <option value="rituels">Rituels</option>
               </select>
             </div>
             <div>

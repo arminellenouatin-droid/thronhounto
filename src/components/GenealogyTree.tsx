@@ -626,11 +626,14 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
             </div>
           </button>
 
-          {/* CARROUSEL AUTOMATIQUE DES TITRES CUMULATIFS & NOMBRES DES BRANCHES EN DESSOUS */}
+          {/* CARROUSEL AUTOMATIQUE DES TITRES CUMULATIFS & NOMBRES DES BRANCHES EN DESSOUS (ZÉRO DOUBLE COMPTAGE) */}
           {(() => {
             const allDescendants: SpiritualNode[] = [];
+            const seenDescendantIds = new Set<string>([activeNode.id]);
             const walk = (n: SpiritualNode) => {
               for (const child of n.children || []) {
+                if (seenDescendantIds.has(child.id)) continue;
+                seenDescendantIds.add(child.id);
                 allDescendants.push(child);
                 walk(child);
               }
@@ -639,7 +642,7 @@ export const GenealogyTree: React.FC<GenealogyTreeProps> = ({
 
             const titleGroups: { title: string; count: number; nodes: SpiritualNode[] }[] = [];
 
-            // 1. Tout grade inscrit sous une tête est avant tout « Hounvi » (fidèle) de cette tête et de ses parrains
+            // 1. Tout grade inscrit sous une tête est avant tout « Hounvi » (fidèle) de cette tête et de ses parrains (sans jamais compter 2 fois la même personne)
             if (allDescendants.length > 0) {
               titleGroups.push({
                 title: allDescendants.length > 1 ? "Hounvi (Fidèles)" : "Hounvi (Fidèle)",

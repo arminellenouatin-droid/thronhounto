@@ -168,6 +168,8 @@ export default function Home() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [preselectedTempleForReg, setPreselectedTempleForReg] = useState<PreselectedTempleContext | null>(null);
+  const [initialRegProfileType, setInitialRegProfileType] = useState<"membre" | "chef" | null>(null);
+  const [welcomeCommunityModalOpen, setWelcomeCommunityModalOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [walletViewOpen, setWalletViewOpen] = useState(false);
@@ -402,6 +404,10 @@ export default function Home() {
       telephone: data.telephone || "",
     });
     setViewMode("app");
+    // Fenêtre d'accueil post-Google Login pour les nouveaux comptes non encore rattachés à un temple/lignée
+    if (data.isNewAccount || (data.role === "visitor" && !data.isMemberOfLignee)) {
+      setWelcomeCommunityModalOpen(true);
+    }
     // Redirection directe vers le tableau de bord ou vue selon le rôle
     if (data.role === "master_admin") {
       setActiveTab("outils");
@@ -440,6 +446,10 @@ export default function Home() {
     });
     setViewMode("app");
     setActiveTab(isVisiteur ? "togoun" : "lignee");
+    // Fenêtre d'accueil post-inscription (« Bienvenue sur la plateforme mondiale de la communauté Thron »)
+    if (isVisiteur || !data.isMemberOfLignee) {
+      setWelcomeCommunityModalOpen(true);
+    }
   };
 
   const handleBalanceUpdate = (newBal: number) => {
@@ -776,18 +786,76 @@ export default function Home() {
       <RegistrationModal
         isOpen={registerOpen}
         preselectedTemple={preselectedTempleForReg}
+        initialProfileType={initialRegProfileType}
         currentUser={currentUser}
         onClose={() => {
           setRegisterOpen(false);
           setPreselectedTempleForReg(null);
+          setInitialRegProfileType(null);
         }}
         onSuccess={handleRegistrationSuccess}
         onSwitchToLogin={() => {
           setRegisterOpen(false);
           setPreselectedTempleForReg(null);
+          setInitialRegProfileType(null);
           setLoginOpen(true);
         }}
       />
+
+      {/* 4b. FENÊTRE DE BIENVENUE POST-INSCRIPTION / POST-GOOGLE LOGIN */}
+      {welcomeCommunityModalOpen && (
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border border-slate-200 shadow-2xl space-y-5 text-center animate-fade-in">
+            <div className="w-14 h-14 rounded-2xl bg-[#0A1628] text-blue-400 flex items-center justify-center mx-auto shadow-lg">
+              <Crown className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 block">
+                THRON HOUNTO
+              </span>
+              <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#0A1628] leading-snug">
+                Bienvenue sur la plateforme mondiale de la communauté Thron
+              </h3>
+              <p className="text-xs text-slate-500">
+                Choisissez votre profil pour finaliser votre rattachement ou explorez librement.
+              </p>
+            </div>
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setWelcomeCommunityModalOpen(false);
+                  setPreselectedTempleForReg(null);
+                  setInitialRegProfileType("membre");
+                  setRegisterOpen(true);
+                }}
+                className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-md shadow-blue-600/20 cursor-pointer transition-colors"
+              >
+                Membre de lignée/temple
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setWelcomeCommunityModalOpen(false);
+                  setPreselectedTempleForReg(null);
+                  setInitialRegProfileType("chef");
+                  setRegisterOpen(true);
+                }}
+                className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#0A1628] hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors"
+              >
+                Chef de lignée/temple
+              </button>
+              <button
+                type="button"
+                onClick={() => setWelcomeCommunityModalOpen(false)}
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold cursor-pointer transition-colors"
+              >
+                Ignorer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 5. MODALE DE MESSAGERIE ATINSA STYLE WHATSAPP */}
       {atinsaMessengerOpen && (

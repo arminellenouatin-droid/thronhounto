@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { uploadFileToR2 } from "@/lib/uploadClient";
 import { resolveUserPhoto } from "@/lib/avatar";
 import { getAgoraRTC } from "@/lib/agora";
+import { useLocaleCurrency } from "@/lib/localeCurrency";
 import { UploadProgressBar } from "./UploadProgressBar";
 import {
   Send,
@@ -46,6 +47,10 @@ import {
   Pause,
   FileText,
   UserPlus,
+  ShoppingBag,
+  CreditCard,
+  Wallet,
+  Share2,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -131,6 +136,39 @@ interface StatusItem {
   createdAt: string;
 }
 
+interface CatalogProductItem {
+  id: string;
+  titre: string;
+  type: string;
+  categorie: string;
+  prixFCFA: number;
+  stock: number;
+  imageUrl: string;
+  description: string;
+  vendeurNom: string;
+  status?: string;
+}
+
+const PRODUCT_CARD_PREFIX = "[THRONHI_PRODUCT]";
+const PRODUCT_CARD_SUFFIX = "[/THRONHI_PRODUCT]";
+
+function parseSharedProduct(text?: string | null): CatalogProductItem | null {
+  if (!text) return null;
+  const s = text.indexOf(PRODUCT_CARD_PREFIX);
+  const e = text.indexOf(PRODUCT_CARD_SUFFIX);
+  if (s === -1 || e === -1 || e <= s) return null;
+  try {
+    const raw = text.slice(s + PRODUCT_CARD_PREFIX.length, e);
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.id && parsed.titre && typeof parsed.prixFCFA === "number") {
+      return parsed as CatalogProductItem;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 interface AtinsaMessengerProps {
   isMemberOfLignee?: boolean;
   currentUser?: {
@@ -139,6 +177,7 @@ interface AtinsaMessengerProps {
     prenom: string;
     grade?: string;
     photoUrl?: string;
+    walletBalance?: number;
   } | null;
   onClose?: () => void;
 }
@@ -313,9 +352,167 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
   const callLocalVideoRef = useRef<HTMLDivElement | null>(null);
   const callRemoteVideoRef = useRef<HTMLDivElement | null>(null);
 
-  // Statuts 24h (Stories)
+  // Statuts 24h (Stories) & Catalogue Thronhi intégré
+  const { formatPrice } = useLocaleCurrency();
   const [statuses, setStatuses] = useState<StatusItem[]>([]);
   const [viewingStatus, setViewingStatus] = useState<StatusItem | null>(null);
+  const [myCatalogProducts, setMyCatalogProducts] = useState<CatalogProductItem[]>([]);
+  const [showCatalogCreate, setShowCatalogCreate] = useState(false);
+  const [catTitle, setCatTitle] = useState("");
+  const [catType, setCatType] = useState("physique");
+  const [catPrice, setCatPrice] = useState("10000");
+  const [catDesc, setCatDesc] = useState("");
+  const [catImageUrl, setCatImageUrl] = useState("");
+  const [catUploading, setCatUploading] = useState<number | null>(null);
+  const [sharingCatalogProduct, setSharingCatalogProduct] = useState<CatalogProductItem | null>(null);
+  const [payingProduct, setPayingProduct] = useState<CatalogProductItem | null>(null);
+  const [payMethod, setPayMethod] = useState<"wallet" | "moneroo">("moneroo");
+  const [isPayingProduct, setIsPayingProduct] = useState(false);
+  const hasCatalog = myCatalogProducts.length > 0;
+
+  const loadMyCatalog = useCallback(async () => {
+    try {
+      const res = await fetch("/api/marketplace?mine=1", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.products)) {
+          setMyCatalogProducts(data.products);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (currentUser) loadMyCatalog();
+  }, [currentUser, loadMyCatalog]);
+
+  const handleCreateCatalogProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catTitle.trim()) return;
+    const res = await fetch("/api/marketplace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        titre: catTitle.trim(),
+        type: catType,
+        categorie: catType,
+        prixFCFA: Number(catPrice || 0),
+        description: catDesc.trim(),
+        imageUrl: catImageUrl || undefined,
+        stock: 10,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      showToast(data?.error || "Impossible de créer le produit.");
+      return;
+    }
+    setShowCatalogCreate(false);
+    setCatTitle("");
+    setCatDesc("");
+    setCatImageUrl("");
+    setCatUploading(null);
+    await loadMyCatalog();
+    showToast("Produit publié dans votre Catalogue Atinsa & Thronhi !");
+  };
+
+  const handleShareCatalogProductToConv = async (convId: string, prod: CatalogProductItem) => {
+    const payload = `${PRODUCT_CARD_PREFIX}${JSON.stringify({
+      id: prod.id,
+      titre: prod.titre,
+      type: prod.type,
+      categorie: prod.categorie,
+      prixFCFA: prod.prixFCFA,
+      imageUrl: prod.imageUrl,
+      vendeurNom: prod.vendeurNom,
+    })}${PRODUCT_CARD_SUFFIX}`;
+    const res = await fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "send_message", convId, text: payload }),
+    });
+    if (res.ok) {
+      setSharingCatalogProduct(null);
+      setNavSection("chats");
+      setActiveConvId(convId);
+      showToast(`Produit « ${prod.titre} » partagé dans la discussion !`);
+    } else {
+      showToast("Erreur lors du partage du produit.");
+    }
+  };
+
+  const handlePublishCatalogProductAsStatus = async (prod: CatalogProductItem) => {
+    const caption = `${PRODUCT_CARD_PREFIX}${JSON.stringify({
+      id: prod.id,
+      titre: prod.titre,
+      type: prod.type,
+      categorie: prod.categorie,
+      prixFCFA: prod.prixFCFA,
+      imageUrl: prod.imageUrl,
+      vendeurNom: prod.vendeurNom,
+    })}${PRODUCT_CARD_SUFFIX}`;
+    const res = await fetch("/api/stories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaUrl: prod.imageUrl,
+        mediaType: "image",
+        caption,
+      }),
+    });
+    if (res.ok) {
+      showToast(`« ${prod.titre} » publié en Statut 24h avec bouton Payer !`);
+    } else {
+      showToast("Impossible de publier en statut 24h.");
+    }
+  };
+
+  const handlePaySharedProduct = async () => {
+    if (!payingProduct) return;
+    setIsPayingProduct(true);
+    try {
+      if (payMethod === "moneroo") {
+        const res = await fetch("/api/payments/moneroo/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: payingProduct.prixFCFA,
+            purpose: "marketplace",
+            description: `Achat Catalogue Atinsa : ${payingProduct.titre}`,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.checkoutUrl) {
+          window.location.href = data.checkoutUrl;
+          return;
+        }
+        showToast(data?.error || "Impossible d'ouvrir le paiement Moneroo.");
+        return;
+      }
+      const res = await fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "vente_marketplace",
+          montant: payingProduct.prixFCFA,
+          reference: `ATINSA-CAT-${Date.now()}`,
+          description: `Achat Catalogue Atinsa : ${payingProduct.titre}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setPayMethod("moneroo");
+        showToast(data?.error || "Solde Wallet insuffisant — passez par Moneroo.");
+        return;
+      }
+      setPayingProduct(null);
+      showToast(`Paiement confirmé pour « ${payingProduct.titre} » (séquestre actif) !`);
+    } finally {
+      setIsPayingProduct(false);
+    }
+  };
 
   // Modales groupes
   const [showNewGroupModal, setShowNewGroupModal] = useState(false);
@@ -1058,7 +1255,12 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
           {[
             { id: "chats" as const, label: "Discussions", icon: MessageSquare, badge: totalUnread },
             { id: "calls" as const, label: "Appels", icon: Phone, badge: 0 },
-            { id: "statuses" as const, label: "Statuts 24h", icon: CircleDot, badge: 0 },
+            {
+              id: "statuses" as const,
+              label: hasCatalog ? "Catalogue" : "Statuts 24h",
+              icon: hasCatalog ? ShoppingBag : CircleDot,
+              badge: hasCatalog ? myCatalogProducts.length : 0,
+            },
             { id: "groups" as const, label: "Groupes", icon: Users, badge: 0 },
           ].map((item) => {
             const Icon = item.icon;
@@ -1110,7 +1312,9 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
               {navSection === "calls"
                 ? "Appels"
                 : navSection === "statuses"
-                ? "Statuts (24h)"
+                ? hasCatalog
+                  ? "Mon Catalogue Thronhi"
+                  : "Statuts (24h)"
                 : navSection === "groups"
                 ? "Groupes & Communautés"
                 : "Atinsa Messenger"}
@@ -1187,8 +1391,95 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
             )}
           </div>
         ) : navSection === "statuses" ? (
-          <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-            {statuses.length === 0 ? (
+          <div className="flex-1 overflow-y-auto p-3 space-y-3">
+            {hasCatalog ? (
+              <>
+                <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
+                  <span className="text-[11px] font-bold text-[#0A1628]">
+                    {myCatalogProducts.length} article(s) synchronisés Thronhi
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCatalogCreate(true)}
+                    className="px-2.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Créer
+                  </button>
+                </div>
+
+                {myCatalogProducts.map((prod) => (
+                  <div
+                    key={prod.id}
+                    className="p-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={prod.imageUrl}
+                        alt={prod.titre}
+                        className="w-14 h-14 rounded-xl object-cover border border-slate-200 flex-shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-[#0A1628] truncate">{prod.titre}</p>
+                        <p className="text-[10px] text-slate-500 uppercase">{prod.type}</p>
+                        <p className="font-extrabold text-blue-700 text-xs mt-0.5">{formatPrice(prod.prixFCFA)}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeConv) {
+                            handleShareCatalogProductToConv(activeConv.id, prod);
+                          } else {
+                            setSharingCatalogProduct(prod);
+                          }
+                        }}
+                        className="flex-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Share2 className="w-3 h-3" /> Partager
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePublishCatalogProductAsStatus(prod)}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#0A1628] hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer"
+                        title="Mettre ce produit en Statut 24h payable"
+                      >
+                        Statut 24h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextStatus = prod.status === "paused" ? "active" : "paused";
+                          await fetch("/api/marketplace", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id: prod.id, status: nextStatus }),
+                          });
+                          loadMyCatalog();
+                          showToast(nextStatus === "active" ? "Article réactivé." : "Article mis en pause.");
+                        }}
+                        className="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                      >
+                        {prod.status === "paused" ? "Activer" : "Pause"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm("Supprimer ce produit du catalogue ?")) return;
+                          await fetch(`/api/marketplace?id=${encodeURIComponent(prod.id)}`, { method: "DELETE" });
+                          loadMyCatalog();
+                          showToast("Produit supprimé.");
+                        }}
+                        className="p-1.5 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-[#0A1628] cursor-pointer"
+                        aria-label="Supprimer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : statuses.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500">
                 Aucun statut publié dans les dernières 24h. Publiez une Story depuis Togoun pour la voir ici.
               </div>
@@ -1207,7 +1498,9 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-[#090A0F] truncate">{st.authorNom}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{st.caption || "Statut 24h"}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {parseSharedProduct(st.caption)?.titre || st.caption || "Statut 24h"}
+                    </p>
                   </div>
                 </button>
               ))
@@ -1371,7 +1664,12 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
           {[
             { id: "chats" as const, label: "Discussions", icon: MessageSquare, badge: totalUnread },
             { id: "calls" as const, label: "Appels", icon: Phone, badge: 0 },
-            { id: "statuses" as const, label: "Statuts", icon: CircleDot, badge: 0 },
+            {
+              id: "statuses" as const,
+              label: hasCatalog ? "Catalogue" : "Statuts",
+              icon: hasCatalog ? ShoppingBag : CircleDot,
+              badge: hasCatalog ? myCatalogProducts.length : 0,
+            },
             { id: "groups" as const, label: "Groupes", icon: Users, badge: 0 },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1637,15 +1935,45 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
                             <Download className="w-3.5 h-3.5 flex-shrink-0" />
                           </a>
                         )}
-                        {m.text && m.mediaType !== "file" && (
-                          <p
-                            className={`text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
-                              m.deletedForAll ? "italic opacity-70" : ""
-                            }`}
-                          >
-                            {m.text}
-                          </p>
-                        )}
+                        {m.text && m.mediaType !== "file" && (() => {
+                          const sharedProd = !m.deletedForAll ? parseSharedProduct(m.text) : null;
+                          if (sharedProd) {
+                            return (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="rounded-xl overflow-hidden bg-white text-[#0A1628] border border-slate-200 w-56 sm:w-64 shadow-sm"
+                              >
+                                <img src={sharedProd.imageUrl} alt={sharedProd.titre} className="w-full h-32 object-cover" />
+                                <div className="p-2.5 space-y-1.5">
+                                  <span className="text-[9px] font-black uppercase text-blue-600 block">
+                                    Catalogue Thronhi • {sharedProd.type}
+                                  </span>
+                                  <p className="text-xs font-bold leading-snug line-clamp-2">{sharedProd.titre}</p>
+                                  <p className="text-sm font-black text-blue-700">{formatPrice(sharedProd.prixFCFA)}</p>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPayingProduct(sharedProd);
+                                      setPayMethod((currentUser?.walletBalance ?? 0) >= sharedProd.prixFCFA ? "wallet" : "moneroo");
+                                    }}
+                                    className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
+                                  >
+                                    Payer maintenant
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          }
+                          return (
+                            <p
+                              className={`text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
+                                m.deletedForAll ? "italic opacity-70" : ""
+                              }`}
+                            >
+                              {m.text}
+                            </p>
+                          );
+                        })()}
                         <div
                           className={`flex items-center justify-end gap-1 text-[10px] ${
                             m.isMe ? "text-blue-100" : "text-slate-400"
@@ -2255,9 +2583,148 @@ export const AtinsaMessenger: React.FC<AtinsaMessengerProps> = ({
               </button>
             </div>
             {viewingStatus.mediaUrl && (
-              <img src={viewingStatus.mediaUrl} alt="" className="w-full max-h-[70vh] rounded-2xl object-contain bg-black" />
+              <img src={viewingStatus.mediaUrl} alt="" className="w-full max-h-[65vh] rounded-2xl object-contain bg-black" />
             )}
-            {viewingStatus.caption && <p className="text-xs text-center text-slate-200">{viewingStatus.caption}</p>}
+            {(() => {
+              const statusProd = parseSharedProduct(viewingStatus.caption);
+              if (statusProd) {
+                return (
+                  <div className="bg-white text-[#0A1628] rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{statusProd.titre}</p>
+                      <p className="text-sm font-black text-blue-700">{formatPrice(statusProd.prixFCFA)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewingStatus(null);
+                        setPayingProduct(statusProd);
+                        setPayMethod((currentUser?.walletBalance ?? 0) >= statusProd.prixFCFA ? "wallet" : "moneroo");
+                      }}
+                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-shrink-0 cursor-pointer"
+                    >
+                      Payer maintenant
+                    </button>
+                  </div>
+                );
+              }
+              return viewingStatus.caption ? (
+                <p className="text-xs text-center text-slate-200">{viewingStatus.caption}</p>
+              ) : null;
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* MODALE CRÉATION DE PRODUIT DEPUIS LE CATALOGUE ATINSA */}
+      {showCatalogCreate && (
+        <div className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateCatalogProduct} className="bg-white rounded-2xl p-5 max-w-md w-full border border-slate-200 space-y-3 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-serif font-bold text-base text-[#0A1628]">Ajouter au Catalogue (Atinsa &amp; Thronhi)</h3>
+              <button type="button" onClick={() => setShowCatalogCreate(false)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Type</label>
+              <select value={catType} onChange={(e) => setCatType(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                <option value="physique">Physique</option>
+                <option value="formation">Formation</option>
+                <option value="telechargeable">Téléchargeable</option>
+                <option value="service">Service</option>
+                <option value="consultation">Consultation</option>
+                <option value="rituels">Rituels</option>
+              </select>
+            </div>
+            <input type="text" value={catTitle} onChange={(e) => setCatTitle(e.target.value)} placeholder="Titre du produit" className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" required />
+            <input type="number" min={100} value={catPrice} onChange={(e) => setCatPrice(e.target.value)} placeholder="Prix (F CFA)" className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" required />
+            <div>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setCatUploading(1);
+                  try {
+                    const { fileUrl } = await uploadFileToR2(f, "uploads", (p) => setCatUploading(p));
+                    setCatImageUrl(fileUrl);
+                    setCatUploading(100);
+                  } catch {
+                    setCatUploading(null);
+                  }
+                }}
+                className="w-full text-xs"
+              />
+              <UploadProgressBar progress={catUploading} label="Photo du produit" className="mt-1" />
+            </div>
+            <textarea value={catDesc} onChange={(e) => setCatDesc(e.target.value)} rows={2} placeholder="Description..." className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" required />
+            <button type="submit" className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">
+              Publier dans le Catalogue
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* MODALE SÉLECTEUR DE DISCUSSION POUR PARTAGER UN PRODUIT */}
+      {sharingCatalogProduct && (
+        <div className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full border border-slate-200 space-y-3 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="font-bold text-sm text-[#0A1628] truncate">Partager « {sharingCatalogProduct.titre} »</h3>
+              <button type="button" onClick={() => setSharingCatalogProduct(null)} className="p-1 text-slate-400 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="max-h-60 overflow-y-auto space-y-1.5">
+              {conversations.map((cv) => (
+                <button
+                  key={cv.id}
+                  type="button"
+                  onClick={() => handleShareCatalogProductToConv(cv.id, sharingCatalogProduct)}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 flex items-center justify-between text-left cursor-pointer"
+                >
+                  <span className="font-bold text-[#0A1628] truncate">{cv.name}</span>
+                  <span className="text-[10px] font-bold text-blue-600">Envoyer</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE PAIEMENT DIRECT D'UN PRODUIT DEPUIS LA MESSAGERIE OU STATUT */}
+      {payingProduct && (
+        <div className="fixed inset-0 z-[85] bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full border border-slate-200 space-y-3.5 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-serif font-bold text-base text-[#0A1628]">Paiement direct Thronhi</h3>
+              <button type="button" onClick={() => setPayingProduct(null)} className="p-1 text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <img src={payingProduct.imageUrl} alt="" className="w-12 h-12 rounded-lg object-cover" />
+              <div className="min-w-0">
+                <p className="font-bold text-[#0A1628] truncate">{payingProduct.titre}</p>
+                <p className="text-sm font-black text-blue-700">{formatPrice(payingProduct.prixFCFA)}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setPayMethod("wallet")} className={`p-2.5 rounded-xl border-2 text-left cursor-pointer ${payMethod === "wallet" ? "border-blue-600 bg-blue-50" : "border-slate-200"}`}>
+                <span className="font-bold flex items-center gap-1"><Wallet className="w-3.5 h-3.5 text-blue-600" /> Wallet</span>
+                <span className="text-[10px] text-slate-500 block">{formatPrice(currentUser?.walletBalance ?? 0)}</span>
+              </button>
+              <button type="button" onClick={() => setPayMethod("moneroo")} className={`p-2.5 rounded-xl border-2 text-left cursor-pointer ${payMethod === "moneroo" ? "border-blue-600 bg-blue-50" : "border-slate-200"}`}>
+                <span className="font-bold flex items-center gap-1"><CreditCard className="w-3.5 h-3.5 text-blue-600" /> Moneroo</span>
+                <span className="text-[10px] text-slate-500 block">Mobile Money / Carte</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={isPayingProduct}
+              onClick={handlePaySharedProduct}
+              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+            >
+              {isPayingProduct ? "Traitement..." : `Payer ${formatPrice(payingProduct.prixFCFA)}`}
+            </button>
           </div>
         </div>
       )}

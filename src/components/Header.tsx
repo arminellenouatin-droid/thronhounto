@@ -460,13 +460,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="thron-header-shell sticky top-0 z-40 w-full bg-[#0A1628]/95 backdrop-blur-xl text-white shadow-card border-b border-slate-800/80">
       {/* LIGNE PRINCIPALE DE L'EN-TÊTE SOUVERAINE BLEU / BLANC / NOIR */}
       <div className="max-w-7xl mx-auto px-2.5 sm:px-4 lg:px-6 py-1.5 sm:py-2">
-        <div
-          className={`thron-header-top-row flex items-center justify-between gap-1.5 sm:gap-3 transition-all duration-200 ${
-            hideTopRowOnScroll
-              ? "max-h-0 opacity-0 overflow-hidden pointer-events-none py-0 md:max-h-24 md:opacity-100 md:overflow-visible md:pointer-events-auto"
-              : "max-h-24 opacity-100 py-0.5"
-          }`}
-        >
+        <div className="thron-header-top-row flex items-center justify-between gap-1.5 sm:gap-3 py-0.5">
           {/* GAUCHE : TITRE OFFICIEL « THRON HOUNTO » + COMPTEUR DE LA COMMUNAUTÉ */}
           <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <div className="flex flex-col min-w-0">
@@ -972,7 +966,7 @@ export const Header: React.FC<HeaderProps> = ({
         {(showTogounSubNav || activeTab === "togoun") && onTogounSubTabChange && (
           <nav
             aria-label="Navigation Togoun"
-            className={`xl:hidden ${hideTopRowOnScroll ? "mt-0 pt-0.5 border-t-0" : "mt-2 pt-1.5 border-t border-slate-800/90"} flex items-center justify-between gap-1`}
+            className="xl:hidden mt-2 pt-1.5 border-t border-slate-800/90 flex items-center justify-between gap-1"
           >
             {/* 1. Icône Filtre (regroupe Fil, Pages & Temples, Groupes, Activités) */}
             <button
