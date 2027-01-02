@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, withTransaction } from "@/lib/db";
 import { isValidUuid } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 /**
  * Webhook de paiement Kkiapay / Mobile Money
@@ -13,6 +14,11 @@ import { isValidUuid } from "@/lib/auth";
  */
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(ip, "webhook_kkiapay", 60, 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json({ success: false, error: "Trop de requêtes." }, { status: 429 });
+    }
     const webhookSecret = process.env.KKIAPAY_WEBHOOK_SECRET || "";
     if (!webhookSecret) {
       console.error("KKIAPAY_WEBHOOK_SECRET non configuré.");

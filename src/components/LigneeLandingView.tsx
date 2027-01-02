@@ -770,9 +770,14 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
               <BarChart3 className="w-4 h-4 text-blue-600" /> Statistiques de la communauté
             </h2>
-            <span className="text-[10px] font-semibold text-slate-400">Faites glisser →</span>
+            <span className="text-[10px] font-semibold text-slate-600">Faites glisser →</span>
           </div>
-          <div className="flex items-center gap-3 overflow-x-auto pb-2 snap-x no-scrollbar">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Statistiques de la communauté"
+            className="flex items-center gap-3 overflow-x-auto pb-2 snap-x no-scrollbar focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-2xl"
+          >
             {[
               { label: "Fidèles & Membres", value: siteStats.fidelesCount, icon: Users, sub: "Inscrits sur le site" },
               { label: "Lignées officielles", value: Math.max(siteStats.ligneesCount, totalLignees), icon: Crown, sub: "Branches mères" },
@@ -797,7 +802,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                   </div>
                   <div>
                     <p className="text-xs font-bold text-white leading-tight">{stat.label}</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">{stat.sub}</p>
+                    <p className="text-[10px] text-slate-300 mt-0.5">{stat.sub}</p>
                   </div>
                 </div>
               );
@@ -907,7 +912,7 @@ export const LigneeLandingView: React.FC<LigneeLandingViewProps> = ({
                           {item.ville}, {item.pays}
                         </span>
                       </span>
-                      <span className="text-[10px] font-semibold text-slate-400 flex-shrink-0">
+                      <span className="text-[10px] font-semibold text-slate-600 flex-shrink-0">
                         Formule {item.formuleAbonnement}
                       </span>
                     </div>

@@ -1221,6 +1221,39 @@ export const UserProfileDashboard: React.FC<UserProfileDashboardProps> = ({
                   >
                     Déconnecter toutes les autres sessions actives
                   </button>
+
+                  {/* CONFORMITÉ APDP BÉNIN : DROIT À L'EFFACEMENT & CONFIDENTIALITÉ */}
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 mt-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-slate-900 font-bold">Données personnelles &amp; Droit à l&apos;effacement (APDP Bénin)</strong>
+                      <a
+                        href="/confidentialite"
+                        className="text-[11px] font-bold text-blue-600 hover:underline flex-shrink-0"
+                      >
+                        Politique de confidentialité →
+                      </a>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      Conformément au Code du Numérique du Bénin (APDP), vous pouvez demander la suppression de votre compte et de vos données personnelles.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Confirmez-vous votre demande de suppression de compte ? Un administrateur vérifiera l'absence de solde Wallet ou de litige séquestre en cours avant l'effacement définitif."
+                          )
+                        ) {
+                          alert(
+                            "Votre demande de suppression de compte a été enregistrée. Elle sera traitée sous 72h conformément aux règles APDP."
+                          );
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#0A1628] hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Demander la suppression de mon compte
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

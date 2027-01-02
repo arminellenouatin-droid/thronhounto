@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, queryNeon } from "@/lib/db";
 import { getServerSession, verifySameOrigin } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveUserPhoto } from "@/lib/avatar";
 import { DEFAULT_SAAS_PRICING, getLiveSaasPricing, SaasPricingConfig } from "@/lib/saasPricing";
 import { hasValidAdmin2faSession } from "@/lib/totp";
@@ -141,6 +142,11 @@ export async function POST(request: Request) {
   try {
     if (!verifySameOrigin(request)) {
       return NextResponse.json({ success: false, error: "Origine non autorisée." }, { status: 403 });
+    }
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(ip, "admin_saas_post", 30, 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json({ success: false, error: "Trop de requêtes." }, { status: 429 });
     }
     const session = await getServerSession();
     if (!session || session.role !== "master_admin") {
