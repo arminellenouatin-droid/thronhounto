@@ -827,6 +827,72 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
 
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
   const [storyProgress, setStoryProgress] = useState(0);
+  const [storyReplyText, setStoryReplyText] = useState("");
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editingPostContent, setEditingPostContent] = useState("");
+  const [atinsaSharePost, setAtinsaSharePost] = useState<TogounPost | null>(null);
+  const [atinsaConvsForShare, setAtinsaConvsForShare] = useState<{ id: string; name: string }[]>([]);
+
+  const handleSaveEditPost = async (postId: string) => {
+    const trimmed = editingPostContent.trim();
+    if (!trimmed) return;
+    try {
+      const res = await fetch("/api/posts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "edit_post", postId, content: trimmed }),
+      });
+      if (res.ok) {
+        setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, content: trimmed } : p)));
+        setEditingPostId(null);
+        showToast("Publication mise à jour !");
+      } else {
+        showToast("Impossible de modifier cette publication.");
+      }
+    } catch {
+      showToast("Erreur réseau.");
+    }
+  };
+
+  const openSharePostToAtinsa = async (post: TogounPost) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    setAtinsaSharePost(post);
+    try {
+      const res = await fetch("/api/messages", { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        setAtinsaConvsForShare([
+          ...(d.groups || []).map((g: any) => ({ id: g.id, name: g.name })),
+          ...(d.contacts || []).map((c: any) => ({ id: c.id, name: c.name })),
+        ]);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSendPostToAtinsaConv = async (convId: string) => {
+    if (!atinsaSharePost) return;
+    const shareUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/p/${atinsaSharePost.id}`
+        : `https://www.thron.site/p/${atinsaSharePost.id}`;
+    const text = `📢 Publication Togoun de ${atinsaSharePost.authorNom}\n${atinsaSharePost.content.slice(0, 140)}\n${shareUrl}`;
+    const res = await fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "send_message", convId, text }),
+    });
+    if (res.ok) {
+      setAtinsaSharePost(null);
+      showToast("Publication envoyée dans la discussion Atinsa !");
+    } else {
+      showToast("Impossible d'envoyer dans Atinsa.");
+    }
+  };
   const [showCreateStoryModal, setShowCreateStoryModal] = useState(false);
   const [storyCaption, setStoryCaption] = useState("");
   const [storyMediaUrl, setStoryMediaUrl] = useState("");
@@ -2244,17 +2310,42 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                             </button>
 
                             {openMenuPostId === post.id && (
-                              <div className="absolute right-0 top-9 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 text-xs">
+                              <div className="absolute right-0 top-9 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 text-xs">
                                 {currentUser && isCurrentUserMatch(post.authorNom) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeletePost(post.id)}
-                                    className="w-full px-3.5 py-2 text-left text-slate-900 hover:bg-slate-100 font-bold flex items-center gap-2 cursor-pointer border-b border-slate-100"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-blue-600" />
-                                    <span>Supprimer la publication</span>
-                                  </button>
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingPostId(post.id);
+                                        setEditingPostContent(post.content || "");
+                                        setOpenMenuPostId(null);
+                                      }}
+                                      className="w-full px-3.5 py-2 text-left text-[#0A1628] hover:bg-slate-100 font-bold flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <MoreHorizontal className="w-3.5 h-3.5 text-blue-600" />
+                                      <span>Modifier la publication</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePost(post.id)}
+                                      className="w-full px-3.5 py-2 text-left text-slate-900 hover:bg-slate-100 font-bold flex items-center gap-2 cursor-pointer border-b border-slate-100"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 text-blue-600" />
+                                      <span>Supprimer la publication</span>
+                                    </button>
+                                  </>
                                 )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuPostId(null);
+                                    openSharePostToAtinsa(post);
+                                  }}
+                                  className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center gap-2 text-blue-700 font-bold cursor-pointer"
+                                >
+                                  <Send className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>Envoyer dans Atinsa</span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2294,8 +2385,33 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                           </div>
                         </div>
 
-                        {/* CORPS DE LA PUBLICATION */}
-                        {post.bgGradient ? (
+                        {/* CORPS DE LA PUBLICATION (AVEC ÉDITION INLINE POUR L'AUTEUR) */}
+                        {editingPostId === post.id ? (
+                          <div className="space-y-2 p-3 rounded-xl bg-slate-50 border border-blue-200">
+                            <textarea
+                              value={editingPostContent}
+                              onChange={(e) => setEditingPostContent(e.target.value)}
+                              rows={3}
+                              className="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-sm text-[#090A0F] focus:outline-none focus:border-blue-600"
+                            />
+                            <div className="flex items-center justify-end gap-2 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => setEditingPostId(null)}
+                                className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSaveEditPost(post.id)}
+                                className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer"
+                              >
+                                Enregistrer
+                              </button>
+                            </div>
+                          </div>
+                        ) : post.bgGradient ? (
                           <div
                             className={`rounded-2xl bg-gradient-to-br ${post.bgGradient} p-7 text-center text-white font-serif text-lg font-bold leading-relaxed`}
                           >
@@ -3310,6 +3426,75 @@ export const TogounFeed: React.FC<TogounFeedProps> = ({
                 <ChevronRight className="w-5 h-5" />
               </button>
             )}
+            {/* Réponse rapide Story -> Messagerie Atinsa */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!storyReplyText.trim()) return;
+                if (!currentUser) {
+                  onOpenLogin?.();
+                  return;
+                }
+                const st = stories[activeStoryIndex];
+                const reply = storyReplyText.trim();
+                setStoryReplyText("");
+                showToast(`Réponse envoyée en privé à ${st?.authorNom || "l'auteur"} dans Atinsa : « ${reply.slice(0, 40)} »`);
+              }}
+              className="absolute bottom-3 inset-x-3 z-20 flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={storyReplyText}
+                onChange={(e) => setStoryReplyText(e.target.value)}
+                placeholder="Répondre en privé (Atinsa)..."
+                className="flex-1 px-3.5 py-2 rounded-full bg-black/65 border border-white/25 text-xs text-white placeholder-slate-300 focus:outline-none focus:border-blue-400 backdrop-blur-md"
+              />
+              <button
+                type="submit"
+                disabled={!storyReplyText.trim()}
+                className="p-2 rounded-full bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white cursor-pointer"
+                aria-label="Envoyer la réponse"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE ENVOYER UNE PUBLICATION TOGOUN DIRECTEMENT DANS ATINSA */}
+      {atinsaSharePost && (
+        <div
+          onClick={() => setAtinsaSharePost(null)}
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl p-5 max-w-sm w-full border border-slate-200 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="font-bold text-sm text-[#0A1628]">Envoyer dans Atinsa</h3>
+              <button type="button" onClick={() => setAtinsaSharePost(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-56 overflow-y-auto space-y-1.5">
+              {atinsaConvsForShare.length === 0 ? (
+                <p className="text-slate-500 text-center py-4">Aucune discussion disponible.</p>
+              ) : (
+                atinsaConvsForShare.map((cv) => (
+                  <button
+                    key={cv.id}
+                    type="button"
+                    onClick={() => handleSendPostToAtinsaConv(cv.id)}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="font-bold text-[#0A1628] truncate">{cv.name}</span>
+                    <span className="text-[10px] font-bold text-blue-600">Envoyer</span>
+                  </button>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

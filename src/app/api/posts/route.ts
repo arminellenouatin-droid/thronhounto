@@ -370,6 +370,34 @@ export async function PATCH(request: Request) {
   try {
     await ensurePostsTable();
     const body = await request.json().catch(() => ({}));
+
+    // Mode 1 : Modification de publication par son auteur (vérifié côté serveur)
+    if (body.action === "edit_post") {
+      if (!verifySameOrigin(request)) {
+        return NextResponse.json({ success: false, error: "Origine non autorisée." }, { status: 403 });
+      }
+      const session = await getServerSession();
+      if (!session) {
+        return NextResponse.json({ success: false, error: "Connexion requise." }, { status: 401 });
+      }
+      const postId = String(body.postId || "").trim();
+      const content = String(body.content || "").trim().slice(0, 4000);
+      if (!postId || !content) {
+        return NextResponse.json({ success: false, error: "Publication et contenu requis." }, { status: 400 });
+      }
+      const ownerRes = await queryNeon(`SELECT author_id FROM togoun_posts WHERE id::text = $1 LIMIT 1`, [postId]);
+      const row = ownerRes.rows?.[0];
+      if (!row) {
+        return NextResponse.json({ success: false, error: "Publication introuvable." }, { status: 404 });
+      }
+      if (String(row.author_id) !== String(session.id) && session.role !== "master_admin") {
+        return NextResponse.json({ success: false, error: "Accès refusé." }, { status: 403 });
+      }
+      await queryNeon(`UPDATE togoun_posts SET content = $1 WHERE id::text = $2`, [content, postId]);
+      return NextResponse.json({ success: true, content });
+    }
+
+    // Mode 2 : Incrémentation du compteur de vues
     const postId = String(body.postId || "").trim();
     if (!postId) return NextResponse.json({ success: false }, { status: 400 });
     const res = await queryNeon(

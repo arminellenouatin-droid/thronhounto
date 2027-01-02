@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Crown,
   Users,
@@ -29,6 +29,36 @@ interface MasterAdminDashboardProps {
 
 export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
   const [activeSubTab, setActiveSubTab] = useState<"overview" | "commissions" | "lineages" | "moderation">("overview");
+  const [featureFlagsList, setFeatureFlagsList] = useState<{ key: string; label: string; category: string; enabled: boolean }[]>([]);
+  const [flagSavingKey, setFlagSavingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeSubTab !== "moderation") return;
+    fetch("/api/admin/flags", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.success && Array.isArray(d.definitions)) setFeatureFlagsList(d.definitions);
+      })
+      .catch(() => {});
+  }, [activeSubTab]);
+
+  const handleToggleFeatureFlag = async (key: string, currentEnabled: boolean) => {
+    setFlagSavingKey(key);
+    try {
+      const res = await fetch("/api/admin/flags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, enabled: !currentEnabled }),
+      });
+      if (res.ok) {
+        setFeatureFlagsList((prev) =>
+          prev.map((f) => (f.key === key ? { ...f, enabled: !currentEnabled } : f))
+        );
+      }
+    } finally {
+      setFlagSavingKey(null);
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -310,8 +340,39 @@ export const MasterAdminDashboard: React.FC<MasterAdminDashboardProps> = () => {
               <li>Isolation stricte par lignée et temple (RLS et scoping forcé).</li>
               <li>Journal immuable à double entrée pour toutes les transactions Wallet.</li>
               <li>Signature HMAC et idempotence stricte des webhooks de paiement.</li>
-              <li>Séquestre (Escrow) sur la marketplace jusqu'à confirmation de livraison.</li>
+              <li>Séquestre (Escrow) sur la marketplace jusqu&apos;à confirmation de livraison.</li>
             </ul>
+          </div>
+
+          {/* FEATURE FLAGS DYNAMIQUES (ACTIVER / DÉSACTIVER SANS REDÉPLOYER) */}
+          <div className="p-4 rounded-2xl bg-white border border-slate-200 text-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h5 className="font-bold text-thron-navy flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-blue-600" />
+                Feature Flags — Modules activables sans redéployer
+              </h5>
+              <span className="text-[10px] font-bold text-blue-600 uppercase">Temps réel</span>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {featureFlagsList.map((f) => (
+                <div key={f.key} className="py-2 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-[#0A1628]">{f.label}</p>
+                    <p className="text-[10px] text-slate-400 font-mono">{f.key}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={flagSavingKey === f.key}
+                    onClick={() => handleToggleFeatureFlag(f.key, f.enabled)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                      f.enabled ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {f.enabled ? "Activé" : "Désactivé"}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

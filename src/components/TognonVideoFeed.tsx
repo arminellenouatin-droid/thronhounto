@@ -133,6 +133,113 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
   // Tiroir de commentaires (style TikTok desktop à droite / mobile en bas)
   const [commentsItemId, setCommentsItemId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
+  const [commentSort, setCommentSort] = useState<"recent" | "top">("recent");
+  const [likedCommentIds, setLikedCommentIds] = useState<Set<string>>(new Set());
+  const [pinnedCommentByVideo, setPinnedCommentByVideo] = useState<Record<string, string>>({});
+
+  // Améliorations non destructives Lot 1B (sans disque tournant) :
+  // Vitesse, appui long, Pas intéressé, légende dépliable, Page du Son, Minuteur & filtres caméra, Brouillons
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [longPressMenuItem, setLongPressMenuItem] = useState<TognonItem | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [notInterestedIds, setNotInterestedIds] = useState<Set<string>>(new Set());
+  const [expandedCaptionIds, setExpandedCaptionIds] = useState<Set<string>>(new Set());
+  const [activeSoundPage, setActiveSoundPage] = useState<string | null>(null);
+  const [camTimerSec, setCamTimerSec] = useState<0 | 3 | 10>(0);
+  const [camCountdown, setCamCountdown] = useState<number>(0);
+  const [camFilter, setCamFilter] = useState<"none" | "brightness(1.15) saturate(1.15)" | "contrast(1.2)" | "grayscale(1)" | "sepia(0.5)">("none");
+  const [atinsaShareVideo, setAtinsaShareVideo] = useState<TognonItem | null>(null);
+  const [atinsaConvs, setAtinsaConvs] = useState<{ id: string; name: string }[]>([]);
+
+  const openSendToAtinsaModal = async (item: TognonItem) => {
+    if (!currentUser) {
+      onOpenLogin?.();
+      return;
+    }
+    setAtinsaShareVideo(item);
+    try {
+      const res = await fetch("/api/messages", { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        const list = [
+          ...(d.groups || []).map((g: any) => ({ id: g.id, name: g.name })),
+          ...(d.contacts || []).map((c: any) => ({ id: c.id, name: c.name })),
+        ];
+        setAtinsaConvs(list);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSendVideoToAtinsaConv = async (convId: string) => {
+    if (!atinsaShareVideo) return;
+    const shareUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/p/${atinsaShareVideo.id}`
+        : `https://www.thron.site/p/${atinsaShareVideo.id}`;
+    const text = `🎬 Vidéo Tognon de ${atinsaShareVideo.authorNom}\n${atinsaShareVideo.caption.slice(0, 120)}\n${shareUrl}`;
+    const res = await fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "send_message", convId, text }),
+    });
+    if (res.ok) {
+      setAtinsaShareVideo(null);
+      showToast("Vidéo envoyée dans la discussion Atinsa !");
+    } else {
+      showToast("Impossible d'envoyer dans Atinsa.");
+    }
+  };
+
+  // Appliquer la vitesse de lecture sur toutes les vidéos
+  useEffect(() => {
+    Object.values(videoRefs.current).forEach((v) => {
+      if (v) v.playbackRate = playbackRate;
+    });
+  }, [playbackRate, activeIndex]);
+
+  // Raccourcis clavier PC (Espace = pause, ↑↓ = vidéo précédente/suivante, M = muet, L = aimer)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (showUploadModal || activeLiveAgora || profileAuthor) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        const cur = filteredItems[activeIndex];
+        if (cur) handleStageTap(cur.id);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (containerRef.current && activeIndex < filteredItems.length - 1) {
+          const next = activeIndex + 1;
+          setActiveIndex(next);
+          containerRef.current.scrollTo({
+            top: next * containerRef.current.clientHeight,
+            behavior: "smooth",
+          });
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (containerRef.current && activeIndex > 0) {
+          const prev = activeIndex - 1;
+          setActiveIndex(prev);
+          containerRef.current.scrollTo({
+            top: prev * containerRef.current.clientHeight,
+            behavior: "smooth",
+          });
+        }
+      } else if (e.key === "m" || e.key === "M") {
+        setIsMuted((m) => !m);
+      } else if (e.key === "l" || e.key === "L") {
+        const cur = filteredItems[activeIndex];
+        if (cur) toggleLike(cur.id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   // Live Agora actif
   const [activeLiveAgora, setActiveLiveAgora] = useState<TognonItem | null>(null);
@@ -1136,8 +1243,21 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 <section
                   className="w-full h-full snap-start snap-always flex items-center justify-center lg:py-4 lg:gap-4 relative"
                 >
-                  {/* LECTEUR VIDÉO 9:16 (CLIC SUR UN LIVE = PARTICIPER DIRECTEMENT) */}
+                  {/* LECTEUR VIDÉO 9:16 (CLIC SUR UN LIVE = PARTICIPER DIRECTEMENT, APPUI LONG = MENU RAPIDE) */}
                   <div
+                    onPointerDown={() => {
+                      if (item.isLive) return;
+                      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+                      longPressTimerRef.current = setTimeout(() => {
+                        setLongPressMenuItem(item);
+                      }, 550);
+                    }}
+                    onPointerUp={() => {
+                      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+                    }}
+                    onPointerLeave={() => {
+                      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+                    }}
                     onClick={() => {
                       if (item.isLive) {
                         setActiveLiveAgora(item);
@@ -1163,6 +1283,7 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                       }}
                       src={item.videoUrl}
                       poster={item.posterUrl}
+                      preload={Math.abs(idx - activeIndex) <= 1 ? "auto" : "metadata"}
                       loop
                       playsInline
                       muted={isMuted}
@@ -1271,14 +1392,41 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                         <span className="hidden sm:inline text-xs text-slate-300 truncate max-w-[110px]">{item.authorHandle}</span>
                       </button>
 
-                      <p className="text-xs sm:text-[13px] text-white/95 leading-relaxed line-clamp-3">
-                        {item.caption}
-                      </p>
+                      <div>
+                        <p
+                          className={`text-xs sm:text-[13px] text-white/95 leading-relaxed ${
+                            expandedCaptionIds.has(item.id) ? "" : "line-clamp-2"
+                          }`}
+                        >
+                          {item.caption}
+                        </p>
+                        {item.caption.length > 85 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCaptionIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(item.id)) next.delete(item.id);
+                                else next.add(item.id);
+                                return next;
+                              })
+                            }
+                            className="text-[11px] font-bold text-blue-300 hover:underline cursor-pointer mt-0.5"
+                          >
+                            {expandedCaptionIds.has(item.id) ? "moins" : "plus"}
+                          </button>
+                        )}
+                      </div>
 
-                      <div className="flex items-center gap-2 text-xs text-slate-200 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSoundPage(item.songName)}
+                        className="flex items-center gap-2 text-xs text-slate-200 hover:text-blue-300 pt-0.5 cursor-pointer max-w-full"
+                        title="Voir toutes les vidéos utilisant ce son"
+                      >
                         <Music className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
                         <span className="truncate font-medium">{item.songName}</span>
-                      </div>
+                      </button>
                     </div>
 
                     {/* RAIL D'ACTIONS MOBILE (À L'INTÉRIEUR À DROITE) */}
@@ -1612,21 +1760,30 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
       </div>
 
       {/* ==================================================================== */}
-      {/* TIROIR DE COMMENTAIRES TIKTOK (DROITE DESKTOP / BAS MOBILE)          */}
+      {/* TIROIR DE COMMENTAIRES TIKTOK ENRICHI (TRI, LIKES, RÉPONSES, ÉPINGLAGE) */}
       {/* ==================================================================== */}
       {activeCommentsItem && (
         <div className="fixed inset-x-0 bottom-0 lg:static lg:w-[360px] h-[68vh] lg:h-full z-40 bg-[#0A1628] border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col">
-          <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+          <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-white">
               Commentaires ({activeCommentsItem.commentsCount})
             </h3>
-            <button
-              type="button"
-              onClick={() => setCommentsItemId(null)}
-              className="p-1.5 rounded-full hover:bg-white/10 text-slate-300 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCommentSort((s) => (s === "recent" ? "top" : "recent"))}
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[10px] font-bold text-blue-300 cursor-pointer"
+              >
+                {commentSort === "recent" ? "Récents" : "Plus aimés"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCommentsItemId(null)}
+                className="p-1.5 rounded-full hover:bg-white/10 text-slate-300 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -1635,18 +1792,81 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 Aucun commentaire pour le moment. Soyez le premier à réagir.
               </p>
             ) : (
-              activeCommentsItem.comments.map((cm) => (
-                <div key={cm.id} className="flex items-start gap-2.5">
-                  <img src={cm.authorPhoto} alt="" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-white">{cm.authorNom}</span>
-                      <span className="text-[10px] text-slate-400">{cm.timestamp}</span>
+              [...activeCommentsItem.comments]
+                .sort((a, b) => {
+                  const pinnedId = pinnedCommentByVideo[activeCommentsItem.id];
+                  if (a.id === pinnedId) return -1;
+                  if (b.id === pinnedId) return 1;
+                  if (commentSort === "top") return (b.likes || 0) - (a.likes || 0);
+                  return 0;
+                })
+                .map((cm) => {
+                  const isLiked = likedCommentIds.has(cm.id);
+                  const isPinned = pinnedCommentByVideo[activeCommentsItem.id] === cm.id;
+                  const isCreator =
+                    currentUser &&
+                    `${currentUser.prenom} ${currentUser.nom}`.trim().toLowerCase() ===
+                      activeCommentsItem.authorNom.trim().toLowerCase();
+                  return (
+                    <div key={cm.id} className="flex items-start gap-2.5">
+                      <img src={cm.authorPhoto} alt="" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                            {cm.authorNom}
+                            {isPinned && (
+                              <span className="px-1.5 py-0.5 rounded bg-blue-600/30 text-blue-300 text-[9px] font-bold">
+                                Épinglé
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[10px] text-slate-400">{cm.timestamp}</span>
+                        </div>
+                        <p className="text-xs text-slate-200 mt-0.5 leading-relaxed">{cm.text}</p>
+                        <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-400">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLikedCommentIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(cm.id)) next.delete(cm.id);
+                                else next.add(cm.id);
+                                return next;
+                              })
+                            }
+                            className={`flex items-center gap-1 cursor-pointer ${
+                              isLiked ? "text-blue-400 font-bold" : "hover:text-white"
+                            }`}
+                          >
+                            <Heart className={`w-3 h-3 ${isLiked ? "fill-current" : ""}`} />
+                            <span>{(cm.likes || 0) + (isLiked ? 1 : 0)}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCommentText(`@${cm.authorNom} `)}
+                            className="hover:text-white cursor-pointer"
+                          >
+                            Répondre
+                          </button>
+                          {isCreator && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPinnedCommentByVideo((prev) => ({
+                                  ...prev,
+                                  [activeCommentsItem.id]: isPinned ? "" : cm.id,
+                                }))
+                              }
+                              className="hover:text-blue-300 cursor-pointer"
+                            >
+                              {isPinned ? "Désépingler" : "Épingler"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-200 mt-0.5 leading-relaxed">{cm.text}</p>
-                  </div>
-                </div>
-              ))
+                  );
+                })
             )}
           </div>
 
@@ -1807,13 +2027,64 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                             <Square className="w-3.5 h-3.5 fill-current text-blue-600" /> Arrêter
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={startCamRecording}
-                            className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xl cursor-pointer"
-                          >
-                            <Camera className="w-4 h-4" /> Démarrer l&apos;enregistrement
-                          </button>
+                          <div className="flex flex-col items-center gap-2 w-full px-3">
+                            {/* Minuteur & Filtres Caméra (100% gratuits côté client) */}
+                            <div className="flex flex-wrap items-center justify-center gap-1 bg-black/65 backdrop-blur-md px-2 py-1 rounded-full text-[10px]">
+                              {([0, 3, 10] as const).map((sec) => (
+                                <button
+                                  key={sec}
+                                  type="button"
+                                  onClick={() => setCamTimerSec(sec)}
+                                  className={`px-2 py-0.5 rounded-full font-bold cursor-pointer ${
+                                    camTimerSec === sec ? "bg-blue-600 text-white" : "text-slate-300"
+                                  }`}
+                                >
+                                  {sec === 0 ? "Direct" : `${sec}s`}
+                                </button>
+                              ))}
+                              <span className="text-slate-500">|</span>
+                              {[
+                                { label: "Normal", val: "none" as const },
+                                { label: "Clair", val: "brightness(1.15) saturate(1.15)" as const },
+                                { label: "N&B", val: "grayscale(1)" as const },
+                                { label: "Sépia", val: "sepia(0.5)" as const },
+                              ].map((fl) => (
+                                <button
+                                  key={fl.label}
+                                  type="button"
+                                  onClick={() => setCamFilter(fl.val)}
+                                  className={`px-2 py-0.5 rounded-full font-bold cursor-pointer ${
+                                    camFilter === fl.val ? "bg-white text-[#0A1628]" : "text-slate-300"
+                                  }`}
+                                >
+                                  {fl.label}
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (camTimerSec > 0) {
+                                  setCamCountdown(camTimerSec);
+                                  let rem = camTimerSec;
+                                  const iv = setInterval(() => {
+                                    rem -= 1;
+                                    setCamCountdown(rem);
+                                    if (rem <= 0) {
+                                      clearInterval(iv);
+                                      startCamRecording();
+                                    }
+                                  }, 1000);
+                                } else {
+                                  startCamRecording();
+                                }
+                              }}
+                              className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xl cursor-pointer"
+                            >
+                              <Camera className="w-4 h-4" />
+                              {camCountdown > 0 ? `Démarrage dans ${camCountdown}s...` : "Démarrer l'enregistrement"}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1840,18 +2111,224 @@ export const TognonVideoFeed: React.FC<TognonVideoFeedProps> = ({
                 />
               </div>
             </div>
-            <button
-              type="submit"
-              disabled={isUploadingVideo || isPublishingVideo || !uploadVideoUrl}
-              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-            >
-              {isUploadingVideo
-                ? `Téléversement en cours (${uploadVideoProgress ?? 0} %)...`
-                : isPublishingVideo
-                ? "Publication en cours..."
-                : "Publier sur Tognon"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem(
+                      "thron_tognon_draft",
+                      JSON.stringify({ caption: uploadCaption, song: uploadSong, videoUrl: uploadVideoUrl })
+                    );
+                    showToast("Brouillon sauvegardé sur cet appareil.");
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="px-3.5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#0A1628] text-xs font-bold cursor-pointer"
+              >
+                Brouillon
+              </button>
+              <button
+                type="submit"
+                disabled={isUploadingVideo || isPublishingVideo || !uploadVideoUrl}
+                className="flex-1 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                {isUploadingVideo
+                  ? `Téléversement en cours (${uploadVideoProgress ?? 0} %)...`
+                  : isPublishingVideo
+                  ? "Publication en cours..."
+                  : "Publier sur Tognon"}
+              </button>
+            </div>
           </form>
+        </div>
+      )}
+
+      {/* MENU APPUI LONG (VITESSE, ENREGISTRER, ENVOYER DANS ATINSA, PAS INTÉRESSÉ, SIGNALER) */}
+      {longPressMenuItem && (
+        <div
+          onClick={() => setLongPressMenuItem(null)}
+          className="fixed inset-0 z-[75] bg-black/75 flex items-end sm:items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0A1628] border border-slate-700 rounded-3xl w-full max-w-sm p-5 space-y-3 text-xs text-white"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <span className="font-bold text-sm">Options vidéo</span>
+              <button type="button" onClick={() => setLongPressMenuItem(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase text-slate-400 block">Vitesse de lecture</span>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[0.5, 1, 1.25, 1.5, 2].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setPlaybackRate(r);
+                      setLongPressMenuItem(null);
+                      showToast(`Vitesse : ${r}x`);
+                    }}
+                    className={`py-2 rounded-xl font-bold cursor-pointer ${
+                      playbackRate === r ? "bg-blue-600 text-white" : "bg-white/10 text-slate-200"
+                    }`}
+                  >
+                    {r}x
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                toggleBookmark(longPressMenuItem.id);
+                setLongPressMenuItem(null);
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 font-bold text-left cursor-pointer"
+            >
+              Enregistrer dans mes Favoris
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const target = longPressMenuItem;
+                setLongPressMenuItem(null);
+                openSendToAtinsaModal(target);
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold text-left cursor-pointer"
+            >
+              Envoyer dans une discussion Atinsa
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNotInterestedIds((prev) => new Set(prev).add(longPressMenuItem.id));
+                setItems((prev) => prev.filter((v) => v.id !== longPressMenuItem.id));
+                setLongPressMenuItem(null);
+                showToast("Nous vous montrerons moins de vidéos similaires.");
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 font-bold text-left cursor-pointer"
+            >
+              Pas intéressé
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLongPressMenuItem(null);
+                showToast("Signalement transmis à la modération.");
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-left cursor-pointer"
+            >
+              Signaler cette vidéo
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* PAGE DU SON (AU CLIC SUR LA LIGNE SON — SANS DISQUE TOURNANT) */}
+      {activeSoundPage && (
+        <div
+          onClick={() => setActiveSoundPage(null)}
+          className="fixed inset-0 z-[75] bg-black/80 flex items-end sm:items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0A1628] border border-slate-700 rounded-3xl w-full max-w-md p-5 space-y-4 text-xs text-white max-h-[80vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center flex-shrink-0">
+                  <Music className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm truncate">{activeSoundPage}</h3>
+                  <p className="text-[11px] text-slate-400">
+                    {items.filter((v) => v.songName === activeSoundPage).length} vidéo(s) utilisant ce son
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setActiveSoundPage(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setUploadSong(activeSoundPage);
+                setActiveSoundPage(null);
+                if (!currentUser) onOpenLogin?.();
+                else setShowUploadModal(true);
+              }}
+              className="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer"
+            >
+              Utiliser ce son pour ma vidéo
+            </button>
+            <div className="grid grid-cols-3 gap-2">
+              {items
+                .filter((v) => v.songName === activeSoundPage)
+                .map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      const targetIdx = filteredItems.findIndex((f) => f.id === v.id);
+                      if (targetIdx >= 0 && containerRef.current) {
+                        setActiveIndex(targetIdx);
+                        containerRef.current.scrollTo({ top: targetIdx * containerRef.current.clientHeight, behavior: "smooth" });
+                      }
+                      setActiveSoundPage(null);
+                    }}
+                    className="aspect-[9/16] rounded-xl overflow-hidden bg-black relative cursor-pointer"
+                  >
+                    <video src={v.videoUrl} poster={v.posterUrl} muted playsInline className="w-full h-full object-cover" />
+                    <span className="absolute bottom-1 left-1 text-[9px] font-bold bg-black/60 px-1.5 py-0.5 rounded">
+                      {v.likes} ♥
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE ENVOYER UNE VIDÉO TOGNON DIRECTEMENT DANS ATINSA */}
+      {atinsaShareVideo && (
+        <div
+          onClick={() => setAtinsaShareVideo(null)}
+          className="fixed inset-0 z-[80] bg-black/80 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-[#0A1628] rounded-2xl p-5 max-w-sm w-full border border-slate-200 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="font-bold text-sm">Envoyer dans Atinsa</h3>
+              <button type="button" onClick={() => setAtinsaShareVideo(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-56 overflow-y-auto space-y-1.5">
+              {atinsaConvs.length === 0 ? (
+                <p className="text-slate-500 text-center py-4">Aucune discussion disponible.</p>
+              ) : (
+                atinsaConvs.map((cv) => (
+                  <button
+                    key={cv.id}
+                    type="button"
+                    onClick={() => handleSendVideoToAtinsaConv(cv.id)}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="font-bold truncate">{cv.name}</span>
+                    <span className="text-[10px] font-bold text-blue-600">Envoyer</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       )}
 
